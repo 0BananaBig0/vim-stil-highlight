@@ -483,9 +483,32 @@ for note in [['/* range */'], ['/* range', '   ends */']]
   setlocal syntax=stil
   call s:Check(line('$') - 50, 'LH01', 'Data')
 endfor
-call append('$', ['ScanCells {'] + repeat([' "a" CTSIQ; "b"; "c";'], 1200) + ['}'])
-setlocal syntax=stil
-call s:Check(line('$') - 99, '"b"', 'String')
+for row in [' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\ff[0] " ;']
+  call append('$', ['ScanCells {'] + repeat([row], 1200)
+        \ + [' "last" IddqTestPoint;', row . ' } ScanOut so;']
+        \ + repeat(['// gap'], 10) + ['V { pin=LH; }'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 12, 'last', 'String')
+  call s:Check(line('$') - 12, 'Iddq', 'Name')
+  setlocal syntax=stil
+  call s:Check(line('$'), 'LH', 'Data')
+endfor
+" Two quoted names can be pattern entries or subwaveform references.
+for g:stil_version in [1999, 2023]
+  for [opener, row, target, token, group, closer] in [
+        \ ['PatList {', '"alpha"; "beta";', 'IddqTestPoint;', 'Iddq', 'Name', '}'],
+        \ ['PatList {', '"\a " ; "\b " ;', 'test { Start go; }', 'Start', 'Statement', '}'],
+        \ ['Waveforms { clk { 01 {', '"rise"; "fall";', '\r3 pulse[#];', '#', 'Substitution', '} } }'],
+        \ ['Waveforms { clk { 01 {', '"\a " ; "\b " ;', '\r3 pulse[#];', '#', 'Substitution', '} } }'],
+        \ ['ScanCells {', '"a" CTSIQ; "b";', '"c" IddqTestPoint;', 'Iddq', 'Name', '}'],
+        \ ['Signals {', '"a" In; "b" Out;', 'clk In;', 'In', 'Type', '}'],
+        \ ['Selector fast {', '"a" Typ; "b" Max;', '"c" Min;', 'Min', 'Property', '}']]
+    call append('$', [opener] + repeat([row], 30) + [target, closer, 'Stop;'])
+    setlocal syntax=stil
+    call s:Check(line('$') - 2, token, group)
+    call s:Check(line('$'), 'Stop', 'Statement')
+  endfor
+endfor
 for header in ['SignalGroups { alias = pin; }', "Waveforms { clk { C { '0ns' U; } } }",
       \ 'V { pins=0101; }', 'Macro "do" { scan=XX; }']
   call append('$', [header] + repeat(['Stop;'], 80))

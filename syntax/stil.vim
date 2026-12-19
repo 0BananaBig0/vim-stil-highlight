@@ -241,9 +241,11 @@ syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " The backtracking engine skips long vector lines cheaply before the lookahead.
 syntax sync minlines=2 maxlines=1024
 syntax sync match stilRestart grouphere NONE /\%#=1^.*\%(\n\s*\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]\)\@=/
-" A comment can occur inside an assignment. Restart only at a statement
-" boundary or a line of complete scan cell records, never at a comment end.
-syntax sync match stilRestart grouphere NONE /^\s*"[^"]*"\s*\w*\s*;\s*".*;\s*$/
+" Plain quoted rows also occur in PatList and waveform definitions. Resume
+" inside a Tessent list after a row with a CT-prefixed type or a run of
+" escaped, indexed cell names. A brace can close the list on that row.
+syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*"[^"]*"\s\+CT\w\+\s*;\s*"[^{}]*;\s*$/
+syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*\%("\\[^"]*\] "\s*;\s*\)\{2}"\\[^{}]*;\s*$/
 
 highlight default link stilBlock Structure
 highlight default link stilInclude Include

@@ -106,9 +106,12 @@ resolve includes or evaluate user-defined keywords. Support for the scan
 extension covers the constructs listed in |stil-tessent|.
 
 On jumps Vim searches back up to 1,024 lines for a recognizable statement
-or scan cell list. It can miss a distant opening delimiter or mistake text
-inside a comment for a statement. To replay syntax from the start of the buffer
-at the cost of slower jumps, use >
+or scan cell list. It recognizes Tessent rows with a CT-prefixed cell type
+or a run of escaped, indexed cells. Plain quoted names can also be pattern
+entries or subwaveform references, so Vim looks farther back for context.
+It can miss a distant opening delimiter or mistake similar text in another
+block or comment for a scan row. To replay syntax from the start of the
+buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
 Very long lines also respect your 'synmaxcol' setting.
