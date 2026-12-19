@@ -12,15 +12,17 @@ syntax keyword stilBlock STIL Header History Signals PatternExec
 syntax keyword stilInclude Include IfNeed UserKeywords UserFunctions
 syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
-      \ ScanIn ScanOut ScanLength ScanOutLength ScanInversion ScanCells ScanMasterClock
-      \ ScanSlaveClock Period Duration InheritWaveformTable InheritWaveform TimeUnit
+      \ ScanIn ScanOut ScanLength ScanOutLength ScanInversion ScanMasterClock
+      \ ScanSlaveClock Period InheritWaveformTable InheritWaveform TimeUnit
       \ Variable
+syntax keyword stilProperty Duration containedin=stilSubwaves
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression
 syntax keyword stilProperty DefaultState nextgroup=@stilNextEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB Infinite
 syntax keyword stilStatement W Start Stop Shift Goto BreakPoint IDDQTestPoint
-syntax keyword stilStatement Ann containedin=stilVector,stilWaves,stilGroupBody,stilEvents,stilSubwaves,stilCell,stilTimedBlock
+syntax keyword stilStatement Ann
+      \ containedin=stilVector,stilWaves,stilGroupBody,stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList
 syntax keyword stilRepeat Loop MatchLoop
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -33,7 +35,11 @@ else
 endif
 
 syntax match stilName /\<[A-Za-z_]\w*\>/
-syntax match stilOperator #\.\.\|[-+*/!@()<>=]#
+syntax match stilDelimiter /[][.,]/
+      \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
+      \stilTimed,stilTimedBlock,stilWaveInherit,stilCharInherit,stilCell
+syntax match stilOperator /!/ containedin=stilCells,stilCellList
+syntax match stilOperator #\.\.\|[-+*/@()<>=]#
 syntax match stilOperator contained /[<>=!]=\|[=?:]/
 syntax match stilNumber /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
@@ -42,7 +48,8 @@ syntax region stilString start=/"/ end=/"/
 let s:gap = '\%(\_s\|//.*\n\|/\*\%(\_[^*]\|\*\+\_[^*/]\)*\*\+/\)*'
 let s:segment = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
 let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
-execute 'syntax match stilFunction contained #\<\%(min\|max\)\>\ze' . s:gap . '(#'
+" Clause 12 permits user functions as well as min and max.
+execute 'syntax match stilFunction contained #\<[A-Za-z_]\w*\>\ze' . s:gap . '(#'
 
 " A named domain may also be referenced by a simple SignalGroups statement.
 syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotation
@@ -57,11 +64,17 @@ syntax region stilAttributes contained transparent start=/{/ end=/}/ contains=TO
 " ScanChain declares a block in clause 20 and activates a chain in 22.12.
 syntax match stilBlock /\<ScanChain\>/
 execute 'syntax match stilStatement #\<ScanChain\>\ze' . s:gap . s:name . s:gap . ';#'
+" IEEE cell names end at a semicolon. Tessent groups records inside braces.
+" Keep label and time-expression searches out of long lists of quoted names.
+syntax cluster stilCellNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
+syntax region stilCells transparent matchgroup=stilProperty start=/\<ScanCells\>/
+      \ matchgroup=NONE end=/[;}]/ contains=stilCellList,@stilCellNames
+syntax region stilCellList contained transparent start=/{/ end=/\ze}/ contains=@stilCellNames
 " Tessent emits IEEE 1450.1 scan cells with either base edition.
 execute 'syntax match stilProperty #\<Design\>\ze' . s:gap . '\d\{4}\>#'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={# matchgroup=NONE end=#}#'
-      \ . ' contains=stilProperty,stilName,stilString,stilOperator,@stilTrivia'
+      \ . ' contains=stilProperty,stilName,stilNumber,stilString,stilOperator,@stilTrivia'
 syntax keyword stilProperty contained CellIn CellOut
 syntax keyword stilStatement IddqTestPoint
 
@@ -71,14 +84,19 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
       \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
-syntax match stilEvent contained /\<[DUZPLHXxTVlhtvRGQMNABF]\+\>\|?/
-      \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
+let s:event = '[DUZPLHXxTVlhtvRGQMNABF]'
+execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
+      \ . ' nextgroup=@stilNextSlash skipwhite skipnl skipempty'
+" Timing event lists require slashes. DATA can name a subwaveform here,
+" while non-cyclized assignments can still contain packed event characters.
+execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
+unlet s:event
 " Labels such as DATA: take precedence over a sequence of event characters.
 syntax region stilQuotedLabel contained transparent start=/"/ end=/"/ contains=NONE
 execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
       \ . ' contains=stilQuotedLabel,stilLineComment,stilBlockComment'
 " Comments can separate either side of a slash. Stream unfinished block comments.
-syntax cluster stilNextEvent contains=stilEvent,stilEventGap
+syntax cluster stilNextEvent contains=stilEvent,stilEventGap,stilSubwaveRef
 syntax cluster stilNextSlash contains=stilEventSlash,stilEventGap
 syntax match stilEventGap contained transparent +//.*+ contains=stilLineComment
       \ nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
@@ -105,9 +123,9 @@ syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/
 syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilWaveformChar,stilWaveInherit,stilEvents,@stilTrivia
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
-syntax region stilWaveInherit contained transparent matchgroup=stilProperty
-      \ start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/
-      \ contains=stilName,stilString,stilNumber,stilOperator,@stilTrivia
+execute 'syntax region stilWaveInherit contained transparent matchgroup=stilProperty'
+      \ . ' start=#\<InheritWaveform\>\ze' . s:gap . s:name . s:gap . ';# matchgroup=NONE end=#;#'
+      \ . ' contains=stilName,stilString,stilNumber,stilOperator,@stilTrivia'
 " Only inheritance inside a character block ends with a WaveformChar.
 syntax region stilCharInherit contained transparent matchgroup=stilProperty
       \ start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/
@@ -115,10 +133,10 @@ syntax region stilCharInherit contained transparent matchgroup=stilProperty
 execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\ze'
       \ . s:gap . ';# contains=stilWaveformChar'
 syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilLabel,stilProperty,stilExpression,stilEvents,@stilTrivia
+      \ contains=stilLabel,stilExpression,stilEvents,@stilTrivia
 syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilExpression,stilEvent,stilLabel,stilName,stilString,stilNumber,stilFlag,
-      \stilSubstitution,stilCharInherit,@stilTrivia
+      \stilSubstitution,stilCharInherit,stilSubwaveRef,@stilTrivia
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
@@ -158,7 +176,7 @@ syntax region stilAnnotation start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
 syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
       \ pattern_set vector_set icl_checksum
-syntax match stilPragmaOption contained /\s\@<=-\w\+/
+syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
 " The backtracking engine skips long vector lines cheaply before the lookahead.

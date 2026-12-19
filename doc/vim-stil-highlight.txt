@@ -20,9 +20,11 @@ list. Both editions recognize CompareOff and CompareOffWindow as events.
 TESSENT                                                       *stil-tessent*
 
 Both modes support the Design 2005 declaration, ScanCellType, CellIn and
-CellOut in IEEE 1450.1 scan structures. The year in Design 2005 identifies
-an extension. It does not change the base edition. Tessent's IddqTestPoint
-and the IEEE spelling IDDQTestPoint share the statement group.
+CellOut in IEEE 1450.1 scan structures. ScanCells accepts both the IEEE
+list ending in a semicolon and Tessent's braced list of cell records.
+The year in Design 2005 identifies an extension. It does not change the
+base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
+share the statement group.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
 separate colors. Recognized kinds include annotation, bit_annotation,
@@ -41,14 +43,14 @@ The groups below use default links. To override a link in your vimrc, try >
     stilStatement     Vector, W, C, Call, Shift and ScanChain activation
     stilRepeat        Loop and MatchLoop
     stilName          Unquoted identifiers
-    stilFunction      min() and max() in expressions
+    stilFunction      min(), max() and user function calls in expressions
     stilWaveformChar  Waveform characters in definitions, Base and local maps
     stilLabel         Pattern and timing labels
     stilOperator      Operators and assignment delimiters
     stilNumber        Numbers without a unit
     stilUnit          Quantities such as 25ns and 200MHz
     stilString        Double-quoted names and strings
-    stilDelimiter     Expression quotes and block delimiters
+    stilDelimiter     Expression quotes, braces, brackets, dots and commas
     stilEvent         Waveform events, including timed vector assignments
     stilEventSlash    Event list separator
     stilData          Vector and scan data, including multi-bit blocks
@@ -65,6 +67,11 @@ The groups below use default links. To override a link in your vimrc, try >
 In `\hLH AF`, LH maps the hexadecimal data to waveform characters.
 In `\h AF`, AF is data and the mapping comes from the Base declaration.
 The same spacing rule applies to `\d` for decimal data.
+
+In a waveform definition, D/U is an event list. A name such as DATA[#]
+refers to a subwaveform even though each letter is also an event symbol.
+The plugin recognizes function calls by their syntax without looking up
+UserFunctions declarations.
 
 LIMITS                                                        *stil-limits*
 

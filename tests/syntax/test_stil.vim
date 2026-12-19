@@ -251,6 +251,43 @@ for g:stil_version in [1999, 2023]
         \  [2, 'LH;', 'Data'], [2, 'Ann;', 'Data'], [2, '0;', 'Data'], [3, 'Stop', 'Statement']])
 endfor
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  " A subwaveform reference may consist entirely of event letters.
+  call s:Example(["SubWaveforms { DATA: Duration '1ns' { D/U[0]; }",
+        \ "  CellIn: Duration '1ns' { L/H; } }",
+        \ "Waveforms { pins { 01 { '0ns' DATA[2]; '2ns' \\r2 DATA[#];",
+        \ "  '3ns' D/U; '4ns' ForceDown/ForceUp; } } }",
+        \ 'V { @5 bus=DU; }'],
+        \ [[0, 'DATA', 'Label'], [1, 'CellIn', 'Label'], [1, 'Duration', 'Property'],
+        \  [2, 'DATA[2]', 'Name'], [2, '\r2', 'Flag'], [2, 'DATA[#]', 'Name'], [2, '#', 'Substitution'],
+        \  [3, 'D/', 'Event'], [3, 'U;', 'Event'], [3, 'ForceDown', 'Event'],
+        \  [3, 'ForceUp', 'Event'], [4, 'DU', 'Event']])
+  call s:Example(["Waveforms { bus { InheritWaveform /* symbols */ { '0ns' D/U; }",
+        \ "  01 { '2ns' D/U; } } } Stop;"],
+        \ [[0, 'InheritWaveform', 'WaveformChar'], [0, '0ns', 'Unit'],
+        \  [1, '01', 'WaveformChar'], [1, 'U;', 'Event'], [1, 'Stop', 'Statement']])
+  call s:Example(['Ann {* TESSENT_PRAGMA bit_annotation test',
+        \ '-type read -pin TDO -var_bits {0} *}', 'Ann {* note', '-type read *}'],
+        \ [[1, '-type', 'PragmaOption'], [1, '-pin', 'PragmaOption'],
+        \  [3, '-type', 'Annotation']])
+  call s:Example(['UserFunctions abs_min;', "Period 'abs_min /* gap */ (5ns, delay.Typ)';",
+        \ 'Signals { bus[7..0] Out; }', "SignalGroups { hi = 'bus[7..4]'; }",
+        \ 'V { bus[3..0]=0010; }'],
+        \ [[0, 'abs_min', 'Name'], [1, 'abs_min', 'Function'], [1, 'gap', 'BlockComment'],
+        \  [1, ',', 'Delimiter'], [1, '.Typ', 'Delimiter'], [1, 'Typ', 'Property'],
+        \  [2, '[', 'Delimiter'], [2, '..', 'Operator'], [3, ']', 'Delimiter'],
+        \  [4, '[', 'Delimiter'], [4, '0010', 'Data']])
+  call s:Example(['ScanCells ! chip.ff "scan;out" ! ; ScanIn si;',
+        \ 'ScanCells /* list */ { "a}" CTSIQ; Ann {* note *} "b"; } ScanOut so;',
+        \ 'ScanCellType tap { CellIn si[2]; CellOut ! q[1]; }'],
+        \ [[0, 'ScanCells', 'Property'], [0, '!', 'Operator'], [0, 'chip', 'Name'],
+        \  [0, '.ff', 'Delimiter'], [0, 'scan;', 'String'], [0, 'ScanIn', 'Property'],
+        \  [1, 'list', 'BlockComment'], [1, 'a}', 'String'], [1, 'CTSIQ', 'Name'],
+        \  [1, 'Ann', 'Statement'], [1, 'note', 'Annotation'], [1, 'ScanOut', 'Property'],
+        \  [2, '2', 'Number'], [2, '1', 'Number'], [2, '!', 'Operator']])
+endfor
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
