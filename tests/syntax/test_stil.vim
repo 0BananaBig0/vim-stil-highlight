@@ -232,6 +232,11 @@ for g:stil_version in [1999, 2023]
         \  [2, 'offset', 'LineComment'], [3, '464', 'Number'], [3, '..', 'Operator'],
         \  [3, 'HL', 'Event'], [4, 'U;', 'Event'], [4, 'V;', 'Data'],
         \  [4, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+  call s:Example(['V { @30 x[-1]=U; @40 { y[-2..0]=DUH; } }',
+        \ 'ScanMasterClock clk[-3..-1]; ScanSlaveClock ck[-2];'],
+        \ [[0, '-1', 'Operator'], [0, 'U;', 'Event'], [0, '-2', 'Operator'],
+        \  [0, '..', 'Operator'], [0, 'DUH', 'Event'], [1, '-3', 'Operator'],
+        \  [1, '-1', 'Operator'], [1, '-2', 'Operator']])
   " While typing, an unfinished event list must stop at the closing brace.
   call s:Example(['V { @30 clk=U } Stop;', 'V { @40 { clk=D } pins=01; }'],
         \ [[0, 'U', 'Event'], [0, 'Stop', 'Statement'], [1, 'D', 'Event'], [1, '01', 'Data']])

@@ -49,7 +49,8 @@ syntax match stilDelimiter /[][.,]/
       \stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator /!/ containedin=stilCells,stilCellList
 syntax match stilOperator /\.\./ containedin=stilNameList,stilTimed,stilTimedBlock
-syntax match stilOperator #[-+*/@()<>=]#
+syntax match stilOperator /-/ containedin=stilNameList,stilTimed,stilTimedBlock
+syntax match stilOperator #[+*/@()<>=]#
 syntax match stilOperator contained /[<>=!]=\|[=?:]/
 syntax match stilNumber /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
