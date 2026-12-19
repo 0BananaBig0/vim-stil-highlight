@@ -1,0 +1,61 @@
+*vim-stil-highlight.txt*   IEEE 1450 STIL syntax for Vim 9.2 and gVim 9.2
+
+                                                        *vim-stil-highlight*
+The plugin detects *.stil and *.STIL files. To highlight another buffer
+manually, use :setlocal filetype=stil with syntax enabled.
+
+EDITION                                                     *g:stil_version*
+
+Set the edition in your vimrc before opening a file. The default is 2023. >
+    let g:stil_version = 1999
+<
+The setting applies to all STIL buffers and takes precedence over the STIL
+declaration. To reload a buffer after changing it, run :setlocal syntax=stil.
+
+2023 adds ScanClock, FreeRunningClock, LeadingEdge, TrailingEdge, OffState,
+Gated, FreeRunningClockStart, FreeRunningClockStop and ShiftMultiple.
+1999 recognizes CompareZ and CompareZWindow from the older reserved word
+list. Both editions recognize CompareOff and CompareOffWindow as events.
+
+COLORS                                                        *stil-colors*
+
+The groups below use default links. To override a link in your vimrc, try >
+    highlight link stilData Constant
+<
+    stilBlock         STIL, Signals, Timing, Pattern, ScanChain and other blocks
+    stilInclude       Include, IfNeed, UserKeywords and UserFunctions
+    stilType          Signal directions and types
+    stilProperty      Attributes, spec fields and timing properties
+    stilConstant      Attribute values
+    stilStatement     Vector, W, C, Call, Shift and other statements
+    stilRepeat        Loop and MatchLoop
+    stilName          Unquoted identifiers
+    stilLabel         Pattern and timing labels
+    stilOperator      Operators and assignment delimiters
+    stilNumber        Numbers without a unit
+    stilUnit          Quantities such as 25ns and 200MHz
+    stilString        Double-quoted names and strings
+    stilDelimiter     Single quotes around expressions
+    stilEvent         Waveform events such as D, U and CompareHigh
+    stilEventSlash    Event list separator
+    stilData          Alphanumeric data in assignments
+    stilFlag          \w, \h, \d, \r and \l vector flags
+    stilSubstitution  # and % in assignments
+    stilLineComment   // comments
+    stilBlockComment  /* ... */ comments
+    stilAnnotation    {* ... *} annotation text
+    stilTodo          TODO, FIXME, XXX and NOTE in comments or annotations
+
+LIMITS                                                        *stil-limits*
+
+Vim matches tokens and nearby context. It does not check STIL conformance,
+resolve includes or evaluate user-defined keywords. Short event names are
+recognized after a quoted expression, DefaultState or OffState and in their
+event lists. Unusual contexts can look like ordinary names. After jumping
+deep into a long multiline construct, Vim may miss its opening delimiter.
+For exact synchronization at the cost of slower jumps, use >
+    :syntax sync fromstart
+<
+Very long lines also respect your 'synmaxcol' setting.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
