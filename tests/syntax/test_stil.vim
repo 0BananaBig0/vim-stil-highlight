@@ -351,6 +351,13 @@ for g:stil_version in [1999, 2023]
         \  [3, '#', 'Substitution'], [4, 'IddqTestPoint:', 'Label'],
         \  [4, 'IddqTestPoint /*', 'Statement'], [5, 'ScanCellType', 'Block'],
         \  [5, 'CellIn', 'Property'], [5, 'CellOut', 'Property']])
+  call s:Example(['Pattern ScanCellType { CellOut: W tbl; V { a=01; } }',
+        \ 'Procedures { ScanCellType { CellIn /* label */ : V { si=#; } } }',
+        \ 'MacroDefs { ScanCellType { CellOut.part: V { so=%; } } }',
+        \ 'ScanCellType ff { CellOut /* invert */ ! "Q"; }'],
+        \ [[0, 'ScanCellType', 'Name'], [0, 'CellOut', 'Label'], [0, '01', 'Data'],
+        \  [1, 'CellIn', 'Label'], [1, '#', 'Substitution'], [2, 'CellOut', 'Label'],
+        \  [2, '%', 'Substitution'], [3, 'ScanCellType', 'Block'], [3, 'CellOut', 'Property']])
   " The 1999 statement example has a space, the reserved-word table does not.
   let iddq_role = g:stil_version == 1999 ? 'Statement' : 'Name'
   call s:Example(['IDDQ TestPoint;', 'IDDQ /* gap */ TestPoint;',
@@ -370,10 +377,23 @@ for g:stil_version in [1999, 2023]
         \ 'W top.', ' IddqTestPoint;', '/* tester', '  note', ' */ IddqTestPoint;'],
         \ [[1, 'Iddq', 'Name'], [3, 'Iddq', 'Name'], [5, 'Iddq', 'Name'], [8, 'Iddq', 'Statement']])
   call s:Example(['PatternBurst b { PatList { test { Start first; } IddqTestPoint; } }',
-        \ 'ScanMasterClock clk1 /* pin */ IddqTestPoint; ScanSlaveClock clk[2];',
+        \ 'ScanMasterClock clk1 /* pin */ IddqTestPoint; ScanSlaveClock clk[2..0];',
         \ 'UserFunctions abs_min IddqTestPoint;', 'WaveformTable all.IddqTestPoint;'],
         \ [[0, 'Start', 'Statement'], [0, 'Iddq', 'Name'], [1, 'pin', 'BlockComment'],
-        \  [1, 'Iddq', 'Name'], [1, '2', 'Number'], [2, 'Iddq', 'Name'], [3, 'Iddq', 'Name']])
+        \  [1, 'Iddq', 'Name'], [1, '2', 'Number'], [1, '..', 'Operator'],
+        \  [2, 'Iddq', 'Name'], [3, 'Iddq', 'Name']])
+  " Clause 10 permits includes wherever a statement may occur.
+  call s:Example(['Signals { Include "pins;1.stil" IfNeed Signals; pin In; }',
+        \ 'PatList { Include /* path */ "list.stil"; test; }',
+        \ 'SignalGroups { Include "g.stil" IfNeed SignalGroups; alias = pin; }',
+        \ 'V { Include "data.stil" IfNeed Pattern; x=Include; }',
+        \ 'Waveforms { pin { Include "map.stil"; Include { D/U; } } }'],
+        \ [[0, 'Include', 'Include'], [0, 'pins;', 'String'], [0, 'IfNeed', 'Include'],
+        \  [0, 'Signals;', 'Block'], [0, 'In;', 'Type'], [1, 'Include', 'Include'],
+        \  [1, 'path', 'BlockComment'], [1, 'test', 'Name'], [2, 'Include', 'Include'],
+        \  [2, 'SignalGroups;', 'Block'], [2, 'alias', 'Name'], [3, 'Pattern', 'Block'],
+        \  [3, 'Include;', 'Data'], [4, 'Include "', 'Include'], [4, 'map', 'String'],
+        \  [4, 'Include {', 'WaveformChar'], [4, 'D/', 'Event']])
 endfor
 call s:Example(['FreeRunningClockStart IddqTestPoint;', 'FreeRunningClockStop IddqTestPoint;'],
       \ [[0, 'Iddq', 'Name'], [1, 'Iddq', 'Name']])

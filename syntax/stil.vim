@@ -26,7 +26,8 @@ syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnk
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilStatement Ann
-      \ containedin=stilVector,stilWaves,stilDeclarations,stilGroupBody,stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList
+      \ containedin=stilVector,stilWaves,stilDeclarations,stilGroupBody,stilEvents,stilSubwaves,
+      \stilCell,stilTimedBlock,stilCellList,stilNestedInclude
 syntax keyword stilRepeat Loop MatchLoop
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -45,7 +46,8 @@ syntax match stilDelimiter /[][.,]/
       \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
       \stilTimed,stilTimedBlock,stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator /!/ containedin=stilCells,stilCellList
-syntax match stilOperator #\.\.\|[-+*/@()<>=]#
+syntax match stilOperator /\.\./ containedin=stilNameList
+syntax match stilOperator #[-+*/@()<>=]#
 syntax match stilOperator contained /[<>=!]=\|[=?:]/
 syntax match stilNumber /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
@@ -96,7 +98,7 @@ execute 'syntax match stilProperty #\<Design\>\ze' . s:gap . '\d\{4}\>#'
 let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
-      \ . '\%(CellIn\|CellOut\)\># matchgroup=NONE end=#}#'
+      \ . '\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!# matchgroup=NONE end=#}#'
       \ . ' contains=stilProperty,stilName,stilNumber,stilString,stilOperator,@stilTrivia'
 unlet s:notes
 syntax keyword stilProperty contained CellIn CellOut
@@ -194,6 +196,17 @@ syntax region stilTimed contained transparent start=/@\ze\d/ end=/;/ contains=@s
 execute 'syntax region stilTimedBlock contained transparent start=#@\d\+' . s:gap . '{# end=#}# contains=@stilTimedItems'
 syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/\ze;/
       \ contains=stilEvent,stilEventSlash,@stilTrivia
+
+" Clause 10 allows Include at statement positions inside other blocks.
+" Require a filename so Include can still be literal waveform characters.
+execute 'syntax region stilNestedInclude contained transparent matchgroup=stilInclude'
+      \ . ' start=#\<Include\>\ze' . s:gap . '"# matchgroup=NONE end=#;#'
+      \ . ' containedin=stilDeclarations,stilGroupBody,stilWaves,stilMapping,stilSubwaves,stilEvents,'
+      \ . 'stilCell,stilCellList,stilVector,stilMultiData,stilTimedBlock'
+      \ . ' contains=stilString,stilDelimiter,stilInclude,stilBlock,stilLineComment,stilBlockComment'
+" In IfNeed these words are block types and do not open their usual regions.
+syntax keyword stilBlock contained SignalGroups
+syntax keyword stilInclude contained UserKeywords UserFunctions
 unlet s:gap s:name s:segment
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE

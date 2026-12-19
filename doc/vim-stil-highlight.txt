@@ -29,10 +29,10 @@ base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
 share the statement group.
 
 ScanCellType introduces a scan cell definition when its body begins with
-CellIn or CellOut, optionally after comments and annotations. In a signal
-declaration or a procedure name it remains an identifier. Likewise, a
-reference such as Goto IddqTestPoint; keeps the label name distinct from
-the measurement statement.
+CellIn or CellOut, optionally after comments and annotations. Labels such
+as CellIn: do not count as fields. In a signal declaration or a procedure
+name, ScanCellType remains an identifier. Likewise, Goto IddqTestPoint;
+keeps the label name distinct from the measurement statement.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
 separate colors. Both editions recognize annotation, bit_annotation,
@@ -83,6 +83,11 @@ In a waveform definition, D/U is an event list. A name such as DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
 The plugin recognizes function calls by their syntax without looking up
 UserFunctions declarations.
+
+Include and IfNeed are highlighted inside blocks as well as at the top
+level. In a waveform mapping, Include followed by a quoted filename starts
+an include statement. Include followed by an event block is a list of
+waveform characters.
 
 STIL syntax uses ASCII letters, digits and underscores as word characters.
 Your 'iskeyword' setting still controls word motions and searches.
