@@ -27,8 +27,11 @@ base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
 share the statement group.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
-separate colors. Recognized kinds include annotation, bit_annotation,
-variable, bit_variable, pattern_set, vector_set and icl_checksum.
+separate colors. Both editions recognize annotation, bit_annotation,
+variable, bit_variable, pattern_set, vector_set, icl_checksum, boundary_scan,
+boundary_scan_bit, ssn_mapping, procedure and simulation_only.
+Tessent may omit simulation_only annotations from STIL output. The plugin
+highlights them when present.
 
 COLORS                                                        *stil-colors*
 
@@ -54,7 +57,7 @@ The groups below use default links. To override a link in your vimrc, try >
     stilEvent         Waveform events, including timed vector assignments
     stilEventSlash    Event list separator
     stilData          Vector and scan data, including multi-bit blocks
-    stilFlag          \w, \h, \d, \r and \l vector flags
+    stilFlag          \w, \h, \d, \rN and \lN vector flags (N is a count)
     stilSubstitution  # and % substitutions and the subwaveform index #
     stilLineComment   // comments
     stilBlockComment  /* ... */ comments
@@ -72,6 +75,9 @@ In a waveform definition, D/U is an event list. A name such as DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
 The plugin recognizes function calls by their syntax without looking up
 UserFunctions declarations.
+
+STIL syntax uses ASCII letters, digits and underscores as word characters.
+Your 'iskeyword' setting still controls word motions and searches.
 
 LIMITS                                                        *stil-limits*
 

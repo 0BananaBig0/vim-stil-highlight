@@ -295,6 +295,43 @@ for g:stil_version in [1999, 2023]
         \  [2, '2', 'Number'], [2, '1', 'Number'], [2, '!', 'Operator']])
 endfor
 
+" User word-motion settings must not change STIL token boundaries.
+let s:saved_isk = &l:iskeyword
+setlocal iskeyword+=.,-,+,:,91,93
+let s:custom_isk = &l:iskeyword
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call assert_equal(s:custom_isk, &l:iskeyword)
+  call s:Example(["Period 'one-two+delay.Typ+1.5ns';",
+        \ 'again: V { pins[3..0]=01LH; }', 'Call top.load { si=01; }'],
+        \ [[0, 'one', 'Name'], [0, 'two', 'Name'], [0, 'Typ', 'Property'], [0, '1.5ns', 'Unit'],
+        \  [1, 'again', 'Label'], [1, 'pins', 'Name'], [1, '3', 'Number'], [1, '01LH', 'Data'],
+        \  [2, 'top', 'Name'], [2, '01', 'Data']])
+  for [kind, args] in [
+        \ ['boundary_scan', 'reg -begin'], ['boundary_scan_bit', '-relative_cycles 0 -top_port io_0'],
+        \ ['ssn_mapping', '-datapath_id 1 -cycle_mod 0 -design_port "out[3]"'],
+        \ ['procedure', 'power_cycle_sequence'], ['simulation_only', 'begin']]
+    call s:Example(['Ann {* TESSENT_PRAGMA ' . kind . ' ' . args . ' *}',
+          \ 'Ann {* ' . kind . ' *}', 'Signals { ' . kind . ' In; }'],
+          \ [[0, kind, 'PragmaKind'], [1, kind, 'Annotation'], [2, kind, 'Name']])
+  endfor
+endfor
+let &l:iskeyword = s:saved_isk
+setlocal syntax=stil
+
+" Clause 21 requires a count for repeat and length flags.
+call s:Example(['Call load { si=\l8 \r4 01 /* ; } */ #%; } Stop;',
+      \ 'V { bus=01LH } Stop;', 'V { bus=\r X \l Y; }'],
+      \ [[0, '\l8', 'Flag'], [0, '\r4', 'Flag'], [0, '01', 'Data'],
+      \  [0, '/*', 'BlockComment'], [0, '#', 'Substitution'], [0, '%', 'Substitution'],
+      \  [0, '; } Stop', 'Operator'], [0, 'Stop', 'Statement'],
+      \  [1, '}', 'Delimiter'], [1, 'Stop', 'Statement']])
+for flag in ['\r', '\l']
+  let col = stridx(getline('$'), flag) + 1
+  call assert_true(col > 0)
+  call assert_notequal('stilFlag', synIDattr(synID(line('$'), col, 1), 'name'), flag)
+endfor
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],

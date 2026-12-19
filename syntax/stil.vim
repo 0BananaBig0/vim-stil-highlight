@@ -5,6 +5,9 @@ endif
 let s:save_cpo = &cpo
 set cpo&vim
 syntax case match
+" IEEE 1450 clause 6 uses ASCII letters, digits and underscores in names.
+" Keep these boundaries independent of the user's word-motion settings.
+syntax iskeyword 48-57,65-90,_,97-122
 
 syntax keyword stilBlock STIL Header History Signals PatternExec
       \ PatternBurst PatList Timing WaveformTable Spec
@@ -146,13 +149,15 @@ syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{
 syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
 syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=@stilPayload,stilAnnotation
-syntax region stilAssignment contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze[{}]/
+" Separate literal searches avoid rescanning long payloads for a brace class.
+syntax region stilAssignment contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze{/ end=/\ze}/
       \ contains=@stilPayload
-syntax match stilData contained /[A-Za-z0-9]\+/
-syntax match stilFlag contained /\\\%(w\|[rl]\d*\)/
+" Only the visible lines need individual data and substitution matches.
+syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
+syntax match stilFlag contained /\\\%(w\|[rl]\d\+\)/
 " Only adjacent characters define the local base mapping (clause 21).
 syntax match stilFlag contained /\\[hd]/ nextgroup=stilWaveformChar
-syntax match stilSubstitution contained /[#%]/
+syntax match stilSubstitution contained display /[#%]/
 " Ann can also be three literal waveform characters.
 execute 'syntax match stilStatement contained containedin=stilMultiData,stilMapping #\<Ann\>\ze' . s:gap . '{\*#'
 
@@ -173,7 +178,8 @@ syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}
 syntax region stilPragmaString contained transparent start=/"/ end=/"/ contains=NONE
 syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
-      \ pattern_set vector_set icl_checksum
+      \ pattern_set vector_set icl_checksum boundary_scan boundary_scan_bit
+      \ ssn_mapping procedure simulation_only
 syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
