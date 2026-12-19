@@ -221,6 +221,24 @@ call s:Example(['Call top /* target */ .load { scan=01; }',
 
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil
+  " Non-cyclized data in 1999 Figure 25 and 2023 Table 16 separates @ and time.
+  call s:Example(['V { pins=XX; @ 0', '  { DIR=U; A0=?; } @ 306 { busBEN=A; }',
+        \ '  @ /* time */ 330 "port;1"=D; @ // offset', '  464 /* { */ { bus[1..0]=HL; }',
+        \ '  @ 488 clk=U; next=V; multi { 01; LH; } } Stop;'],
+        \ [[0, 'XX', 'Data'], [0, '@', 'Operator'], [0, '0', 'Number'],
+        \  [1, 'DIR', 'Name'], [1, 'U;', 'Event'], [1, '?', 'Event'],
+        \  [1, '306', 'Number'], [1, 'busBEN', 'Name'], [1, 'A;', 'Event'],
+        \  [2, 'time', 'BlockComment'], [2, 'port', 'String'], [2, 'D;', 'Event'],
+        \  [2, 'offset', 'LineComment'], [3, '464', 'Number'], [3, '..', 'Operator'],
+        \  [3, 'HL', 'Event'], [4, 'U;', 'Event'], [4, 'V;', 'Data'],
+        \  [4, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+  " While typing, an unfinished event list must stop at the closing brace.
+  call s:Example(['V { @30 clk=U } Stop;', 'V { @40 { clk=D } pins=01; }'],
+        \ [[0, 'U', 'Event'], [0, 'Stop', 'Statement'], [1, 'D', 'Event'], [1, '01', 'Data']])
+  call s:Example(['SignalGroups "io" /* join */ . "pins" { pair=bus[1..0]; }',
+        \ 'PatternBurst burst { SignalGroups "io"."pins"; }'],
+        \ [[0, '. "', 'Delimiter'], [0, 'join', 'BlockComment'], [0, '..', 'Operator'],
+        \  [1, '."', 'Delimiter']])
   " IEEE 1450 clauses 20 and 22.12 use ScanChain in different roles.
   call s:Example(['ScanStructures { ScanChain chain { ScanLength 1; } }',
         \ 'Pattern run { ScanChain /* active */ "chip".chain', '  ; }'],

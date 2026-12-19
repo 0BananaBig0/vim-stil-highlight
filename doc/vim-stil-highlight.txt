@@ -79,6 +79,10 @@ In `\hLH AF`, LH maps the hexadecimal data to waveform characters.
 In `\h AF`, AF is data and the mapping comes from the Base declaration.
 The same spacing rule applies to `\d` for decimal data.
 
+In a vector, both @30 and @ 30 introduce a time offset. A single
+assignment such as @30 clk=U; and a block such as @ 30 { clk=U; }
+use waveform events. The next ordinary assignment uses vector data.
+
 In a waveform definition, D/U is an event list. A name such as DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
 The plugin recognizes function calls by their syntax without looking up

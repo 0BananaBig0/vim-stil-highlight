@@ -41,15 +41,17 @@ else
   syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
 endif
 
-syntax match stilName /\<[A-Za-z_]\w*\>/
+" Vim's backtracking engine is faster for repeated names and numbers in
+" dense rows of timed signal assignments.
+syntax match stilName /\%#=1\<[A-Za-z_]\w*\>/
 syntax match stilDelimiter /[][.,]/
       \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
-      \stilTimed,stilTimedBlock,stilWaveInherit,stilCharInherit,stilCell
+      \stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator /!/ containedin=stilCells,stilCellList
-syntax match stilOperator /\.\./ containedin=stilNameList
+syntax match stilOperator /\.\./ containedin=stilNameList,stilTimed,stilTimedBlock
 syntax match stilOperator #[-+*/@()<>=]#
 syntax match stilOperator contained /[<>=!]=\|[=?:]/
-syntax match stilNumber /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
+syntax match stilNumber /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
 syntax region stilString start=/"/ end=/"/
@@ -72,7 +74,7 @@ syntax region stilDeclarations contained transparent matchgroup=stilDelimiter st
       \ contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,stilAttributes,@stilTrivia
 " A named domain may also be referenced by a simple SignalGroups statement.
 syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/
-      \ matchgroup=NONE end=/[;}]/ contains=stilName,stilString,stilGroupBody,@stilTrivia
+      \ matchgroup=NONE end=/[;}]/ contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia
 syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia
 " FreeRunningClock can introduce another block inside signal attributes.
@@ -174,7 +176,7 @@ execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
       \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
 syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAssignment,
-      \stilMultiData,stilTimed,stilTimedBlock,@stilTrivia
+      \stilMultiData,stilTimed,@stilTrivia
 syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
 syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=@stilPayload,stilAnnotation
@@ -190,11 +192,13 @@ syntax match stilSubstitution contained display /[#%]/
 " Ann can also be three literal waveform characters.
 execute 'syntax match stilStatement contained containedin=stilMultiData,stilMapping #\<Ann\>\ze' . s:gap . '{\*#'
 
-" An @time prefix changes the right-hand side from characters to events.
-syntax cluster stilTimedItems contains=stilOperator,stilNumber,stilString,stilName,stilExpression,stilTimedValue,@stilTrivia
-syntax region stilTimed contained transparent start=/@\ze\d/ end=/;/ contains=@stilTimedItems
-execute 'syntax region stilTimedBlock contained transparent start=#@\d\+' . s:gap . '{# end=#}# contains=@stilTimedItems'
-syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/\ze;/
+" In non-cyclized data, @ and its offset may be separated by comments or
+" whitespace. The next = or { selects a single event list or a timed block.
+syntax region stilTimed contained transparent matchgroup=stilOperator start=/@/ matchgroup=NONE end=/\ze[={};]/
+      \ contains=@stilNames,stilExpression nextgroup=stilTimedBlock,stilTimedValue
+syntax region stilTimedBlock contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilNames,stilExpression,stilTimedValue
+syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze}/
       \ contains=stilEvent,stilEventSlash,@stilTrivia
 
 " Clause 10 allows Include at statement positions inside other blocks.
