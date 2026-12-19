@@ -483,7 +483,20 @@ for note in [['/* range */'], ['/* range', '   ends */']]
   setlocal syntax=stil
   call s:Check(line('$') - 50, 'LH01', 'Data')
 endfor
-for row in [' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\ff[0] " ;']
+" A jump can otherwise start replay in the middle of an earlier expression.
+let first = line('$')
+call append('$', ["SignalGroups {", " grp = 'one +", "two';", '}', 'ScanStructures {', '// head']
+      \ + repeat(['ScanChain chain {', ' ScanLength 2;', ' ScanCells { "a"; "b"; }',
+      \           ' ScanOut so;', '}'], 220) + ['}'])
+setlocal syntax=stil
+call s:Check(first + 1030, 'ScanOut', 'Property')
+
+call append('$', ['Signals {'] + repeat([' "a" In; "b" Out;'], 1200) + ['}'])
+setlocal syntax=stil
+call s:Check(line('$') - 1, 'Out', 'Type')
+call assert_true(index(map(synstack(line('$') - 1, 3), 'synIDattr(v:val, "name")'), 'stilDeclarations') >= 0)
+
+for row in [' "a" CTSIQ;', ' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\ff[0] " ;']
   call append('$', ['ScanCells {'] + repeat([row], 1200)
         \ + [' "last" IddqTestPoint;', row . ' } ScanOut so;']
         \ + repeat(['// gap'], 10) + ['V { pin=LH; }'])

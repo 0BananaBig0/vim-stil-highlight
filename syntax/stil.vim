@@ -241,10 +241,14 @@ syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " The backtracking engine skips long vector lines cheaply before the lookahead.
 syntax sync minlines=2 maxlines=1024
 syntax sync match stilRestart grouphere NONE /\%#=1^.*\%(\n\s*\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]\)\@=/
-" Plain quoted rows also occur in PatList and waveform definitions. Resume
-" inside a Tessent list after a row with a CT-prefixed type or a run of
-" escaped, indexed cell names. A brace can close the list on that row.
-syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*"[^"]*"\s\+CT\w\+\s*;\s*"[^{}]*;\s*$/
+" Each ScanChain declares its length before the optional cell list.
+syntax sync match stilRestart grouphere NONE /^\s*ScanLength\s\+\d\+\s*;\s*$/
+" A direction identifies a signal row. Plain quoted names alone could
+" instead be pattern entries or subwaveform references.
+syntax sync match stilRestart grouphere stilDeclarations /^\s*"[^"]*"\s\+\%(In\|Out\|InOut\|Supply\|Pseudo\)\s*;[^{}]*;\s*$/
+" Tessent emits CT-prefixed types and dense runs of escaped indexed cells.
+" Skip rows with a closing brace so we never resume past the list end.
+syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*"[^"]*"\s\+CT\w\+\s*;\s*\%("[^{}]*;\s*\)\=$/
 syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*\%("\\[^"]*\] "\s*;\s*\)\{2}"\\[^{}]*;\s*$/
 
 highlight default link stilBlock Structure
