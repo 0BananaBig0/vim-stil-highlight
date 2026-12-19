@@ -33,16 +33,16 @@ COLORS                                                        *stil-colors*
 The groups below use default links. To override a link in your vimrc, try >
     highlight link stilData Constant
 <
-    stilBlock         STIL, Signals, Timing, Pattern, ScanChain and other blocks
+    stilBlock         STIL, Signals, Timing, Pattern and ScanChain declarations
     stilInclude       Include, IfNeed, UserKeywords and UserFunctions
     stilType          Signal directions and types
     stilProperty      Attributes, spec fields and timing properties
     stilConstant      Attribute values
-    stilStatement     Vector, W, C, Call, Shift and other statements
+    stilStatement     Vector, W, C, Call, Shift and ScanChain activation
     stilRepeat        Loop and MatchLoop
     stilName          Unquoted identifiers
     stilFunction      min() and max() in expressions
-    stilWaveformChar  Waveform characters in waveform definitions and Base
+    stilWaveformChar  Waveform characters in definitions, Base and local maps
     stilLabel         Pattern and timing labels
     stilOperator      Operators and assignment delimiters
     stilNumber        Numbers without a unit
@@ -61,6 +61,10 @@ The groups below use default links. To override a link in your vimrc, try >
     stilPragmaKind    Recognized pragma name
     stilPragmaOption  Pragma options such as -type and -var_bits
     stilTodo          TODO, FIXME, XXX and NOTE in comments or annotations
+
+In `\hLH AF`, LH maps the hexadecimal data to waveform characters.
+In `\h AF`, AF is data and the mapping comes from the Base declaration.
+The same spacing rule applies to `\d` for decimal data.
 
 LIMITS                                                        *stil-limits*
 

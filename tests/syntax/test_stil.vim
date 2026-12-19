@@ -219,6 +219,38 @@ call s:Example(['Call top /* target */ .load { scan=01; }',
       \ [[0, 'target', 'BlockComment'], [0, '01', 'Data'],
       \  [1, '//b', 'Label'], [1, 'label', 'BlockComment'], [1, 'next', 'Label']])
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  " IEEE 1450 clauses 20 and 22.12 use ScanChain in different roles.
+  call s:Example(['ScanStructures { ScanChain chain { ScanLength 1; } }',
+        \ 'Pattern run { ScanChain /* active */ "chip".chain', '  ; }'],
+        \ [[0, 'ScanChain', 'Block'], [1, 'ScanChain', 'Statement'],
+        \  [1, 'active', 'BlockComment'], [1, 'chip', 'String']])
+  call s:Example(['STIL 1.0 { Design /* extension */ 2005; }',
+        \ "Period 'a. /* slow */ Max + b .", " Typ + c.Meas';"],
+        \ [[0, 'Design', 'Property'], [1, 'slow', 'BlockComment'], [1, 'Max', 'Property'],
+        \  [2, 'Typ', 'Property'], [2, 'Meas', 'Property']])
+
+  " The characters immediately after \h or \d define a local mapping.
+  call s:Example(['Signals { bus Out { Base Hex L /* gap */ h', ' X T; Alignment MSB; } }',
+        \ 'V { bus=\hLH AF; other=\d01 75; raw=\wLH; }',
+        \ 'Call load { bus=\h AF; other=\d 75; }'],
+        \ [[0, 'L ', 'WaveformChar'], [0, 'gap', 'BlockComment'], [0, 'h', 'WaveformChar'],
+        \  [1, 'X', 'WaveformChar'], [1, 'T', 'WaveformChar'], [1, 'MSB', 'Constant'],
+        \  [2, '\h', 'Flag'], [2, 'LH', 'WaveformChar'], [2, 'AF', 'Data'],
+        \  [2, '01', 'WaveformChar'], [2, '75', 'Data'], [2, 'LH;', 'Data'],
+        \  [3, 'AF', 'Data'], [3, '75', 'Data']])
+  call s:Example(["Waveforms { bus { Ann { '0ns' D/U/Z; } Ann {* note *} } }"],
+        \ [[0, "Ann { '", 'WaveformChar'], [0, 'Ann {*', 'Statement']])
+  call s:Example(['ScanCellType ff { Ann {* pins *} CellIn SI; CellOut Q; }',
+        \ 'V { @10 { Ann {* timing *} clk=U; } }',
+        \ 'V { bus { 01; Ann {* TESSENT_PRAGMA pattern_set test *} LH; Ann; } b=0; }',
+        \ 'Stop;'],
+        \ [[0, 'Ann', 'Statement'], [0, 'CellOut', 'Property'], [1, 'Ann', 'Statement'],
+        \  [1, 'U;', 'Event'], [2, 'Ann {', 'Statement'], [2, 'TESSENT_PRAGMA', 'Pragma'],
+        \  [2, 'LH;', 'Data'], [2, 'Ann;', 'Data'], [2, '0;', 'Data'], [3, 'Stop', 'Statement']])
+endfor
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
@@ -226,9 +258,11 @@ for [opener, body, closer, token, group] in [
       \ ['SignalGroups {', '  alias = one_pin;', '}', 'one_pin', 'Name'],
       \ ['Waveforms {', "  clk { 01N { '0ns' D/U/N; } }", '}', '01N', 'WaveformChar'],
       \ ['Waveforms { clk {', "  C { '10ns' D; }", '} }', 'C', 'WaveformChar'],
+      \ ["Waveforms { clk {\n  Ann {* note *}", "  W { '0ns' D; }", '} }', 'W', 'WaveformChar'],
+      \ ["Vector { bus {\n  Ann {* note *}", '  LH;', '} }', 'LH', 'Data'],
       \ ['Ann {*', '  Timing', '*}', 'Timing', 'Annotation'],
       \ ['/*', '  Pattern', '*/', 'Pattern', 'BlockComment']]
-  call append('$', [opener] + repeat([body], 600) + [closer])
+  call append('$', split(opener, "\n") + repeat([body], 600) + [closer])
   setlocal syntax=stil
   call s:Check(line('$') - 100, token, group)
 endfor
