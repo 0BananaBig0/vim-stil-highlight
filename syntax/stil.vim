@@ -28,7 +28,7 @@ if get(g:, 'stil_version', 2023) !=# '1999'
   syntax keyword stilProperty OffState nextgroup=@stilNextEvent skipwhite skipnl skipempty
   syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop ShiftMultiple
 else
-  syntax keyword stilEvent CompareZ CompareZWindow
+  syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilNextSlash skipwhite skipnl skipempty
 endif
 
 syntax match stilName /\<[A-Za-z_]\w*\>/
@@ -44,12 +44,16 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ CompareHigh CompareLow CompareOff CompareValid CompareUnknown
       \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
-      \ nextgroup=stilEventSlash skipwhite skipnl skipempty
+      \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
 syntax match stilEvent contained /\<[DUZPLHXxTVlhtvRGQMNABF]\>\|?/
-      \ nextgroup=stilEventSlash skipwhite skipnl skipempty
+      \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
+" Comments can separate either side of a slash. Stream unfinished block comments.
 syntax cluster stilNextEvent contains=stilEvent,stilEventGap
-syntax match stilEventGap contained transparent +//.*\|/\*\_.\{-}\*/+
-      \ contains=stilLineComment,stilBlockComment nextgroup=@stilNextEvent skipwhite skipnl skipempty
+syntax cluster stilNextSlash contains=stilEventSlash,stilEventGap
+syntax match stilEventGap contained transparent +//.*+ contains=stilLineComment
+      \ nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
+syntax region stilEventGap contained transparent keepend start=+/\*+ end=+\*/+
+      \ contains=stilBlockComment nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilNextEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
       \ contains=stilName,stilNumber,stilUnit,stilOperator,stilString,stilLineComment,stilBlockComment

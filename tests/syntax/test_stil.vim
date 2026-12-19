@@ -49,6 +49,9 @@ call setline(1, [
       \ '  U; DefaultState Z;',
       \ "Spec { Category fast { delay = '1/200MHz'; } }",
       \ 'Loop 10 { Macro load; }',
+      \ "'0ns' CompareZ/V; '1ns' CompareZWindow/H;",
+      \ "'2ns' L /* note */ /V; '3ns' CompareOff // comment",
+      \ '  /U;',
       \ ])
 call s:Check(1, 'STIL', 'Block')
 call s:Check(1, '1.0', 'Number')
@@ -109,6 +112,17 @@ for g:stil_version in [1999, 2023]
     call s:Check(16, keyword, g:stil_version == 1999 ? 'Name' : 'Statement')
   endfor
   call s:Check(12, 'Shift', 'Statement')
+  call s:Check(22, 'CompareZ/', g:stil_version == 1999 ? 'Event' : 'Name')
+  call s:Check(22, 'CompareZWindow', g:stil_version == 1999 ? 'Event' : 'Name')
+  if g:stil_version == 1999
+    call s:Check(22, 'V;', 'Event')
+    call s:Check(22, 'H;', 'Event')
+  endif
+  call s:Check(23, 'note', 'BlockComment')
+  call s:Check(23, 'V;', 'Event')
+  call s:Check(23, 'CompareOff', 'Event')
+  call s:Check(23, 'comment', 'LineComment')
+  call s:Check(24, 'U;', 'Event')
 endfor
 
 call append('$', repeat(['V { pins=01HX; }'], 100000))
