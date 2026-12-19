@@ -308,6 +308,20 @@ for g:stil_version in [1999, 2023]
         \  [1, ',', 'Delimiter'], [1, '.Typ', 'Delimiter'], [1, 'Typ', 'Property'],
         \  [2, '[', 'Delimiter'], [2, '..', 'Operator'], [3, ']', 'Delimiter'],
         \  [4, '[', 'Delimiter'], [4, '0010', 'Data']])
+  " Clause 12 uses the general name grammar, including quoted segments.
+  call s:Example(['UserFunctions "rate+delay" lib.adjust;',
+        \ 'Period ''"rate+delay"(lib.adjust(2ns), rise.Typ)'';',
+        \ 'Period ''"chip//1" /* join */ . "delay/*x*/" // args',
+        \ '  (5ns, "limit")'';',
+        \ 'Period ''"plain" + ref.Typ + max(1ns, 2ns)'';',
+        \ 'Period ''"line', 'break".adjust(3ns)'';'],
+        \ [[0, 'rate+', 'String'], [0, 'lib', 'Name'], [1, 'rate+', 'Function'],
+        \  [1, 'lib', 'Function'], [1, '.adjust', 'Delimiter'], [1, 'adjust', 'Function'],
+        \  [1, 'Typ', 'Property'], [2, '//1', 'Function'], [2, 'join', 'BlockComment'],
+        \  [2, '/*x', 'Function'], [2, 'args', 'LineComment'], [3, '5ns', 'Unit'],
+        \  [3, 'limit', 'String'], [4, 'plain', 'String'], [4, 'ref', 'Name'],
+        \  [4, 'Typ', 'Property'], [4, 'max', 'Function'], [5, 'line', 'Function'],
+        \  [6, 'break', 'Function'], [6, 'adjust', 'Function'], [6, '3ns', 'Unit']])
   call s:Example(['ScanCells ! chip.ff "scan;out" ! ; ScanIn si;',
         \ 'ScanCells /* list */ { "a}" CTSIQ; Ann {* note *} "b"; } ScanOut so;',
         \ 'ScanCellType tap { CellIn si[2]; CellOut ! q[1]; }'],

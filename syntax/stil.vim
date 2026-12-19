@@ -15,10 +15,12 @@ syntax keyword stilBlock PatternBurst Timing WaveformTable Category Selector Sca
 syntax keyword stilInclude Include IfNeed
 syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
-      \ ScanLength ScanOutLength ScanInversion Period InheritWaveform TimeUnit Variable
+      \ ScanLength ScanOutLength ScanInversion InheritWaveform Variable
+" Avoid searching for labels and unrelated statements inside a known time value.
+syntax keyword stilProperty Period TimeUnit nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
-syntax keyword stilProperty Duration containedin=stilSubwaves
+syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
@@ -32,7 +34,8 @@ syntax keyword stilRepeat Loop MatchLoop
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
-  syntax keyword stilProperty ScanClock FreeRunningClock LeadingEdge TrailingEdge Gated
+  syntax keyword stilProperty ScanClock FreeRunningClock Gated
+  syntax keyword stilProperty LeadingEdge TrailingEdge nextgroup=stilExpression skipwhite skipnl skipempty
   syntax keyword stilProperty OffState nextgroup=@stilEvent skipwhite skipnl skipempty
   syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop
         \ nextgroup=@stilReference skipwhite skipnl skipempty
@@ -53,14 +56,18 @@ syntax match stilOperator /-/ containedin=stilNameList,stilTimed,stilTimedBlock
 syntax match stilOperator #[+*/@()<>=]#
 syntax match stilOperator contained /[<>=!]=\|[=?:]/
 syntax match stilNumber /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
-syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
+syntax match stilUnit /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
 syntax region stilString start=/"/ end=/"/
 let s:gap = '\%(\_s\|//.*\n\|/\*\%(\_[^*]\|\*\+\_[^*/]\)*\*\+/\)*'
 let s:segment = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
 let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
-" Clause 12 permits user functions as well as min and max.
-execute 'syntax match stilFunction contained #\<[A-Za-z_]\w*\>\ze' . s:gap . '(#'
+" Quoted segments inherit the function or label color even around comment markers.
+syntax region stilQuotedSegment contained transparent start=/"/ end=/"/ contains=NONE
+execute 'syntax match stilFunction contained #' . s:name . '\ze' . s:gap . '(#'
+      \ . ' contains=stilQuotedSegment,stilDelimiter,stilLineComment,stilBlockComment'
+" A simple call like max(...) needs no searches for nested syntax.
+syntax match stilFunction contained /\%#=1\<[A-Za-z_]\w*\>\ze(/
 
 syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotation
 " A domain, label or pin reference can share a spelling with an extension.
@@ -127,9 +134,8 @@ execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
 execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
 unlet s:event
 " Labels such as DATA: take precedence over a sequence of event characters.
-syntax region stilQuotedLabel contained transparent start=/"/ end=/"/ contains=NONE
 execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
-      \ . ' contains=stilQuotedLabel,stilLineComment,stilBlockComment'
+      \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
       \ contains=stilName,stilNumber,stilUnit,stilOperator,stilFunction,stilString,@stilTrivia

@@ -85,8 +85,11 @@ use waveform events. The next ordinary assignment uses vector data.
 
 In a waveform definition, D/U is an event list. A name such as DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
-The plugin recognizes function calls by their syntax without looking up
-UserFunctions declarations.
+Timing expressions recognize function calls by their syntax without
+looking up UserFunctions declarations. For example, in the expression
+'lib."delay+margin"(rise.Typ)', both parts of the function name use
+stilFunction. The period between them uses stilDelimiter. A quoted name
+without a call keeps its string color.
 
 Include and IfNeed are highlighted inside blocks as well as at the top
 level. In a waveform mapping, Include followed by a quoted filename starts
