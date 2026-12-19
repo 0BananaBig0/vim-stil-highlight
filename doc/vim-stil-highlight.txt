@@ -1,8 +1,8 @@
 *vim-stil-highlight.txt*   IEEE 1450 STIL syntax for Vim 9.2 and gVim 9.2
 
                                                         *vim-stil-highlight*
-The plugin detects *.stil and *.STIL files. To highlight another buffer
-manually, use :setlocal filetype=stil with syntax enabled.
+The plugin detects .stil and .stil.pat files in any letter case. To highlight
+another buffer manually, use :setlocal filetype=stil with syntax enabled.
 
 EDITION                                                     *g:stil_version*
 
@@ -17,6 +17,17 @@ Gated, FreeRunningClockStart, FreeRunningClockStop and ShiftMultiple.
 1999 recognizes CompareZ and CompareZWindow from the older reserved word
 list. Both editions recognize CompareOff and CompareOffWindow as events.
 
+TESSENT                                                       *stil-tessent*
+
+Both modes support the Design 2005 declaration, ScanCellType, CellIn and
+CellOut in IEEE 1450.1 scan structures. The year in Design 2005 identifies
+an extension. It does not change the base edition. Tessent's IddqTestPoint
+and the IEEE spelling IDDQTestPoint share the statement group.
+
+In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
+separate colors. Recognized kinds include annotation, bit_annotation,
+variable, bit_variable, pattern_set, vector_set and icl_checksum.
+
 COLORS                                                        *stil-colors*
 
 The groups below use default links. To override a link in your vimrc, try >
@@ -30,30 +41,37 @@ The groups below use default links. To override a link in your vimrc, try >
     stilStatement     Vector, W, C, Call, Shift and other statements
     stilRepeat        Loop and MatchLoop
     stilName          Unquoted identifiers
+    stilFunction      min() and max() in expressions
+    stilWaveformChar  Waveform characters in waveform definitions and Base
     stilLabel         Pattern and timing labels
     stilOperator      Operators and assignment delimiters
     stilNumber        Numbers without a unit
     stilUnit          Quantities such as 25ns and 200MHz
     stilString        Double-quoted names and strings
-    stilDelimiter     Single quotes around expressions
-    stilEvent         Waveform events such as D, U and CompareHigh
+    stilDelimiter     Expression quotes and block delimiters
+    stilEvent         Waveform events, including timed vector assignments
     stilEventSlash    Event list separator
-    stilData          Alphanumeric data in assignments
+    stilData          Vector and scan data, including multi-bit blocks
     stilFlag          \w, \h, \d, \r and \l vector flags
-    stilSubstitution  # and % in assignments
+    stilSubstitution  # and % substitutions and the subwaveform index #
     stilLineComment   // comments
     stilBlockComment  /* ... */ comments
     stilAnnotation    {* ... *} annotation text
+    stilPragma        TESSENT_PRAGMA marker in an annotation
+    stilPragmaKind    Recognized pragma name
+    stilPragmaOption  Pragma options such as -type and -var_bits
     stilTodo          TODO, FIXME, XXX and NOTE in comments or annotations
 
 LIMITS                                                        *stil-limits*
 
 Vim matches tokens and nearby context. It does not check STIL conformance,
-resolve includes or evaluate user-defined keywords. Short event names are
-recognized after a quoted expression, DefaultState or OffState and in their
-event lists. Unusual contexts can look like ordinary names. After jumping
-deep into a long multiline construct, Vim may miss its opening delimiter.
-For exact synchronization at the cost of slower jumps, use >
+resolve includes or evaluate user-defined keywords. Support for the scan
+extension covers the constructs listed in |stil-tessent|.
+
+On jumps Vim searches back up to 1,024 lines for a recognizable statement
+or comment. It can miss a distant opening delimiter or mistake text inside
+a comment for a statement. To replay syntax from the start of the buffer
+at the cost of slower jumps, use >
     :syntax sync fromstart
 <
 Very long lines also respect your 'synmaxcol' setting.

@@ -15,6 +15,12 @@ call assert_equal(&g:commentstring, &l:commentstring)
 call assert_equal(&g:comments, &l:comments)
 edit example.v
 call assert_notequal('stil', &filetype)
+edit example.pat
+call assert_notequal('stil', &filetype)
+for suffix in ['stil.pat', 'STIL.PAT', 'STIL.pat']
+  execute 'edit example.' . suffix
+  call assert_equal('stil', &filetype, suffix)
+endfor
 
 edit example.stil
 call assert_equal('stil', &filetype)
@@ -125,8 +131,105 @@ for g:stil_version in [1999, 2023]
   call s:Check(24, 'U;', 'Event')
 endfor
 
+" Each example starts after the previous one and can span multiple lines.
+function! s:Example(lines, checks) abort
+  let first = line('$') + 1
+  call append('$', a:lines)
+  for [offset, token, group] in a:checks
+    call s:Check(first + offset, token, group)
+  endfor
+endfunction
+
+call s:Example(['Signals { "trail\" In; data Out; }', 'Pattern run { V { data=H; } }'],
+      \ [[0, 'In;', 'Type'], [1, 'Pattern', 'Block']])
+call s:Example(['again /* gap */ : Stop;', '"cycle', 'two" // note', ': V { }'],
+      \ [[0, 'again', 'Label'], [0, 'gap', 'BlockComment'], [1, 'cycle', 'Label'],
+      \  [2, 'two', 'Label'], [2, 'note', 'LineComment']])
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['STIL 1.0 { Design 2005; }', 'ScanCellType tap { CellIn SI; CellOut ! QN; }',
+        \ 'IddqTestPoint; IDDQTestPoint;', 'Signals { Design In; }'],
+        \ [[0, 'Design', 'Property'], [1, 'ScanCellType', 'Block'], [1, 'CellIn', 'Property'],
+        \  [1, 'CellOut', 'Property'], [2, 'Iddq', 'Statement'], [2, 'IDDQ', 'Statement'],
+        \  [3, 'Design', 'Name']])
+endfor
+call s:Example(['Ann {* TESSENT_PRAGMA bit_annotation reg -type read -var_bits {0} *}',
+      \ 'Ann {* variable -type *} TESSENT_PRAGMA'],
+      \ [[0, 'TESSENT_PRAGMA', 'Pragma'], [0, 'bit_annotation', 'PragmaKind'],
+      \  [0, '-type', 'PragmaOption'], [0, 'reg', 'Annotation'],
+      \  [1, 'variable', 'Annotation'], [1, 'TESSENT_PRAGMA', 'Name']])
+
+call s:Example(["Period 'max(one, two) >= 2ns ? min(ts.Typ, x) : y';",
+      \ "Period 'a == b != c <= d = 2ns';", "SignalGroups { sum = 'min + max'; }"],
+      \ [[0, 'max', 'Function'], [0, 'min', 'Function'], [0, 'Typ', 'Property'],
+      \  [0, '= 2ns', 'Operator'], [0, '?', 'Operator'], [0, ':', 'Operator'],
+      \  [1, '==', 'Operator'], [1, '= c', 'Operator'], [1, '= d', 'Operator'],
+      \  [1, '= 2ns', 'Operator'], [2, 'min', 'Name']])
+call s:Example(['SignalGroups /*pins*/ domain {',
+      \ '  alias = single_pin; bus = "chip"[7..0];',
+      \ "  lane = 'io[1]' { ScanIn 7; Base Hex LH; }",
+      \ '  last = pin; }', 'PatternBurst run { SignalGroups domain; }',
+      \ 'V { pins = single; }'],
+      \ [[0, 'SignalGroups', 'Block'], [1, 'single_pin', 'Name'], [1, 'chip', 'String'],
+      \  [1, '7', 'Number'], [1, '..', 'Operator'], [2, 'ScanIn', 'Property'],
+      \  [2, 'LH', 'WaveformChar'], [3, 'pin', 'Name'], [5, 'single', 'Data']])
+
+call s:Example(['Waveforms /*pin table*/ {', " clk { 0P { '0ns' D/U; } N1 { '1ns' U/D; } }",
+      \ ' pins { 01N { D/U/N; } LHXT { L/H/X/T; } }',
+      \ ' "clock" "shape" { C { ForceUp; ForceDown; } V { V; } W { Z; } }',
+      \ " bus { InheritWaveform t.bus; 01 /*wf*/ { '5ns' \\r5 pulse[#]; } }",
+      \ '}', "SubWaveforms { pulse: Duration '1ns' { D/U[0]; } }",
+      \ 'C { clk=V; }'],
+      \ [[1, '0P', 'WaveformChar'], [1, 'N1', 'WaveformChar'], [2, '01N', 'WaveformChar'],
+      \  [2, 'LHXT', 'WaveformChar'], [2, 'D/', 'Event'], [2, 'X/', 'Event'],
+      \  [3, 'C {', 'WaveformChar'], [3, 'V {', 'WaveformChar'], [3, 'V;', 'Event'],
+      \  [3, 'W {', 'WaveformChar'], [4, 'InheritWaveform', 'Property'], [4, 't.bus', 'Name'],
+      \  [4, '01', 'WaveformChar'], [4, '\r5', 'Flag'], [4, '#', 'Substitution'],
+      \  [6, 'pulse', 'Label'], [6, 'Duration', 'Property'], [6, 'U[', 'Event'],
+      \  [7, 'C', 'Statement'], [7, 'V', 'Data']])
+
+call s:Example(['V { control=1; @30 control=U; @200 { A1=U; A2=D; } result=V; }',
+      \ 'Vector /* gap */ { data { 01; XH; V; 10H; \r4 X; } }',
+      \ 'Call load { @25 "data"=V; pins { 00; H; } }',
+      \ "Macro \"capture\" { @5 'sig+bus' = DU; pins { 1; X; } }",
+      \ 'Condition { data { 01; 11; } }', 'C { clk=1; } Stop;'],
+      \ [[0, '1;', 'Data'], [0, '30', 'Number'], [0, 'U;', 'Event'], [0, 'D;', 'Event'],
+      \  [0, 'V;', 'Data'], [1, '01', 'Data'], [1, 'XH', 'Data'], [1, 'V;', 'Data'],
+      \  [1, '10H', 'Data'], [1, '\r4', 'Flag'], [2, 'V;', 'Event'], [2, '00', 'Data'],
+      \  [3, 'DU', 'Event'], [3, 'X;', 'Data'], [4, '11', 'Data'], [5, 'Stop', 'Statement']])
+
+call s:Example(['Signals { ScanCellType In; CellOut Out; }',
+      \ "SignalGroups { pair = 'CellIn + CellOut'; }",
+      \ 'V { Ann {* note *} pin=1; }',
+      \ "Spec { Category fast { t = '1ns'; } }",
+      \ 'Waveforms { clk { 01 { InheritWaveform fst.clk.V; } } }'],
+      \ [[0, 'ScanCellType', 'Name'], [0, 'Out;', 'Type'], [1, 'CellIn', 'Name'],
+      \  [2, 'Ann', 'Statement'], [2, '1', 'Data'], [3, '=', 'Operator'],
+      \  [4, 'V;', 'WaveformChar']])
+
+" Request a cold syntax lookup well beyond the normal redraw window.
+for [opener, body, closer, token, group] in [
+      \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
+      \ ['  Macro "load" { pins=', 'HHLLXX', '; }', 'HHLLXX', 'Data'],
+      \ ['SignalGroups {', '  alias = one_pin;', '}', 'one_pin', 'Name'],
+      \ ['Waveforms {', "  clk { 01N { '0ns' D/U/N; } }", '}', '01N', 'WaveformChar'],
+      \ ['Waveforms { clk {', "  C { '10ns' D; }", '} }', 'C', 'WaveformChar'],
+      \ ['Ann {*', '  Timing', '*}', 'Timing', 'Annotation'],
+      \ ['/*', '  Pattern', '*/', 'Pattern', 'BlockComment']]
+  call append('$', [opener] + repeat([body], 600) + [closer])
+  setlocal syntax=stil
+  call s:Check(line('$') - 100, token, group)
+endfor
+
 call append('$', repeat(['V { pins=01HX; }'], 100000))
+call s:Check(line('$'), 'V', 'Statement')
 call s:Check(line('$'), '01HX', 'Data')
+for header in ['SignalGroups { alias = pin; }', "Waveforms { clk { C { '0ns' U; } } }",
+      \ 'V { pins=0101; }', 'Macro "do" { scan=XX; }']
+  call append('$', [header] + repeat(['Stop;'], 80))
+  setlocal syntax=stil
+  call s:Check(line('$'), 'Stop', 'Statement')
+endfor
 
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')

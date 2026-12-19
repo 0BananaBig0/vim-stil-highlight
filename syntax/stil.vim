@@ -6,8 +6,8 @@ let s:save_cpo = &cpo
 set cpo&vim
 syntax case match
 
-syntax keyword stilBlock STIL Header History Signals SignalGroups PatternExec
-      \ PatternBurst PatList Timing WaveformTable Waveforms SubWaveforms Spec
+syntax keyword stilBlock STIL Header History Signals PatternExec
+      \ PatternBurst PatList Timing WaveformTable Spec
       \ Category Selector ScanStructures ScanChain Pattern Procedures MacroDefs
 syntax keyword stilInclude Include IfNeed UserKeywords UserFunctions
 syntax keyword stilType In Out InOut Supply Pseudo
@@ -17,9 +17,10 @@ syntax keyword stilProperty Title Date Source Termination Base Alignment DataBit
       \ Variable Meas Min Typ Max
 syntax keyword stilProperty DefaultState nextgroup=@stilNextEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
-      \ Hex Dec MSB LSB Infinite
-syntax keyword stilStatement V Vector W C Condition Call Macro Start Stop Shift
-      \ Goto BreakPoint IDDQTestPoint Ann
+      \ MSB LSB Infinite
+syntax keyword stilConstant Hex Dec nextgroup=stilWaveformChar skipwhite skipnl skipempty
+syntax keyword stilStatement W Start Stop Shift Goto BreakPoint IDDQTestPoint
+syntax keyword stilStatement Ann containedin=stilVector,stilWaves,stilGroupBody,stilMapping,stilEvents,stilSubwaves
 syntax keyword stilRepeat Loop MatchLoop
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -32,12 +33,33 @@ else
 endif
 
 syntax match stilName /\<[A-Za-z_]\w*\>/
-syntax match stilLabel /\<[A-Za-z_]\w*\>\ze\s*:/
-syntax match stilOperator #\.\.\|[-+*/!@()|&<>]#
+syntax match stilOperator #\.\.\|[-+*/!@()<>=]#
+syntax match stilOperator contained /[<>=!]=\|[=?:]/
 syntax match stilNumber /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
-syntax region stilString start=/"/ skip=/\\\\\|\\"/ end=/"/
-syntax match stilLabel /"\%([^"\\]\|\\.\)*"\ze\s*:/
+" A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
+syntax region stilString start=/"/ end=/"/
+let s:name = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
+let s:gap = '\%(\_s\|//.*\n\|/\*\%(\_[^*]\|\*\+\_[^*/]\)*\*\+/\)*'
+execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
+execute 'syntax match stilFunction contained #\<\%(min\|max\)\>\ze' . s:gap . '(#'
+syntax match stilQualifier contained transparent /\.\@<=\%(Typ\|Min\|Max\|Meas\)\>/ contains=stilProperty
+
+" A named domain may also be referenced by a simple SignalGroups statement.
+syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotation
+syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/
+      \ matchgroup=NONE end=/[;}]/ contains=stilName,stilString,stilGroupBody,@stilTrivia
+syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia
+syntax region stilAttributes contained transparent start=/{/ end=/}/ contains=TOP
+
+" Tessent emits IEEE 1450.1 scan cells with either base edition.
+syntax match stilProperty /\<Design\>\ze\_s\+\d\{4}\>/
+execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
+      \ . s:gap . '\%(' . s:name . s:gap . '\)\={# matchgroup=NONE end=#}#'
+      \ . ' contains=stilProperty,stilName,stilString,stilOperator,@stilTrivia'
+syntax keyword stilProperty contained CellIn CellOut
+syntax keyword stilStatement IddqTestPoint
 
 " A V after a time expression is CompareValid. Elsewhere it can start a vector.
 syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
@@ -45,7 +67,7 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
       \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
-syntax match stilEvent contained /\<[DUZPLHXxTVlhtvRGQMNABF]\>\|?/
+syntax match stilEvent contained /\<[DUZPLHXxTVlhtvRGQMNABF]\+\>\|?/
       \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
 " Comments can separate either side of a slash. Stream unfinished block comments.
 syntax cluster stilNextEvent contains=stilEvent,stilEventGap
@@ -56,21 +78,78 @@ syntax region stilEventGap contained transparent keepend start=+/\*+ end=+\*/+
       \ contains=stilBlockComment nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilNextEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
-      \ contains=stilName,stilNumber,stilUnit,stilOperator,stilString,stilLineComment,stilBlockComment
+      \ contains=stilName,stilNumber,stilUnit,stilOperator,stilFunction,stilQualifier,stilString,@stilTrivia
       \ nextgroup=@stilNextEvent skipwhite skipnl skipempty
 
-" Assignment data may span lines and contain any alphanumeric WaveformChars.
-syntax region stilAssignment transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze[{}]/
-      \ contains=stilExpression,stilString,stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
+" Waveforms nest signal, character and event levels. SubWaveforms omit one.
+syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
+syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
+for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget']
+  execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
+  execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
+        \ . ' nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
+  execute 'syntax region ' . s:body . 'Gap contained transparent keepend start=+/\*+ end=+\*/+'
+        \ . ' contains=stilBlockComment nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
+endfor
+unlet s:body
+syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilMapping,@stilTrivia
+syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilWaveformChar,stilWaveInherit,stilEvents,@stilTrivia
+syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
+syntax region stilWaveInherit contained transparent matchgroup=stilProperty
+      \ start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilInheritedChar,@stilTrivia
+syntax match stilInheritedChar contained transparent /\.\@<=[A-Za-z0-9]\ze\s*;/ contains=stilWaveformChar
+syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilLabel,stilProperty,stilExpression,stilEvents,@stilTrivia
+syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilExpression,stilEvent,stilLabel,stilName,stilString,stilNumber,stilFlag,
+      \stilSubstitution,stilWaveInherit,@stilTrivia
+
+" Vector data can be assigned directly or supplied as a multi-bit block.
+syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
+syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skipnl skipempty
+execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
+      \ . ' contains=stilName,stilString nextgroup=@stilVector skipwhite skipnl skipempty'
+syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAssignment,
+      \stilMultiData,stilTimed,stilTimedBlock,@stilTrivia
+syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
+syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilPayload
+syntax region stilAssignment contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze[{}]/
+      \ contains=@stilPayload
 syntax match stilData contained /[A-Za-z0-9]\+/
 syntax match stilFlag contained /\\\%([whd]\|[rl]\d*\)/
 syntax match stilSubstitution contained /[#%]/
+
+" An @time prefix changes the right-hand side from characters to events.
+syntax cluster stilTimedItems contains=stilOperator,stilNumber,stilString,stilName,stilExpression,stilTimedValue,@stilTrivia
+syntax region stilTimed contained transparent start=/@\ze\d/ end=/;/ contains=@stilTimedItems
+execute 'syntax region stilTimedBlock contained transparent start=#@\d\+' . s:gap . '{# end=#}# contains=@stilTimedItems'
+syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/\ze;/
+      \ contains=stilEvent,stilEventSlash,@stilTrivia
+unlet s:gap s:name
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
 syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
-syntax sync ccomment stilBlockComment minlines=100 maxlines=200
+syntax region stilAnnotation start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
+      \ contains=stilPragma,stilPragmaOption
+syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
+syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
+      \ pattern_set vector_set icl_checksum
+syntax match stilPragmaOption contained /\s\@<=-\w\+/
+" Synchronize at the preceding newline so Vim replays the whole opening line,
+" including any closing brace on that same line. C/V can also name waveforms.
+syntax sync minlines=8 maxlines=1024
+syntax sync match stilRestart grouphere NONE /^.*\%(\n\s*\%(SignalGroups\|Waveforms\|SubWaveforms\|Macro\|Call\|Vector\|Condition\|Ann\)\>\)\@=/
+syntax sync match stilRestart grouphere NONE /^.*\%(\n\s*[VC]\s*{[^{}]*=\)\@=/
+syntax sync match stilRestart grouphere stilBlockComment +/\*+
+syntax sync match stilRestart grouphere NONE +\*/+
+syntax sync match stilSkip +//.*\|"[^"]*"+
 
 highlight default link stilBlock Structure
 highlight default link stilInclude Include
@@ -80,6 +159,8 @@ highlight default link stilConstant Constant
 highlight default link stilStatement Statement
 highlight default link stilRepeat Repeat
 highlight default link stilName Identifier
+highlight default link stilFunction Function
+highlight default link stilWaveformChar Character
 highlight default link stilLabel Label
 highlight default link stilOperator Operator
 highlight default link stilNumber Number
@@ -95,6 +176,9 @@ highlight default link stilTodo Todo
 highlight default link stilLineComment Comment
 highlight default link stilBlockComment Comment
 highlight default link stilAnnotation SpecialComment
+highlight default link stilPragma PreProc
+highlight default link stilPragmaKind Keyword
+highlight default link stilPragmaOption Identifier
 
 let b:current_syntax = 'stil'
 let &cpo = s:save_cpo

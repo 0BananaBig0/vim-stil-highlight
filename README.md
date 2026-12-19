@@ -1,7 +1,9 @@
 # vim-stil-highlight
 
 Syntax highlighting for IEEE 1450 Standard Test Interface Language (STIL)
-in Vim 9.2 and gVim 9.2. Open a `.stil` or `.STIL` file to activate it.
+in Vim 9.2 and gVim 9.2. Open a `.stil` file or a Tessent `.stil.pat`
+companion to activate it. Extension matching is case-insensitive.
+Other `.pat` files keep their usual file type.
 
 ## Install with vim-plug
 
@@ -45,20 +47,37 @@ The 1999 mode also recognizes the historical `CompareZ` and
 ## What gets highlighted
 
 - Signals, groups, scan chains, patterns, procedures, macros and flow control
-- Timing and signal expressions, units, ranges, waveform events and labels
-- Multiline vector data, compression flags and `#` / `%` substitutions
+- Signal aliases, ranges, timing units, `min()`, `max()` and conditional expressions
+- Waveform characters, inherited events, subwaveform repeats and labels
+- Multiline and multi-bit data, timed events, vector flags and `#` / `%` substitutions
 - Quoted names, strings, comments and `Ann {* ... *}` annotations
 
 For example, each `V` below has a different role.
 
 ```stil
-'10ns' L/V;        // CompareValid in a waveform event list
-V { result = V; }  // Vector statement and a user-defined WaveformChar
+Waveforms { result { LV { '10ns' L/V; } } }
+V { result = V; }
 ```
+
+In the first line, `LV` defines two waveform characters and `L/V` specifies
+their events. The second line starts a vector and selects character `V`.
+
+## Tessent compatibility
+
+Both editions recognize `Design 2005` and the IEEE 1450.1 scan constructs
+`ScanCellType`, `CellIn`, and `CellOut` found in Tessent output. Keep
+`g:stil_version` set to the base IEEE edition. Both `IddqTestPoint` and
+`IDDQTestPoint` work. In IJTAG annotations, the plugin highlights the
+`TESSENT_PRAGMA` marker, common pragma names and options.
+
+## Customization and limitations
 
 Colors follow your colorscheme. See `:help vim-stil-highlight` for
 customization and limitations. The plugin keeps your indentation settings
 and adds buffer-local comment settings. It performs no syntax validation.
+For faster jumps in large patterns, Vim looks back up to 1,024 lines for
+context. If a jump lands inside a long or ambiguous block, use
+`:syntax sync fromstart` for that buffer.
 
 ## Tests
 
