@@ -69,8 +69,8 @@ resolve includes or evaluate user-defined keywords. Support for the scan
 extension covers the constructs listed in |stil-tessent|.
 
 On jumps Vim searches back up to 1,024 lines for a recognizable statement
-or comment. It can miss a distant opening delimiter or mistake text inside
-a comment for a statement. To replay syntax from the start of the buffer
+or scan cell list. It can miss a distant opening delimiter or mistake text
+inside a comment for a statement. To replay syntax from the start of the buffer
 at the cost of slower jumps, use >
     :syntax sync fromstart
 <

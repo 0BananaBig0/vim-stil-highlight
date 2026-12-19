@@ -207,6 +207,18 @@ call s:Example(['Signals { ScanCellType In; CellOut Out; }',
       \  [2, 'Ann', 'Statement'], [2, '1', 'Data'], [3, '=', 'Operator'],
       \  [4, 'V;', 'WaveformChar']])
 
+call s:Example(['Call "scan"."load" { scan=01X; }', 'Macro hier.load { scan=V; }',
+      \ 'Waveforms { clk { InheritWaveform fast.a; 01 { InheritWaveform V; }',
+      \ " LH { InheritWaveform fst.clk.H /* gap */; DATA: '0ns' L/H; } } }",
+      \ 'Signals { pins In { Base Hex /* gap */ 01; } }'],
+      \ [[0, '01X', 'Data'], [1, 'V;', 'Data'], [2, 'a;', 'Name'],
+      \  [2, 'V;', 'WaveformChar'], [3, 'H /*', 'WaveformChar'],
+      \  [3, 'DATA', 'Label'], [4, '01', 'WaveformChar']])
+call s:Example(['Call top /* target */ .load { scan=01; }',
+      \ '"a//b" /* label */ .next: V { pins=01; }'],
+      \ [[0, 'target', 'BlockComment'], [0, '01', 'Data'],
+      \  [1, '//b', 'Label'], [1, 'label', 'BlockComment'], [1, 'next', 'Label']])
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
@@ -224,6 +236,14 @@ endfor
 call append('$', repeat(['V { pins=01HX; }'], 100000))
 call s:Check(line('$'), 'V', 'Statement')
 call s:Check(line('$'), '01HX', 'Data')
+for note in [['/* range */'], ['/* range', '   ends */']]
+  call append('$', ['Macro load { scan='] + note + repeat(['LH01'], 100) + ['; }'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 50, 'LH01', 'Data')
+endfor
+call append('$', ['ScanCells {'] + repeat([' "a" CTSIQ; "b"; "c";'], 1200) + ['}'])
+setlocal syntax=stil
+call s:Check(line('$') - 99, '"b"', 'String')
 for header in ['SignalGroups { alias = pin; }', "Waveforms { clk { C { '0ns' U; } } }",
       \ 'V { pins=0101; }', 'Macro "do" { scan=XX; }']
   call append('$', [header] + repeat(['Stop;'], 80))

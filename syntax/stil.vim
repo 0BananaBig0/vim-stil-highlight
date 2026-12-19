@@ -18,7 +18,7 @@ syntax keyword stilProperty Title Date Source Termination Base Alignment DataBit
 syntax keyword stilProperty DefaultState nextgroup=@stilNextEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB Infinite
-syntax keyword stilConstant Hex Dec nextgroup=stilWaveformChar skipwhite skipnl skipempty
+syntax keyword stilConstant Hex Dec nextgroup=@stilWaveformChar skipwhite skipnl skipempty
 syntax keyword stilStatement W Start Stop Shift Goto BreakPoint IDDQTestPoint
 syntax keyword stilStatement Ann containedin=stilVector,stilWaves,stilGroupBody,stilMapping,stilEvents,stilSubwaves
 syntax keyword stilRepeat Loop MatchLoop
@@ -39,9 +39,9 @@ syntax match stilNumber /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
 syntax match stilUnit /\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
 syntax region stilString start=/"/ end=/"/
-let s:name = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
 let s:gap = '\%(\_s\|//.*\n\|/\*\%(\_[^*]\|\*\+\_[^*/]\)*\*\+/\)*'
-execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
+let s:segment = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
+let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
 execute 'syntax match stilFunction contained #\<\%(min\|max\)\>\ze' . s:gap . '(#'
 syntax match stilQualifier contained transparent /\.\@<=\%(Typ\|Min\|Max\|Meas\)\>/ contains=stilProperty
 
@@ -69,6 +69,10 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
 syntax match stilEvent contained /\<[DUZPLHXxTVlhtvRGQMNABF]\+\>\|?/
       \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
+" Labels such as DATA: take precedence over a sequence of event characters.
+syntax region stilQuotedLabel contained transparent start=/"/ end=/"/ contains=NONE
+execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
+      \ . ' contains=stilQuotedLabel,stilLineComment,stilBlockComment'
 " Comments can separate either side of a slash. Stream unfinished block comments.
 syntax cluster stilNextEvent contains=stilEvent,stilEventGap
 syntax cluster stilNextSlash contains=stilEventSlash,stilEventGap
@@ -84,7 +88,7 @@ syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
-for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget']
+for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilWaveformChar']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
         \ . ' nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
@@ -99,19 +103,24 @@ syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
 syntax region stilWaveInherit contained transparent matchgroup=stilProperty
       \ start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/
+      \ contains=stilName,stilString,stilNumber,stilOperator,@stilTrivia
+" Only inheritance inside a character block ends with a WaveformChar.
+syntax region stilCharInherit contained transparent matchgroup=stilProperty
+      \ start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilInheritedChar,@stilTrivia
-syntax match stilInheritedChar contained transparent /\.\@<=[A-Za-z0-9]\ze\s*;/ contains=stilWaveformChar
+execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\ze'
+      \ . s:gap . ';# contains=stilWaveformChar'
 syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilLabel,stilProperty,stilExpression,stilEvents,@stilTrivia
 syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilExpression,stilEvent,stilLabel,stilName,stilString,stilNumber,stilFlag,
-      \stilSubstitution,stilWaveInherit,@stilTrivia
+      \stilSubstitution,stilCharInherit,@stilTrivia
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
 syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skipnl skipempty
 execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
-      \ . ' contains=stilName,stilString nextgroup=@stilVector skipwhite skipnl skipempty'
+      \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
 syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAssignment,
       \stilMultiData,stilTimed,stilTimedBlock,@stilTrivia
@@ -130,7 +139,7 @@ syntax region stilTimed contained transparent start=/@\ze\d/ end=/;/ contains=@s
 execute 'syntax region stilTimedBlock contained transparent start=#@\d\+' . s:gap . '{# end=#}# contains=@stilTimedItems'
 syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/\ze;/
       \ contains=stilEvent,stilEventSlash,@stilTrivia
-unlet s:gap s:name
+unlet s:gap s:name s:segment
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
@@ -147,9 +156,9 @@ syntax match stilPragmaOption contained /\s\@<=-\w\+/
 syntax sync minlines=8 maxlines=1024
 syntax sync match stilRestart grouphere NONE /^.*\%(\n\s*\%(SignalGroups\|Waveforms\|SubWaveforms\|Macro\|Call\|Vector\|Condition\|Ann\)\>\)\@=/
 syntax sync match stilRestart grouphere NONE /^.*\%(\n\s*[VC]\s*{[^{}]*=\)\@=/
-syntax sync match stilRestart grouphere stilBlockComment +/\*+
-syntax sync match stilRestart grouphere NONE +\*/+
-syntax sync match stilSkip +//.*\|"[^"]*"+
+" A comment can occur inside an assignment. Restart only at a statement
+" boundary or a line of complete scan cell records, never at a comment end.
+syntax sync match stilRestart grouphere NONE /^\s*"[^"]*"\s*\w*\s*;\s*".*;\s*$/
 
 highlight default link stilBlock Structure
 highlight default link stilInclude Include
