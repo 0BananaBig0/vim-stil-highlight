@@ -21,7 +21,7 @@ syntax keyword stilProperty Period TimeUnit nextgroup=stilExpression skipwhite s
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
-syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression
+syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilQualifier
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB Infinite
@@ -70,6 +70,10 @@ execute 'syntax match stilFunction contained #' . s:name . '\ze' . s:gap . '(#'
 syntax match stilFunction contained /\%#=1\<[A-Za-z_]\w*\>\ze(/
 
 syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotation
+" If the name was not a call, consume its dotted suffix once. Otherwise Vim
+" retries the function lookahead on every line of a long variable name.
+execute 'syntax match stilQualifier contained transparent #\.' . s:gap . s:name . '#'
+      \ . ' containedin=stilExpression contains=stilName,stilString,stilDelimiter,@stilTrivia'
 " A domain, label or pin reference can share a spelling with an extension.
 execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '[[;{]#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'

@@ -440,6 +440,15 @@ call s:Example(['Include "pins.stil" IfNeed Signals;',
       \ [[0, 'Signals', 'Block'], [1, 'Gated', 'Property'], [1, 'ScanClock', 'Property'],
       \  [2, 'Out', 'Type'], [2, 'LH', 'WaveformChar'], [2, 'Pattern', 'Block'], [2, 'L;', 'Data']])
 
+" A long variable must not restart the function search on each line.
+call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
+      \ + ['"tail".Typ + lib.adjust(1ns)'';'])
+call s:Check(line('$') - 1, 'part', 'Name')
+call assert_true(index(map(synstack(line('$') - 1, 1), 'synIDattr(v:val, "name")'), 'stilQualifier') >= 0)
+call s:Check(line('$'), 'tail', 'String')
+call s:Check(line('$'), 'Typ', 'Property')
+call s:Check(line('$'), 'lib', 'Function')
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
