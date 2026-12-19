@@ -159,11 +159,11 @@ syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skip
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
       \ pattern_set vector_set icl_checksum
 syntax match stilPragmaOption contained /\s\@<=-\w\+/
-" Synchronize at the preceding newline so Vim replays the whole opening line,
-" including any closing brace on that same line. C/V can also name waveforms.
-" Ann may occur inside a waveform or vector and cannot restore its parent.
+" Replay the whole opening line. Require an assignment or a nested block
+" because a keyword alone can be data or the name of a waveform mapping.
+" The backtracking engine skips long vector lines cheaply before the lookahead.
 syntax sync minlines=2 maxlines=1024
-syntax sync match stilRestart grouphere NONE /^.*\%(\n\s*\%(\%(SignalGroups\|Waveforms\|SubWaveforms\|Macro\|Call\|Vector\|Condition\)\>\|[VC]\s*{[^{}=]*=\)\)\@=/
+syntax sync match stilRestart grouphere NONE /\%#=1^.*\%(\n\s*\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]\)\@=/
 " A comment can occur inside an assignment. Restart only at a statement
 " boundary or a line of complete scan cell records, never at a comment end.
 syntax sync match stilRestart grouphere NONE /^\s*"[^"]*"\s*\w*\s*;\s*".*;\s*$/

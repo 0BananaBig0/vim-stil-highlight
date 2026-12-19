@@ -270,6 +270,16 @@ endfor
 call append('$', repeat(['V { pins=01HX; }'], 100000))
 call s:Check(line('$'), 'V', 'Statement')
 call s:Check(line('$'), '01HX', 'Data')
+" Statement keywords can be literal sequences of waveform characters.
+for word in ['Call', 'Macro', 'Vector', 'Condition', 'SignalGroups', 'Waveforms', 'SubWaveforms']
+  call append('$', ['V { bus=', '  ' . word] + repeat(['  LH'], 20) + ['; }'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 17, 'LH', 'Data')
+  call append('$', ['Waveforms { bus {', word . " { '0ns' D/U; }"]
+        \ + repeat(["  01 { '0ns' D/U; }"], 20) + ['} }'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 17, '01', 'WaveformChar')
+endfor
 for note in [['/* range */'], ['/* range', '   ends */']]
   call append('$', ['Macro load { scan='] + note + repeat(['LH01'], 100) + ['; }'])
   setlocal syntax=stil
