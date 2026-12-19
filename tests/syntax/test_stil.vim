@@ -271,6 +271,13 @@ for g:stil_version in [1999, 2023]
         \ '-type read -pin TDO -var_bits {0} *}', 'Ann {* note', '-type read *}'],
         \ [[1, '-type', 'PragmaOption'], [1, '-pin', 'PragmaOption'],
         \  [3, '-type', 'Annotation']])
+  call s:Example(['Ann {* TESSENT_PRAGMA annotation "first',
+        \ '-type more" -type read *}', 'Ann {* TESSENT_PRAGMA variable "open *} Stop;'],
+        \ [[1, '-type more', 'Annotation'], [1, '-type read', 'PragmaOption'],
+        \  [2, 'Stop', 'Statement']])
+  call s:Example(['V { @5 bus=U /* gap */ DU; @6 { bus=DU // gap',
+        \ '  HL; } }', "Waveforms { pins { 01 { '1ns' /* gap */ DATA[0]; } } }"],
+        \ [[0, 'DU;', 'Event'], [1, 'HL;', 'Event'], [2, 'DATA', 'Name']])
   call s:Example(['UserFunctions abs_min;', "Period 'abs_min /* gap */ (5ns, delay.Typ)';",
         \ 'Signals { bus[7..0] Out; }', "SignalGroups { hi = 'bus[7..4]'; }",
         \ 'V { bus[3..0]=0010; }'],

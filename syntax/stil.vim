@@ -17,7 +17,7 @@ syntax keyword stilProperty Title Date Source Termination Base Alignment DataBit
       \ Variable
 syntax keyword stilProperty Duration containedin=stilSubwaves
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression
-syntax keyword stilProperty DefaultState nextgroup=@stilNextEvent skipwhite skipnl skipempty
+syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB Infinite
 syntax keyword stilStatement W Start Stop Shift Goto BreakPoint IDDQTestPoint
@@ -28,10 +28,10 @@ syntax keyword stilRepeat Loop MatchLoop
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
   syntax keyword stilProperty ScanClock FreeRunningClock LeadingEdge TrailingEdge Gated
-  syntax keyword stilProperty OffState nextgroup=@stilNextEvent skipwhite skipnl skipempty
+  syntax keyword stilProperty OffState nextgroup=@stilEvent skipwhite skipnl skipempty
   syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop ShiftMultiple
 else
-  syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilNextSlash skipwhite skipnl skipempty
+  syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
 endif
 
 syntax match stilName /\<[A-Za-z_]\w*\>/
@@ -83,10 +83,10 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ CompareHigh CompareLow CompareOff CompareValid CompareUnknown
       \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
-      \ nextgroup=@stilNextSlash skipwhite skipnl skipempty
+      \ nextgroup=@stilEventSlash skipwhite skipnl skipempty
 let s:event = '[DUZPLHXxTVlhtvRGQMNABF]'
 execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
-      \ . ' nextgroup=@stilNextSlash skipwhite skipnl skipempty'
+      \ . ' nextgroup=@stilEventSlash skipwhite skipnl skipempty'
 " Timing event lists require slashes. DATA can name a subwaveform here,
 " while non-cyclized assignments can still contain packed event characters.
 execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
@@ -95,22 +95,18 @@ unlet s:event
 syntax region stilQuotedLabel contained transparent start=/"/ end=/"/ contains=NONE
 execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':#'
       \ . ' contains=stilQuotedLabel,stilLineComment,stilBlockComment'
-" Comments can separate either side of a slash. Stream unfinished block comments.
-syntax cluster stilNextEvent contains=stilEvent,stilEventGap,stilSubwaveRef
-syntax cluster stilNextSlash contains=stilEventSlash,stilEventGap
-syntax match stilEventGap contained transparent +//.*+ contains=stilLineComment
-      \ nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
-syntax region stilEventGap contained transparent keepend start=+/\*+ end=+\*/+
-      \ contains=stilBlockComment nextgroup=@stilNextEvent,stilEventSlash skipwhite skipnl skipempty
-syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilNextEvent skipwhite skipnl skipempty
+syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
       \ contains=stilName,stilNumber,stilUnit,stilOperator,stilFunction,stilString,@stilTrivia
-      \ nextgroup=@stilNextEvent skipwhite skipnl skipempty
+      \ nextgroup=@stilSubwaveRef skipwhite skipnl skipempty
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
-for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget']
+" Skip comments without changing the expected token. A subwaveform can
+" follow a time expression, but cannot follow an event list separator.
+for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget',
+      \ 'stilEvent', 'stilEventSlash', 'stilSubwaveRef']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
         \ . ' nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
@@ -118,6 +114,7 @@ for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget']
         \ . ' contains=stilBlockComment nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
 endfor
 unlet s:body
+syntax cluster stilSubwaveRef add=stilEvent
 syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilMapping,@stilTrivia
 syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
@@ -171,8 +168,9 @@ syntax keyword stilTodo contained TODO FIXME XXX NOTE
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
 syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
-syntax region stilAnnotation start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
-      \ contains=stilPragma,stilPragmaOption
+syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
+      \ contains=stilPragma,stilPragmaOption,stilPragmaString
+syntax region stilPragmaString contained transparent start=/"/ end=/"/ contains=NONE
 syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
       \ pattern_set vector_set icl_checksum
