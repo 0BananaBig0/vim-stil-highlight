@@ -16,6 +16,8 @@ declaration. To reload a buffer after changing it, run :setlocal syntax=stil.
 Gated, FreeRunningClockStart, FreeRunningClockStop and ShiftMultiple.
 1999 recognizes CompareZ and CompareZWindow from the older reserved word
 list. Both editions recognize CompareOff and CompareOffWindow as events.
+Both recognize IDDQTestPoint. The 1999 mode also highlights the spaced
+form IDDQ TestPoint shown in section 22.10 of that edition.
 
 TESSENT                                                       *stil-tessent*
 
@@ -25,6 +27,12 @@ list ending in a semicolon and Tessent's braced list of cell records.
 The year in Design 2005 identifies an extension. It does not change the
 base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
 share the statement group.
+
+ScanCellType introduces a scan cell definition when its body begins with
+CellIn or CellOut, optionally after comments and annotations. In a signal
+declaration or a procedure name it remains an identifier. Likewise, a
+reference such as Goto IddqTestPoint; keeps the label name distinct from
+the measurement statement.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
 separate colors. Both editions recognize annotation, bit_annotation,

@@ -332,6 +332,57 @@ for flag in ['\r', '\l']
   call assert_notequal('stilFlag', synIDattr(synID(line('$'), col, 1), 'name'), flag)
 endfor
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  " Check the last digit of each count as well as the following data.
+  call s:Example(['Call load { si=\l246 \r123 01; }'],
+        \ [[0, '\l246', 'Flag'], [0, '6 ', 'Flag'], [0, '\r123', 'Flag'],
+        \  [0, '3 ', 'Flag'], [0, '01', 'Data']])
+  call s:Example(['Signals /* ports */ { ScanCellType In { ScanIn 246; }',
+        \ '  IddqTestPoint Out; Ann {* pins *} "a;}"[2..0] InOut; }',
+        \ 'MacroDefs { ScanCellType { Ann {* setup *} V { si=01; } } }',
+        \ 'Procedures { ScanCellType { Shift { V { si=#; } } } }',
+        \ 'IddqTestPoint: V { si=0; } IddqTestPoint /* test */ ;',
+        \ 'ScanCellType /* type */ ff { Ann {* record *} CellIn SI; CellOut Q; }'],
+        \ [[0, 'ScanCellType', 'Name'], [0, 'In {', 'Type'], [0, 'ScanIn', 'Property'],
+        \  [1, 'IddqTestPoint', 'Name'], [1, 'Ann', 'Statement'], [1, 'a;}', 'String'],
+        \  [1, '2', 'Number'], [1, '..', 'Operator'], [1, 'InOut', 'Type'],
+        \  [2, 'ScanCellType', 'Name'], [2, '01', 'Data'], [3, 'Shift', 'Statement'],
+        \  [3, '#', 'Substitution'], [4, 'IddqTestPoint:', 'Label'],
+        \  [4, 'IddqTestPoint /*', 'Statement'], [5, 'ScanCellType', 'Block'],
+        \  [5, 'CellIn', 'Property'], [5, 'CellOut', 'Property']])
+  " The 1999 statement example has a space, the reserved-word table does not.
+  let iddq_role = g:stil_version == 1999 ? 'Statement' : 'Name'
+  call s:Example(['IDDQ TestPoint;', 'IDDQ /* gap */ TestPoint;',
+        \ 'IDDQTestPoint; IddqTestPoint;', 'Signals { IDDQ In; TestPoint Out; }'],
+        \ [[0, 'IDDQ', iddq_role], [0, 'TestPoint', iddq_role],
+        \  [1, 'TestPoint', iddq_role], [1, 'gap', 'BlockComment'],
+        \  [2, 'IDDQTestPoint', 'Statement'], [2, 'IddqTestPoint', 'Statement'],
+        \  [3, 'IDDQ', 'Name'], [3, 'TestPoint', 'Name']])
+  call s:Example(['W IddqTestPoint;', 'Goto /* label */', '  IddqTestPoint;',
+        \ 'Start IddqTestPoint;', 'Stop IddqTestPoint;', 'ScanIn IddqTestPoint;',
+        \ 'Timing IddqTestPoint;', 'ScanChain IddqTestPoint;', 'W top.IddqTestPoint;',
+        \ '/* test */ IddqTestPoint;'],
+        \ [[0, 'Iddq', 'Name'], [2, 'Iddq', 'Name'], [3, 'Iddq', 'Name'],
+        \  [4, 'Iddq', 'Name'], [5, 'Iddq', 'Name'], [6, 'Iddq', 'Name'],
+        \  [7, 'Iddq', 'Name'], [8, 'Iddq', 'Name'], [9, 'Iddq', 'Statement']])
+  call s:Example(['ScanOut', ' IddqTestPoint;', 'Timing /* domain */', ' IddqTestPoint;',
+        \ 'W top.', ' IddqTestPoint;', '/* tester', '  note', ' */ IddqTestPoint;'],
+        \ [[1, 'Iddq', 'Name'], [3, 'Iddq', 'Name'], [5, 'Iddq', 'Name'], [8, 'Iddq', 'Statement']])
+  call s:Example(['PatternBurst b { PatList { test { Start first; } IddqTestPoint; } }',
+        \ 'ScanMasterClock clk1 /* pin */ IddqTestPoint; ScanSlaveClock clk[2];',
+        \ 'UserFunctions abs_min IddqTestPoint;', 'WaveformTable all.IddqTestPoint;'],
+        \ [[0, 'Start', 'Statement'], [0, 'Iddq', 'Name'], [1, 'pin', 'BlockComment'],
+        \  [1, 'Iddq', 'Name'], [1, '2', 'Number'], [2, 'Iddq', 'Name'], [3, 'Iddq', 'Name']])
+endfor
+call s:Example(['FreeRunningClockStart IddqTestPoint;', 'FreeRunningClockStop IddqTestPoint;'],
+      \ [[0, 'Iddq', 'Name'], [1, 'Iddq', 'Name']])
+call s:Example(['Include "pins.stil" IfNeed Signals;',
+      \ 'Signals { clk In { FreeRunningClock { Period ''10ns''; Gated; } ScanClock; }',
+      \ '  data Out { Base Hex LH; } } Pattern run { V { data=L; } }'],
+      \ [[0, 'Signals', 'Block'], [1, 'Gated', 'Property'], [1, 'ScanClock', 'Property'],
+      \  [2, 'Out', 'Type'], [2, 'LH', 'WaveformChar'], [2, 'Pattern', 'Block'], [2, 'L;', 'Data']])
+
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],

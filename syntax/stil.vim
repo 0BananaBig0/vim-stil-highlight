@@ -9,30 +9,33 @@ syntax case match
 " Keep these boundaries independent of the user's word-motion settings.
 syntax iskeyword 48-57,65-90,_,97-122
 
-syntax keyword stilBlock STIL Header History Signals PatternExec
-      \ PatternBurst PatList Timing WaveformTable Spec
-      \ Category Selector ScanStructures Pattern Procedures MacroDefs
-syntax keyword stilInclude Include IfNeed UserKeywords UserFunctions
+syntax keyword stilBlock STIL Header History PatternExec Spec Pattern
+syntax keyword stilBlock PatternBurst Timing WaveformTable Category Selector ScanStructures Procedures MacroDefs
+      \ nextgroup=@stilReference skipwhite skipnl skipempty
+syntax keyword stilInclude Include IfNeed
 syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
-      \ ScanIn ScanOut ScanLength ScanOutLength ScanInversion ScanMasterClock
-      \ ScanSlaveClock Period InheritWaveformTable InheritWaveform TimeUnit
-      \ Variable
+      \ ScanLength ScanOutLength ScanInversion Period InheritWaveform TimeUnit Variable
+syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
+      \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB Infinite
-syntax keyword stilStatement W Start Stop Shift Goto BreakPoint IDDQTestPoint
+syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
+syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilStatement Ann
-      \ containedin=stilVector,stilWaves,stilGroupBody,stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList
+      \ containedin=stilVector,stilWaves,stilDeclarations,stilGroupBody,stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList
 syntax keyword stilRepeat Loop MatchLoop
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
   syntax keyword stilProperty ScanClock FreeRunningClock LeadingEdge TrailingEdge Gated
   syntax keyword stilProperty OffState nextgroup=@stilEvent skipwhite skipnl skipempty
-  syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop ShiftMultiple
+  syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop
+        \ nextgroup=@stilReference skipwhite skipnl skipempty
+  syntax keyword stilStatement ShiftMultiple
 else
   syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
 endif
@@ -54,32 +57,56 @@ let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
 " Clause 12 permits user functions as well as min and max.
 execute 'syntax match stilFunction contained #\<[A-Za-z_]\w*\>\ze' . s:gap . '(#'
 
-" A named domain may also be referenced by a simple SignalGroups statement.
 syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotation
+" A domain, label or pin reference can share a spelling with an extension.
+execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '[[;{]#'
+      \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 syntax region stilBase transparent matchgroup=stilConstant start=/\<\%(Hex\|Dec\)\>/
       \ matchgroup=NONE end=/\ze[;}]/ contains=stilWaveformChar,@stilTrivia
+" Both lists contain names with optional attribute blocks. Skip label and
+" timing searches on each pin or pattern name.
+syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
+syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,stilAttributes,@stilTrivia
+" A named domain may also be referenced by a simple SignalGroups statement.
 syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/
       \ matchgroup=NONE end=/[;}]/ contains=stilName,stilString,stilGroupBody,@stilTrivia
 syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia
-syntax region stilAttributes contained transparent start=/{/ end=/}/ contains=TOP
+" FreeRunningClock can introduce another block inside signal attributes.
+syntax region stilAttributes contained transparent start=/{/ end=/}/ contains=TOP containedin=stilAttributes
 
 " ScanChain declares a block in clause 20 and activates a chain in 22.12.
 syntax match stilBlock /\<ScanChain\>/
 execute 'syntax match stilStatement #\<ScanChain\>\ze' . s:gap . s:name . s:gap . ';#'
+      \ . ' nextgroup=@stilReference skipwhite skipnl skipempty'
 " IEEE cell names end at a semicolon. Tessent groups records inside braces.
 " Keep label and time-expression searches out of long lists of quoted names.
-syntax cluster stilCellNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
+syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
+syntax region stilNameList transparent matchgroup=stilInclude start=/\<User\%(Keywords\|Functions\)\>/
+      \ matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/
+      \ matchgroup=NONE end=/;/ end=/\ze}/ contains=@stilNames
 syntax region stilCells transparent matchgroup=stilProperty start=/\<ScanCells\>/
-      \ matchgroup=NONE end=/[;}]/ contains=stilCellList,@stilCellNames
-syntax region stilCellList contained transparent start=/{/ end=/\ze}/ contains=@stilCellNames
+      \ matchgroup=NONE end=/[;}]/ contains=stilCellList,@stilNames
+syntax region stilCellList contained transparent start=/{/ end=/\ze}/ contains=@stilNames
 " Tessent emits IEEE 1450.1 scan cells with either base edition.
 execute 'syntax match stilProperty #\<Design\>\ze' . s:gap . '\d\{4}\>#'
+" ScanCellType is also a legal base-language name. Look for the cell fields
+" after any leading annotations before treating the block as an extension.
+let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
-      \ . s:gap . '\%(' . s:name . s:gap . '\)\={# matchgroup=NONE end=#}#'
+      \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
+      \ . '\%(CellIn\|CellOut\)\># matchgroup=NONE end=#}#'
       \ . ' contains=stilProperty,stilName,stilNumber,stilString,stilOperator,@stilTrivia'
+unlet s:notes
 syntax keyword stilProperty contained CellIn CellOut
-syntax keyword stilStatement IddqTestPoint
+" Tessent's mixed-case spelling is a legal IEEE identifier in references.
+execute 'syntax match stilStatement #\<IddqTestPoint\>\ze' . s:gap . ';#'
+" IEEE 1450-1999 section 22.10 also shows this as two words.
+if get(g:, 'stil_version', 2023) ==# '1999'
+  execute 'syntax match stilStatement #\<IDDQ\>' . s:gap . '\<TestPoint\>\ze' . s:gap . ';#'
+        \ . ' contains=stilLineComment,stilBlockComment'
+endif
 
 " A V after a time expression is CompareValid. Elsewhere it can start a vector.
 syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
@@ -108,7 +135,7 @@ syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipemp
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
 " Skip comments without changing the expected token. A subwaveform can
 " follow a time expression, but cannot follow an event list separator.
-for s:body in ['stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget',
+for s:body in ['stilReference', 'stilDeclarations', 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget',
       \ 'stilEvent', 'stilEventSlash', 'stilSubwaveRef']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
