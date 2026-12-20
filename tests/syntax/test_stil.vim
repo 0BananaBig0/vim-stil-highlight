@@ -1163,6 +1163,47 @@ call s:Example(['V { p=\W pins 10', '; } Stop;', 'C { Include "defs.stil" IfNeed
       \ [[1, ';', 'Operator'], [1, '}', 'Delimiter'], [3, 'io', 'Name'], [3, 'L;', 'Data'],
       \  [4, '\w', 'Flag'], [4, '1111', 'Data'], [4, 'OP_CODE', 'Name'], [4, '%', 'Operator']])
 
+" IEEE 1450-1999 17.1 and 2023 17.2. Burst termination takes signal
+" references, including names that introduce statements in extensions.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['PatternBurst burst { Termination /* pins */ {',
+        \ '  Equivalent TerminateOff; ScanEnable TerminateHigh;',
+        \ '  AllowInterleave TerminateLow; ActiveScanChains TerminateUnknown;',
+        \ '  Ann {* body *} Include "other.stil" IfNeed Signals; }',
+        \ ' PatList { p { Termination // local',
+        \ '  { ''pin[0..3] + ctrl'' TerminateOff; ScanEnable TerminateLow; } Stop last; } } }',
+        \ 'Signals { p In { Termination TerminateOff; } } Stop;'],
+        \ [[0, 'Termination', 'Property'], [0, 'pins', 'BlockComment'],
+        \  [1, 'Equivalent', 'Name'], [1, 'TerminateOff', 'Constant'],
+        \  [1, 'ScanEnable', 'Name'], [1, 'TerminateHigh', 'Constant'],
+        \  [2, 'AllowInterleave', 'Name'], [2, 'TerminateLow', 'Constant'],
+        \  [2, 'ActiveScanChains', 'Name'], [2, 'TerminateUnknown', 'Constant'],
+        \  [3, 'Ann', 'Statement'], [3, 'Include', 'Include'], [3, 'Signals', 'Block'],
+        \  [4, 'Termination', 'Property'], [4, 'local', 'LineComment'], [5, '..', 'Operator'],
+        \  [5, 'ctrl', 'Name'], [5, 'ScanEnable', 'Name'], [5, 'TerminateLow', 'Constant'],
+        \  [5, 'Stop', 'Statement'], [6, 'TerminateOff', 'Constant'], [6, 'Stop', 'Statement']])
+endfor
+
+" IEEE 1450-1999 18.1 and 2023 18.2. A repeat in Waveforms selects
+" a subwaveform. The same spellings can be extension events or vector data.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["SubWaveforms { S: Duration '2ns' { D/U[0]; } }",
+        \ 'Waveforms { pin { 01 { ''0ns'' \r3 /* count */ S[#];',
+        \ '  ''2ns'' \r2 // gap', '   CompareSubstitute; ''4ns'' s[1];',
+        \ '  ''5ns'' CompareSubstituteWindow /* index */ [2];',
+        \ '  ''6ns'' S/s[0]; ''7ns'' CompareSubstitute/CompareSubstituteWindow; } } }',
+        \ 'V { pins=\r3 S; out=\r2 CompareSubstitute; } Stop;'],
+        \ [[0, 'S:', 'Label'], [0, 'U[', 'Event'], [1, '\r3', 'Flag'],
+        \  [1, 'count', 'BlockComment'], [1, 'S[', 'Name'], [1, '#', 'Substitution'],
+        \  [2, 'gap', 'LineComment'], [3, 'CompareSubstitute', 'Name'], [3, 's[', 'Name'],
+        \  [4, 'CompareSubstituteWindow', 'Name'], [4, 'index', 'BlockComment'],
+        \  [5, 'S/', 'Event'], [5, 's[', 'Event'], [5, 'CompareSubstitute/', 'Event'],
+        \  [5, 'CompareSubstituteWindow', 'Event'], [6, 'S;', 'Data'],
+        \  [6, 'CompareSubstitute', 'Data'], [6, 'Stop', 'Statement']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])

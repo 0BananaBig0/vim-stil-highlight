@@ -9,8 +9,11 @@ ATPG behavior.
 
 ## IEEE 1450
 
-Printed pages refer to IEEE 1450-1999 (R2011) and
-[IEEE 1450-2023](https://standards.ieee.org/ieee/1450/10488/).
+Printed pages refer to the IEEE 1450-1999 (R2011) and IEEE 1450-2023
+PDFs indexed by the local `1450-stil` skill. The two additional local
+sources are the STARC usage guide and the Siemens STILVerify manual.
+The Design 2005 and tool sections below preserve previous compatibility
+checks. They do not establish requirements for either base edition.
 The vocabulary check found a specialized group for all 115 entries in
 1999 Table 1 and 125 in 2023 Table 19. Several roles share a spelling.
 
@@ -27,7 +30,9 @@ The vocabulary check found a specialized group for all 115 entries in
 | 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
 | 14, 18 | — | 82, 92 | FreeRunningClock on a signal and in Timing with clocks named `Fixed`, `Variables` or `ClockStructures` | Fixed. Clock names retain their identifier color and the fields inside stay visible |
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
+| 17.1 / 17.2 | 82 | 90 | Termination overrides at burst and PatList entry level | Fixed. A signal named `ScanEnable` or `Equivalent` no longer hides the termination value |
 | 18 | 83–93 | 91–102 | Definitions, inheritance, event lists, Duration, subwaveform repeats and indexes | Kept |
+| 18.1 / 18.2 | 84–86 | 92–95 | Repeated or indexed subwaveform names that resemble extension events | Fixed. A repeat selects a label, while `S/s[0]` still denotes events and vector repeats take data |
 | 19 | 94–97 | 102–105 | Spec, Category, Variable, Selector, Min, Typ, Max and Meas | Kept |
 | 19 | 94–97 | 102–105 | Extension names in either Spec ordering and in Selector, e.g. `Fixed` and `ScanEnable` | Fixed. Names no longer start vendor statements or hide timing fields |
 | 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |
@@ -42,6 +47,29 @@ The vocabulary check found a specialized group for all 115 entries in
 
 The legacy setting retains the spaced IDDQ example and CompareZ forms.
 Both settings recognize CompareOff and CompareOffWindow.
+
+### Examples from the local guides
+
+The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
+`STIL 1.0;` on page 14 and a `pat1.stil` fragment without a visible
+declaration on page 15. The example exercises groups, timing, events,
+PatList, Include, WaveformTable selection and vectors. Both modes passed
+the highlighting checks after normalizing typographic quotes. The manual
+describes tool support on pages 9–12. Its command switches are shell
+arguments and have no STIL syntax group.
+
+STARC SSTAG revision 6.20 distinguishes usage advice from proposed
+extensions to IEEE 1450-1999. These are PDF viewer pages. A declaration
+in `UserKeywords` does not install new highlighting rules at runtime.
+
+| PDF pages | Example | Current highlighting |
+|---|---|---|
+| 29–74, 85–95, 147–169 | Names, Include, groups, timing, vectors, scan substitutions, comments | Covered by the corresponding base rules above. No tester or translator validation |
+| 75–84 | Proposed drive event, TestType and InfiniteLoop | Custom names remain identifiers |
+| 96–118 | ADCUnits, VrefLevels, DoutCapUnits, DACUnits, DCSets, conversion controls and Cap | No specialized converter grammar |
+| 119–122 | PeriodCounter and PeriodCounterLoop | Custom names remain identifiers |
+| 123–133 | MemoryBist, BIST and repair markers | Custom names remain identifiers |
+| 134–146 | Transition tests, clock relations and branched chains | ParallelPatList and SyncStart recognized. CTLMode fields, Relation and ScanBranch lack specialized rules |
 
 ## Design 2005 extensions
 
