@@ -24,13 +24,14 @@ syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpr
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilQualifier
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
-      \ MSB LSB Infinite
+      \ MSB LSB
+syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilStatement Ann
       \ containedin=stilVector,stilWaves,stilDeclarations,stilGroupBody,stilEvents,stilSubwaves,
       \stilCell,stilTimedBlock,stilCellList,stilNestedInclude,stilRoutineList,stilClockBody,stilFreeRunning
-syntax keyword stilRepeat Loop MatchLoop
+syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilReference skipwhite skipnl skipempty
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
@@ -47,12 +48,12 @@ endif
 " Skip stateless tokens during off-screen replay. The backtracking engine
 " handles repeated names and numbers cheaply on dense assignment rows.
 syntax match stilName display /\%#=1\<[A-Za-z_]\w*\>/
-syntax match stilDelimiter /[][.,]/
+syntax match stilDelimiter display /[][.,]/
       \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
       \stilWaveInherit,stilCharInherit,stilCell
-syntax match stilOperator /!/ containedin=stilCells,stilCellList
-syntax match stilOperator /\.\./ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
-syntax match stilOperator /-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
+syntax match stilOperator display /!/ containedin=stilCells,stilCellList
+syntax match stilOperator display /\.\./ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
+syntax match stilOperator display /-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
 syntax match stilOperator #[+*/@()<>=]#
 syntax match stilOperator contained display /[<>=!]=\|[=?:]/
 syntax match stilNumber display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
@@ -121,9 +122,17 @@ syntax region stilCells transparent matchgroup=stilProperty start=/\<ScanCells\>
       \ matchgroup=NONE end=/[;}]/ contains=stilCellList,@stilNames
 syntax region stilCellList contained transparent start=/{/ end=/\ze}/ contains=@stilNames
 
-" Scan and pattern extensions use ordinary identifiers outside their statements.
-let s:domain = s:gap . '\%(' . s:name . s:gap . '\)\={'
-execute 'syntax match stilBlock #\<\%(ScanChainGroups\|ScanChainPartition\)\>\ze' . s:domain . '#'
+" A jump may resume at a vector in an earlier procedure, losing the list
+" opener. A pattern statement inside the next block identifies a routine.
+let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
+let s:extension = s:gap . '{\%(' . s:gap . s:notes
+      \ . '\%([VCW]\|Vector\|Condition\|WaveformTable\|Call\|Macro\|Shift\|ShiftMultiple\|Loop\|MatchLoop\|Goto\|Stop\|BreakPoint\)\>\)\@!'
+let s:domain = '\%(' . s:gap . s:name . '\)\=' . s:extension
+execute 'syntax match stilBlock #\<ScanChainPartition\>\ze' . s:domain . '#'
+execute 'syntax region stilScanGroups transparent matchgroup=stilBlock start=#\<ScanChainGroups\>\ze'
+      \ . s:domain . '# matchgroup=NONE end=#\ze{# contains=@stilNames nextgroup=stilChainList'
+syntax region stilChainList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilChainList,@stilNames
 execute 'syntax region stilEnable transparent matchgroup=stilProperty start=#\<ScanEnable\>\ze'
       \ . s:gap . '["A-Za-z_]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'
 syntax match stilOperator contained display /[&~|^]/ containedin=stilEnable
@@ -142,10 +151,10 @@ syntax keyword stilConstant contained SyncStart Independent LockStep
 execute 'syntax match stilStatement contained containedin=stilAttributes #\<Extend\>\ze' . s:gap . ';#'
 
 execute 'syntax region stilVariables transparent matchgroup=stilBlock start=#\<Variables\>\ze'
-      \ . s:gap . '{# matchgroup=NONE end=#}# contains=@stilNames,stilInteger'
+      \ . s:extension . '# matchgroup=NONE end=#}# contains=@stilNames,stilInteger'
 syntax region stilInteger contained transparent matchgroup=stilType start=/\<Integer\>/
       \ matchgroup=NONE end=/;/ end=/\ze}/ contains=@stilNames
-execute 'syntax match stilBlock #\<LoopData\>\ze' . s:gap . '{#'
+execute 'syntax match stilBlock #\<LoopData\>\ze' . s:extension . '#'
 syntax match stilOperator /:=/ containedin=stilVector
 
 " Synopsys SPF clock vocabulary is local to the ClockStructures tree.
@@ -154,11 +163,15 @@ execute 'syntax region stilClockDomain transparent matchgroup=stilBlock start=#\
 syntax region stilClockBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilClockBody,@stilNames,stilExpression,stilUnit,stilAssignment
 syntax keyword stilBlock contained containedin=stilClockBody PLLStructures ClockController Clocks
-      \ ClockTiming SynchronizedClocks Clock MultiCyclePath ClockConstraints ClockingProcedure InstructionRegister
+      \ ClockTiming SynchronizedClocks Clock MultiCyclePath ClockConstraints InstructionRegister
 syntax keyword stilProperty contained containedin=stilClockBody PLLCycles RefCycles MinSysCycles Latency
       \ OffState Offstate PLLSource Cycle Location Name Period Waveform From To UnspecifiedClockValue
 syntax keyword stilConstant contained containedin=stilClockBody Reference PLL Internal External
       \ AlwaysOn AlwaysOff Start End
+" Pins in a clocking procedure can share names with enclosing clock keywords.
+syntax region stilClockProcedure contained transparent containedin=stilClockBody matchgroup=stilBlock
+      \ start=/\<ClockingProcedure\>/ matchgroup=NONE end=/}/ contains=@stilNames,stilAssignment
+syntax keyword stilProperty contained containedin=stilClockProcedure UnspecifiedClockValue
 " Scope the optional extension list to the version header.
 syntax keyword stilBlock STIL nextgroup=@stilVersion skipwhite skipnl skipempty
 syntax match stilVersion contained transparent /\d\+\.\d\+/ contains=stilNumber
@@ -169,14 +182,11 @@ syntax keyword stilProperty contained containedin=stilExtensions Extension Desig
 syntax match stilRevision contained /\<P\d\{4}\%(\.\d\+\)\?\>/
 " ScanCellType is also a legal base-language name. Look for the cell fields
 " after any leading annotations before treating the block as an extension.
-let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
       \ . '\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!# matchgroup=NONE end=#}#'
       \ . ' contains=stilName,stilNumber,stilString,stilOperator,@stilTrivia'
-unlet s:notes
 syntax keyword stilProperty contained containedin=stilCell CellIn CellOut
-execute 'syntax match stilStatement #\<F\%(ixed\)\?\>\ze' . s:gap . '{# nextgroup=@stilVector skipwhite skipnl skipempty'
 execute 'syntax region stilEquivalent transparent matchgroup=stilStatement start=#\<E\%(quivalent\)\?\>\ze'
       \ . s:gap . '\%([A-Za-z_"'']\|\\m\)# matchgroup=NONE end=#;# end=#\ze}#'
       \ . ' contains=@stilNames,stilExpression,stilFlag,stilOperator'
@@ -247,7 +257,9 @@ syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
-execute 'syntax match stilStatement #\<ObserveValue\>\ze' . s:gap . '{# nextgroup=@stilVector skipwhite skipnl skipempty'
+execute 'syntax match stilStatement ~\%#=1\<\%(F\|Fixed\|ObserveValue\)\>\ze' . s:extension
+      \ . '~ nextgroup=@stilVector skipwhite skipnl skipempty'
+unlet s:notes s:extension
 syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skipnl skipempty
 execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
       \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'

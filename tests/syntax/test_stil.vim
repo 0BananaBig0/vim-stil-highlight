@@ -585,6 +585,34 @@ call s:Example(['Procedures { Ann {* setup *} prepare { Fixed { ctrl=1; } } }',
       \ [[0, 'Ann', 'Statement'], [0, 'setup', 'Annotation'], [0, '1;', 'Data'],
       \  [1, 'Ann', 'Statement'], [1, 'PLLCycles', 'Property'], [2, '10ns', 'Unit']])
 
+call s:Example(['Loop /* variable */ Fixed { V { p=01; } }',
+      \ 'MatchLoop', ' ClockStructures { BreakPoint {} }',
+      \ 'MatchLoop /* until */ Infinite { BreakPoint {} }'],
+      \ [[0, 'Fixed', 'Name'], [0, 'V', 'Statement'], [0, 'p=', 'Name'],
+      \  [2, 'ClockStructures', 'Name'], [2, 'BreakPoint', 'Statement'], [3, 'Infinite', 'Constant']])
+
+call s:Example(['ClockStructures { ClockConstraints cfg { ClockingProcedure pr {',
+      \ '  Cycle=H; Clock /* pin */ =L; PLL=X; UnspecifiedClockValue 0; } }',
+      \ '  PLLStructures src { PLLCycles 2; } } Stop;'],
+      \ [[0, 'ClockingProcedure', 'Block'], [1, 'Cycle', 'Name'], [1, 'Clock /', 'Name'],
+      \  [1, 'PLL', 'Name'], [1, 'H;', 'Data'], [1, 'Unspecified', 'Property'],
+      \  [2, 'PLLCycles', 'Property'], [2, 'Stop', 'Statement']])
+
+call s:Example(['ScanChainGroups group { Fixed { c; } pair { ActiveScanChains; } }',
+      \ 'ScanChainGroups { ClockStructures { a; b; } } ActiveScanChains pair;'],
+      \ [[0, 'ScanChainGroups', 'Block'], [0, 'Fixed', 'Name'], [0, 'ActiveScanChains', 'Name'],
+      \  [1, 'ClockStructures', 'Name'], [1, 'ActiveScanChains', 'Statement']])
+
+" A vector sync point in a previous routine may hide the list opener.
+for routine in ['Fixed', 'ClockStructures', 'Variables', 'ObserveValue', 'LoopData']
+  call append('$', ['Procedures {', 'first {', 'V { pin=1; }', '// gap', '// gap', '}',
+        \ routine . ' { W fast; V { p=0; } }', '}'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 1, routine, 'Name')
+  call s:Check(line('$') - 1, 'W', 'Statement')
+  call s:Check(line('$') - 1, '0;', 'Data')
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
