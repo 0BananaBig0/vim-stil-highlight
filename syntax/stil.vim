@@ -28,7 +28,7 @@ syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnk
 syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
-syntax cluster stilStatementBodies contains=stilVector,stilFlatContents,stilWaves,stilDeclarations,stilGroupBody,
+syntax cluster stilStatementBodies contains=stilVector,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariables,stilSpecBody,stilClockList
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
@@ -300,29 +300,36 @@ syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
-syntax cluster stilVector add=stilFlatVector,stilWrappedVector
+syntax cluster stilVector add=stilFlatVector
 " Consume each run once, including on unfinished vectors. Braces and
 " comment markers inside a quoted signal name are ordinary characters.
 let s:run = '\%([][A-Za-z0-9_=; \t.\\#%-]*\)\@>'
-" A quoted pin and the following run have only one possible boundary.
-" Commit batches so the regex stack need not retain every pin (E363).
-let s:pins = '\%("[^"]*"' . s:run . '\)\{1,128}'
+" Only accept quotes introducing a pin, so Include keeps its IfNeed
+" context across lines. Batch the pins to bound regex stack usage (E363).
+let s:pins = '\%("[^"]*"\%(\s*\%(\n\s*\)\=[.=[]\)\@=' . s:run . '\)\{1,128}'
 let s:row = s:run . '\%(\%(' . s:pins . '\)\@>\)*'
-" After a short header a continuation needs the full vector state. Bound
-" the header check so long payloads never get scanned twice.
-execute 'syntax match stilWrappedVector contained transparent keepend ~\%#=1{\%(.\{129}\)\@!'
-      \ . s:row . '\n' . s:row . '}~ contains=stilVector'
+" Try a second row only when the first one ends before the closing brace.
 execute 'syntax match stilFlatVector contained transparent keepend ~\%#=1{'
-      \ . s:row . '}~ contains=stilFlatContents'
+      \ . s:row . '\%(\n[;}]\@!' . s:row . '\)\=}~ contains=stilFlatContents,stilFlatHead'
+syntax region stilFlatContents contained display transparent start=/^\ze[^{]/
+      \ matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilTail
+" End the first row's visible state even if Vim skipped an assignment
+" operator or semicolon. The next row can begin with data or a new pin.
+execute 'syntax match stilFlatHead contained display transparent keepend ~\%#=1{'
+      \ . s:row . '$~ contains=stilFlatContents'
 unlet s:run s:pins s:row
-syntax region stilFlatContents contained display transparent matchgroup=stilDelimiter
-      \ start=/{/ end=/}/ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment
 syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
+syntax region stilTail contained transparent containedin=stilVector start=/\%#=1^\ze\%([ \tA-Za-z0-9\\%#]\+\)\@>;/
+      \ matchgroup=stilOperator end=/;/ contains=@stilPayload
 syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=@stilPayload,stilAnnotation
-" Separate literal searches avoid rescanning long payloads for a brace class.
-syntax region stilAssignment contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze{/ end=/\ze}/
-      \ contains=@stilPayload
+" A new assignment, Ann or Include cannot be part of the preceding data.
+" Check the punctuation after the name, skipping comments. Consume long
+" alphanumeric data once when the previous semicolon was beyond synmaxcol.
+execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
+      \ . ' start=~=~ end=~;~ end=~\ze{~ end=~\ze}~'
+      \ . ' end=~\%#=1^\ze\s*\%(["''@]\|\h\%(\w*\)\@>' . s:gap . '[.=[{"]\)~ contains=@stilPayload'
 " Only the visible lines need individual data and substitution matches.
 syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
 syntax match stilFlag contained display /\\\%([wmj]\|[rl]\d\+\)/

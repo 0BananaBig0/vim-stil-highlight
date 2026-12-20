@@ -784,6 +784,73 @@ call s:Example(['V { ' . repeat('"a"=X;', 1000), ' pin=H; }', 'W t;'],
 let &l:synmaxcol = saved_limit
 setlocal syntax=stil
 
+" A separator past synmaxcol cannot decide the role of the next line.
+for g:stil_version in [1999, 2023]
+  setlocal synmaxcol=48 syntax=stil
+  for n in [48, 4096]
+    call s:Example(['V {si=' . repeat('0', n) . ';', 'clk=01; }', 'W t;',
+          \ 'Call load { ' . repeat('p', n) . '=', 'LH; }', 'Stop;',
+          \ 'Macro send { si=' . repeat('H', n) . '; x=', '  \r2 #%; clk=P; }',
+          \ 'V { out=' . repeat('1', n) . ';', '  bus[-1..-2]=HL; } V { p=0; }'],
+          \ [[1, 'clk', 'Name'], [1, '=', 'Operator'], [1, '01', 'Data'], [1, '}', 'Delimiter'],
+          \  [2, 'W', 'Statement'], [4, 'LH', 'Data'], [4, ';', 'Operator'], [5, 'Stop', 'Statement'],
+          \  [7, '\r2', 'Flag'], [7, '#', 'Substitution'], [7, '%', 'Substitution'], [7, 'clk', 'Name'],
+          \  [9, 'bus', 'Name'], [9, '..', 'Operator'], [9, 'HL', 'Data'], [9, 'V', 'Statement']])
+    setlocal syntax=stil
+    call s:Check(line('$'), 'bus', 'Name')
+    setlocal syntax=stil
+    call s:Check(line('$') - 5, 'LH', 'Data')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+" Starting a continuation with a delimiter must not consume it.
+call s:Example(['V { si=H', '; clk=P; }', 'V { a=01;', '}', 'W t;'],
+      \ [[0, 'H', 'Data'], [1, ';', 'Operator'], [1, 'clk', 'Name'], [1, '}', 'Delimiter'],
+      \  [2, '01', 'Data'], [3, '}', 'Delimiter'], [4, 'W', 'Statement']])
+call s:Example(['V { bus=0', '  ; clk=1; }', 'V { a=01;', '  } Stop;'],
+      \ [[0, '0', 'Data'], [1, ';', 'Operator'], [1, 'clk', 'Name'],
+      \  [2, '01', 'Data'], [3, '}', 'Delimiter'], [3, 'Stop', 'Statement']])
+
+" On longer vectors the next assignment starts a new pin, even after
+" a payload ran past the editor's syntax column limit.
+for g:stil_version in [1999, 2023]
+  setlocal synmaxcol=48 syntax=stil
+  call s:Example(['V { si=', repeat('0', 100) . ';', '  clk=01;', '  bus=HL;', '} Stop;',
+        \ 'Call load {', '  x=' . repeat('1', 64) . ';', '  "out/0"[3..0]=HHLL;', '}',
+        \ 'V {', '  ' . repeat('a', 56) . '=', '  \r2 LH;', '  ctrl=1; }',
+        \ 'V { a=H', '/* ignored= */ L', '  X; }'],
+        \ [[2, 'clk', 'Name'], [2, '01', 'Data'], [3, 'bus', 'Name'], [4, 'Stop', 'Statement'],
+        \  [7, 'out/0', 'String'], [7, '..', 'Operator'], [7, 'HHLL', 'Data'],
+        \  [11, '\r2', 'Flag'], [11, 'LH', 'Data'], [12, 'ctrl', 'Name'], [12, '1;', 'Data'],
+        \  [14, 'ignored', 'BlockComment'], [14, 'L', 'Data'], [15, 'X;', 'Data']])
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+setlocal synmaxcol=48 syntax=stil
+call s:Example(['V {', 'a=' . repeat('0', 64) . ';', 'Ann {* first *}',
+      \ 'b=' . repeat('1', 64) . ';', 'Include "pins.stil";',
+      \ 'c=' . repeat('H', 64) . ';', 'pin /* port */ = 0;', 'clk=P; }',
+      \ 'V { data=', 'Ann', 'Include;', 'clk=P; } Stop;'],
+      \ [[2, 'Ann', 'Statement'], [2, 'first', 'Annotation'], [4, 'Include', 'Include'],
+      \  [4, 'pins', 'String'], [6, 'pin', 'Name'], [6, 'port', 'BlockComment'], [6, '=', 'Operator'],
+      \  [9, 'Ann', 'Data'], [10, 'Include', 'Data'], [11, 'Stop', 'Statement']])
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+for [head, rest] in [['Include', '"pins" IfNeed Pattern;'],
+      \ ['Include "pins"', 'IfNeed Pattern;'], ['Include "pins" IfNeed', 'Pattern;']]
+  call s:Example(['V { ' . head, rest . ' clk=P; } Stop;'],
+        \ [[0, 'Include', 'Include'], [1, 'Pattern', 'Block'], [1, 'clk', 'Name'],
+        \  [1, 'P;', 'Data'], [1, 'Stop', 'Statement']])
+  setlocal syntax=stil
+  call s:Check(line('$'), 'Pattern', 'Block')
+endfor
+call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
+      \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
