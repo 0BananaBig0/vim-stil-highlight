@@ -69,7 +69,9 @@ versions, examples and limits checked in both modes.
 
 Both modes also recognize selected IEEE 1450.1 Design 2005 syntax,
 including named variable domains, pattern sets, substitute events,
-compound scan enables and conditional scan cell definitions.
+compound scan enables and conditional scan cell definitions. Pattern
+data supports readbacks, raw events and integer expressions. The plugin
+also highlights name maps, file references, pragmas and failure reports.
 
 ## Tessent compatibility
 

@@ -65,9 +65,32 @@ that produced the file.
 | 5.8, 14.1 | ScanEnable | At most two operands | Grouping, negation, chained AND, OR, XOR and both equivalence spellings |
 | 14.1, Annex L | Conditional ScanCellType | Required CellIn or CellOut first | Also recognizes an initial If condition and the lowercase `if` shown in Annex L |
 
+The following checks extend the comparison from `55d9d47` in both modes.
+
+| Clause | Rule | Before | Now |
+|---|---|---|---|
+| 5.7, 16.4 | Decimal and hexadecimal counts | Some integers had no color | Single-quoted integers and grouped digits such as `48_000` and `0x7F_FF` |
+| 15.1 | Readback flags \C, \D, \E, \S, \U and \W | Letters treated as data or statements | One adjacent or separated reference, including quoted names, indices and ranges |
+| 15.2 | Mapping and joining | Existing \m and \j | Kept, including \m followed by a readback |
+| 15.3 | Raw event override \e | Ordinary data | First event list gets event colors. Later waveform data retains its own role |
+| 15.4 | Counts and decimal expressions after \l, \r and \d | Only literal counts | Parenthesized operands, nested arithmetic and local base mappings |
+| 16.1, 16.5 | If, Else, While and MergedScan() | Only list and cell conditions | Pattern statements, functions, units, waveform literals and readbacks in conditions |
+| 16.1 | AllowInterleave | Identifier | Statement with a signal or quoted signal expression |
+| 16.1 | X cross-reference | Identifier | Statement before a name or integer. Standalone X in vector data is unchanged |
+| 16.3 | LoopData with a vector first | Confused with a routine name | Block inside a known procedure or macro |
+| 16.4 | Loop and MatchLoop expressions | Basic counts | Grouped expressions and counts separated by comments |
+| 17.1–17.4 | Procedure and macro arguments | Basic substitutions | Integer assignments distinguish standalone % from modulus. Waveform arguments accept readbacks |
+| 18.1 | Environment, NameMaps and inheritance | Identifiers, sometimes labels | Scoped blocks and properties with qualified references |
+| 18.1–18.4 | Mapping tables and FileReference | Mapping keys could take declaration colors | Keys stay names, map strings stay quoted, file fields get property colors |
+| 19.1 | Pragma with an optional application name | Identifier or misread vector | Block with an opaque annotation body |
+| 20.1 | PatternFailReport | Unrecognized metadata | Device and pattern fields, log bounds and FailData records |
+
 The highlighter does not resolve variables, evaluate conditions or verify
 which extensions a tool enables. It recognizes parenthesized conditions
-and uses the surrounding declaration or list to distinguish names.
+and uses the surrounding declaration or list to distinguish names. It
+leaves application-defined metadata, pragma payloads and quoted failure
+states uninterpreted. After a jump that hides the surrounding routine,
+LoopData before a vector can still look like a routine name.
 
 ## Tool forms
 
@@ -121,7 +144,11 @@ When replaying syntax off screen, Vim skips individual assignments on
 complete, flat vector rows. The check accepts quoted and indexed pins,
 flags and substitutions. For two-line vectors, the first line can exceed
 128 characters. A continuation such as `LH;` supplies data, while `clk=P;`
-starts another assignment. These checks leave `synmaxcol` unchanged.
+starts another assignment. Complete unquoted rows can include arithmetic
+and raw events. Wrapped readbacks and raw events use the full assignment
+rules to preserve operand boundaries. These checks leave `synmaxcol` unchanged.
+Reload with `:setlocal syntax=stil` after changing that limit so the
+wrapped expression rule uses the new column.
 Nested blocks, comments, timed data and longer continuations use the full
 vector rules. More complex splits can still hide delimiters from Vim.
 
