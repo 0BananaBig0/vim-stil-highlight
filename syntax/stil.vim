@@ -14,25 +14,31 @@ syntax keyword stilBlock PatternExec Pattern PatternBurst Timing ScanStructures
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilInclude Include IfNeed
 syntax keyword stilType In Out InOut Supply Pseudo
-syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
+syntax keyword stilProperty Title Date Source Base Alignment DataBitCount
       \ ScanLength ScanOutLength ScanInversion InheritWaveform
 " Avoid searching for labels and unrelated statements inside a known time value.
 syntax keyword stilProperty Period TimeUnit containedin=stilClockList nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
-syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilQualifier,stilSpecBody
+syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilWaveTime,stilQualifier,stilSpecBody
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
+" A signal has a single termination value. A burst or PatList entry can
+" instead supply a list of signal expressions and their overrides.
+syntax keyword stilProperty Termination nextgroup=@stilTermination skipwhite skipnl skipempty
+syntax region stilTermination contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilNames,stilExpression,stilOperator
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
-      \ MSB LSB
+      \ containedin=stilTermination
+syntax keyword stilConstant MSB LSB
 syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax cluster stilStatementBodies contains=stilVector,stilWaves,stilDeclarations,stilGroupBody,
-      \stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
+      \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,stilSpecBody,stilClockList,stilEnvironmentBody,stilNameMapBody,
-      \stilFileFields,stilReportBody,stilRecords
+      \stilFileFields,stilReportBody,stilRecords,stilTermination
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
 syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilCount skipwhite skipnl skipempty
@@ -60,7 +66,7 @@ endif
 " handles repeated names and numbers cheaply on dense assignment rows.
 syntax match stilName display /\%#=1\<[A-Za-z_]\w*\>/
 syntax match stilDelimiter display /[][.,]/
-      \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
+      \ containedin=stilVector,stilWaves,stilCallTarget,stilGroupBody,
       \stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator display /!/ containedin=stilCells,stilCellList
 syntax match stilOperator display /\.\.\|-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector,stilFlatContents,
@@ -95,7 +101,7 @@ syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotati
 " If the name was not a call, consume its dotted suffix once. Otherwise Vim
 " retries the function lookahead on every line of a long variable name.
 execute 'syntax match stilQualifier contained transparent #\.' . s:gap . s:name . '#'
-      \ . ' containedin=stilExpression contains=stilName,stilString,stilDelimiter,@stilTrivia'
+      \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 " A domain, label or pin reference can share a spelling with an extension.
 execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '[[;{]#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
@@ -352,22 +358,28 @@ execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
 " while non-cyclized assignments can still contain packed event characters.
 execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
 unlet s:event
+" Prefer an indexed or dotted label over an extension event. After
+" an event separator only @stilEvent applies, as in S/s[0].
+let s:substitute = '\<\%([Ss]\|CompareSubstitute\%(Window\)\=\)\>'
+execute 'syntax match stilSubwaveRef contained transparent ~\%#=1' . s:substitute . '\ze'
+      \ . s:boundedGap . '[[.]~ contains=stilName'
 " Labels such as DATA: take precedence over a sequence of event characters.
 execute 'syntax match stilLabel ~\%#=1' . s:boundedName . '\ze' . s:boundedGap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
+syntax cluster stilExprTokens contains=@stilNames,stilUnit,stilOperator,stilFunction,stilQualifier
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
-      \ contains=stilName,stilNumber,stilUnit,stilOperator,stilFunction,stilString,@stilTrivia
-      \ nextgroup=@stilSubwaveRef skipwhite skipnl skipempty
+      \ contains=@stilExprTokens nextgroup=@stilEvent skipwhite skipnl skipempty
+" A Waveforms time can introduce either an event or a subwaveform reference.
+syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/ contains=@stilExprTokens
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
-" Skip comments without changing the expected token. A subwaveform can
-" follow a time expression, but cannot follow an event list separator.
+" Skip comments without changing the expected token.
 for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
       \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList',
-      \ 'stilEvent', 'stilEventSlash', 'stilSubwaveRef', 'stilFormula', 'stilRecords', 'stilCount']
+      \ 'stilEvent', 'stilEventSlash', 'stilFormula', 'stilRecords', 'stilCount', 'stilTermination']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
         \ . ' nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
@@ -375,7 +387,6 @@ for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclaratio
         \ . ' contains=stilBlockComment nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
 endfor
 unlet s:body
-syntax cluster stilSubwaveRef add=stilEvent
 syntax cluster stilCount add=stilReference,stilFormula,stilNumber
 syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilMapping,@stilTrivia
@@ -392,10 +403,13 @@ syntax region stilCharInherit contained transparent matchgroup=stilProperty
 execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\ze'
       \ . s:gap . ';# contains=stilWaveformChar'
 syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilLabel,stilExpression,stilEvents,@stilTrivia
+      \ contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia
+" SubWaveforms defines event sequences. Only Waveforms can invoke them.
+syntax region stilSubwaveEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilNames,stilExpression,stilEvent,stilLabel
 syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilExpression,stilEvent,stilLabel,stilName,stilString,stilNumber,stilFlag,
-      \stilSubstitution,stilCharInherit,stilSubwaveRef,@stilTrivia
+      \ contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
+      \stilSubstitution,stilCharInherit,stilSubwaveRef,stilSubwaveRepeat
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
@@ -470,6 +484,10 @@ unlet s:padding
 " Only the visible lines need individual data and substitution matches.
 syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
 syntax match stilFlag contained display /\\\%([wmj]\|[rl]\d\+\)/
+" A timing repeat takes a name. Vector repeats continue to take data.
+execute 'syntax match stilSubwaveRepeat contained transparent ~\%#=1\\r\d\+'
+      \ . s:boundedGap . s:substitute . '~ contains=stilFlag,@stilNames'
+unlet s:substitute
 execute 'syntax match stilFlag contained display #\\[rl]\ze' . s:gap . '(#'
 " Only adjacent characters define the local base mapping (clause 21).
 syntax match stilFlag contained display /\\[hd]/ nextgroup=stilWaveformChar
