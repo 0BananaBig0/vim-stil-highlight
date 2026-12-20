@@ -17,7 +17,7 @@ syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
       \ ScanLength ScanOutLength ScanInversion InheritWaveform
 " Avoid searching for labels and unrelated statements inside a known time value.
-syntax keyword stilProperty Period TimeUnit nextgroup=stilExpression skipwhite skipnl skipempty
+syntax keyword stilProperty Period TimeUnit containedin=stilClockList nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
@@ -30,16 +30,23 @@ syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax cluster stilStatementBodies contains=stilVector,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
-      \stilFreeRunning,stilClockProcedure,stilChainList,stilVariables,stilSpecBody
+      \stilFreeRunning,stilClockProcedure,stilChainList,stilVariables,stilSpecBody,stilClockList
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
 syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilReference skipwhite skipnl skipempty
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
-  syntax keyword stilProperty ScanClock FreeRunningClock Gated
-  syntax keyword stilProperty LeadingEdge TrailingEdge nextgroup=stilExpression skipwhite skipnl skipempty
-  syntax keyword stilProperty OffState nextgroup=@stilEvent skipwhite skipnl skipempty
+  syntax keyword stilProperty ScanClock
+  " Signal attributes contain clock fields directly. Timing adds one level
+  " for signal references, including names shared with vendor statements.
+  syntax keyword stilProperty FreeRunningClock nextgroup=@stilClockList skipwhite skipnl skipempty
+  syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+        \ contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList
+  syntax keyword stilProperty Gated containedin=stilClockList
+  syntax keyword stilProperty LeadingEdge TrailingEdge containedin=stilClockList
+        \ nextgroup=stilExpression skipwhite skipnl skipempty
+  syntax keyword stilProperty OffState containedin=stilClockList nextgroup=@stilEvent skipwhite skipnl skipempty
   syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop
         \ nextgroup=@stilReference skipwhite skipnl skipempty
   syntax keyword stilStatement ShiftMultiple
@@ -54,8 +61,8 @@ syntax match stilDelimiter display /[][.,]/
       \ containedin=stilExpression,stilVector,stilWaves,stilEvents,stilCallTarget,stilGroupBody,
       \stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator display /!/ containedin=stilCells,stilCellList
-syntax match stilOperator display /\.\./ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
-syntax match stilOperator display /-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector
+syntax match stilOperator display /\.\.\|-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector,
+      \stilCells,stilCellList,stilClockProcedure,stilEnable
 syntax match stilOperator #[+*/@()<>=]#
 syntax match stilOperator contained display /[<>=!]=\|[=?:]/
 syntax match stilNumber display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>/
@@ -151,7 +158,7 @@ syntax region stilChainList contained transparent matchgroup=stilDelimiter start
 " Semi-ATE's two-operand form can be followed directly by ScanLength.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-let s:operand = s:name . '\%(' . s:gap . '\[' . s:gap . '\d\+' . s:gap . ']\)\='
+let s:operand = s:name . '\%(' . s:gap . '\[' . s:gap . '-\=\d\+' . s:gap . ']\)\='
 execute 'syntax match stilEnable contained transparent #' . s:operand
       \ . '\%(' . s:gap . '[&~|^]' . s:gap . s:operand . '\)\=# contains=@stilNames'
 unlet s:operand
@@ -245,7 +252,7 @@ syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl s
 " Skip comments without changing the expected token. A subwaveform can
 " follow a time expression, but cannot follow an event list separator.
 for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
-      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable',
+      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList',
       \ 'stilEvent', 'stilEventSlash', 'stilSubwaveRef']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
@@ -286,6 +293,14 @@ execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
 syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,
       \stilMultiData,stilTimed,@stilTrivia
+" A short, closed row without quotes, comments or nested blocks cannot
+" change the next line's state. Parse its assignments only when displayed.
+" Bound the lookahead so even a long scan payload costs a single short probe.
+syntax cluster stilVector add=stilShortVector
+syntax match stilShortVector contained transparent /\%#=1{[A-Za-z0-9_=; \t]\{1,128}}/
+      \ contains=stilShortContents
+syntax region stilShortContents contained display oneline transparent matchgroup=stilDelimiter
+      \ start=/{/ end=/}/ contains=stilName,stilNumber,stilAssignment
 syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
 syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=@stilPayload,stilAnnotation

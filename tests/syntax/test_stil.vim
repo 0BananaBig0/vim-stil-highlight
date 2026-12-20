@@ -668,6 +668,61 @@ for block in ['BistStructures', 'SeqCompressorStructures', 'SerializerStructures
         \  [3, block, 'Name'], [4, block, 'Name'], [4, '1;', 'Data'], [5, 'Fixed', 'Name']])
 endfor
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  if g:stil_version == 1999
+    call s:Example(['Timing { FreeRunningClock { Gated; } }'],
+          \ [[0, 'FreeRunningClock', 'Name'], [0, 'Gated', 'Name']])
+    continue
+  endif
+  call s:Example(['Timing { FreeRunningClock /* clocks */ { Ann {* first *}',
+        \ " Fixed { Period '10ns'; LeadingEdge '1ns'; OffState D; Gated; }",
+        \ " Variables { Period '20ns'; TrailingEdge '9ns'; }",
+        \ " ClockStructures { Period '15ns'; OffState ForceDown; }",
+        \ " 'a+b' { Period '1ns'; } Include \"clk.stil\"; }",
+        \ " WaveformTable t { Period '3ns'; } }",
+        \ "Signals { a In { FreeRunningClock { Period '2ns'; Gated; } ScanClock; } }",
+        \ 'Fixed { pins=01; }'],
+        \ [[0, 'FreeRunningClock', 'Property'], [0, 'Ann', 'Statement'], [1, 'Fixed', 'Name'],
+        \  [1, 'Period', 'Property'], [1, 'LeadingEdge', 'Property'], [1, 'OffState', 'Property'],
+        \  [1, 'D;', 'Event'], [1, 'Gated', 'Property'], [2, 'Variables', 'Name'],
+        \  [2, 'TrailingEdge', 'Property'], [2, '9ns', 'Unit'], [3, 'ClockStructures', 'Name'],
+        \  [3, 'ForceDown', 'Event'], [4, '+', 'Operator'], [4, 'Include', 'Include'],
+        \  [5, 'WaveformTable', 'Block'], [6, 'Period', 'Property'], [6, 'ScanClock', 'Property'],
+        \  [7, 'Fixed', 'Statement'], [7, '01', 'Data']])
+endfor
+
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanChain sc { ScanEnable en[-1] & /* tap */ ctl[-2] ScanLength 2;',
+        \ ' ScanCells a[-2] ! b[-1]; ScanOut so; }',
+        \ 'ScanCells { cell[-1] CTSIQ; }',
+        \ 'ClockStructures { ClockingProcedure pr { pins[-1..-2]=HL; } }'],
+        \ [[0, '-1', 'Operator'], [0, '&', 'Operator'], [0, '-2', 'Operator'], [0, 'ScanLength', 'Property'],
+        \  [1, '-2', 'Operator'], [1, '!', 'Operator'], [1, 'ScanOut', 'Property'], [2, '-1', 'Operator'],
+        \  [3, '-1', 'Operator'], [3, '..', 'Operator'], [3, '-2', 'Operator'], [3, 'HL', 'Data']])
+endfor
+
+" A complete, simple vector can skip its assignments during off-screen replay.
+for command in ['V', 'Condition', 'Call load', 'Macro init', 'Fixed', 'ObserveValue']
+  call s:Example([command . ' { pins=01HX; clk=P; bus=111; } Stop;',
+        \ command . ' { pins=01; } V { clk=H; }',
+        \ command . ' { pins=01; /* } */ clk=#; }',
+        \ command . ' { pins=01; clk=', '  \r2 X; } Stop;'],
+        \ [[0, '{', 'Delimiter'], [0, 'pins', 'Name'], [0, '=', 'Operator'], [0, '01HX', 'Data'],
+        \  [0, ';', 'Operator'], [0, 'clk', 'Name'], [0, 'P;', 'Data'], [0, '111', 'Data'],
+        \  [0, '}', 'Delimiter'], [0, 'Stop', 'Statement'], [1, 'H;', 'Data'],
+        \  [2, '/*', 'BlockComment'], [2, '#', 'Substitution'], [3, 'clk', 'Name'],
+        \  [4, '\r2', 'Flag'], [4, 'X;', 'Data'], [4, 'Stop', 'Statement']])
+  let row = line('$') - 4
+  call assert_true(index(map(synstack(row, stridx(getline(row), '01HX') + 1),
+        \ 'synIDattr(v:val, "name")'), 'stilShortVector') >= 0, command)
+endfor
+
+" Preserve unit highlighting in generated files with bare time values.
+call s:Example(['Signals { clk In { FreeRunningClock { Period 10ns; OffState U; } } }'],
+      \ [[0, '10ns', 'Unit'], [0, 'U;', 'Event']])
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
