@@ -141,12 +141,10 @@ block or comment for a scan row. To replay syntax from the start of the
 buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
-Very long lines respect 'synmaxcol'. For a flat scan vector on one line,
-Vim can recognize a closing brace beyond this limit and resume highlighting
-on the next line. This also works for a single continuation line if at most
-128 characters follow the opening brace on the first line. A hidden
-assignment operator or semicolon on that first line can still affect which
-tokens Vim treats as data on the continuation line.
+Very long lines respect 'synmaxcol'. For a flat scan vector on one or two
+lines, Vim can recognize a closing brace beyond this limit. If an assignment
+operator or semicolon is beyond the limit, Vim can still distinguish
+continued data (LH) from a new assignment (clk=P) on the next line.
 
 In more complex vectors Vim may miss delimiters beyond the limit. To
 highlight every column in this buffer at the cost of slower redraws, use >

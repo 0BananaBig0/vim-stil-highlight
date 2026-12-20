@@ -33,7 +33,8 @@ The vocabulary check found a specialized group for all 115 entries in
 | 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |
 | 6, 20 | 55–67, 97–99 | 62–73, 105–107 | Signed indices in scan cell lists, including braced lists from Tessent | Fixed the sign operator |
 | 21 | 100–103 | 108–111 | Cyclized, multi-bit, timed and scan data, labels and base, repeat and length flags | Kept |
-| 21–22 | 100–108 | 108–117 | Long vectors, procedure and macro arguments with a closing brace beyond Vim’s syntax column limit | Fixed the following statement for flat rows and a single continuation after a short header |
+| 21–22 | 100–108 | 108–117 | Long vectors, procedure and macro arguments with a closing brace beyond Vim’s syntax column limit | Fixed the following statement for flat vectors on one or two lines |
+| 10, 13, 21 | 71–74, 100–103 | 78–81, 108–111 | Hidden `=` or `;` before a continuation | Fixed pin names, flags and data. A fresh assignment, Ann or Include can end a preceding payload |
 | 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
 | 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | Kept |
 | 22.13–14 | — | 116–117 | FreeRunningClockStart and FreeRunningClockStop | Kept in 2023 |
@@ -92,10 +93,11 @@ was unavailable.
 
 When replaying syntax off screen, Vim skips individual assignments on
 complete, flat vector rows. The check accepts quoted and indexed pins,
-flags and substitutions. A vector split across two lines can also recover
-after a long payload when up to 128 characters follow the opening brace
-on the first line. These checks leave `synmaxcol` unchanged. Nested blocks,
-comments, timed data and longer continuations use the full vector rules.
+flags and substitutions. For two-line vectors, the first line can exceed
+128 characters. A continuation such as `LH;` supplies data, while `clk=P;`
+starts another assignment. These checks leave `synmaxcol` unchanged.
+Nested blocks, comments, timed data and longer continuations use the full
+vector rules. More complex splits can still hide delimiters from Vim.
 
 The plugin uses local context. A jump beyond the synchronization window may
 lose a containing block. Use `:syntax sync fromstart` when needed. No
