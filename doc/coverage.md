@@ -65,11 +65,25 @@ in `UserKeywords` does not install new highlighting rules at runtime.
 | PDF pages | Example | Current highlighting |
 |---|---|---|
 | 29–74, 85–95, 147–169 | Names, Include, groups, timing, vectors, scan substitutions, comments | Covered by the corresponding base rules above. No tester or translator validation |
-| 75–84 | Proposed drive event, TestType and InfiniteLoop | Custom names remain identifiers |
-| 96–118 | ADCUnits, VrefLevels, DoutCapUnits, DACUnits, DCSets, conversion controls and Cap | No specialized converter grammar |
-| 119–122 | PeriodCounter and PeriodCounterLoop | Custom names remain identifiers |
-| 123–133 | MemoryBist, BIST and repair markers | Custom names remain identifiers |
-| 134–146 | Transition tests, clock relations and branched chains | ParallelPatList and SyncStart recognized. CTLMode fields, Relation and ScanBranch lack specialized rules |
+| 75–79 | Custom drive event | Both the declared `e` and the example's `E` get event colors. Explicit subwaveform repeats and indexed references keep their names |
+| 80–84 | TestType and infinite loops | Recognizes PatternExec test types, Purpose metadata and both `InfiniteLoop` and the example spelling `InfinitieLoop` |
+| 96–102, 109–113 | ADCUnits, DACUnits, VrefLevels and DoutCapUnits | Highlights inheritance, ranges, voltages, converter and capture settings. Pin names inside mappings and supply names remain identifiers |
+| 103–105, 114–116 | DCSets, PatternExec and unit selection | Distinguishes named definitions, semicolon references and parallel or serial lists. Handles AMD P7 in the header |
+| 106–107, 117–118 | StartAnalogVoltage, StopAnalogVoltage, ADCMeasLoop, DACMeasPattern and Cap | Recognizes control statements and gives capture data the same colors as V data |
+| 119–122 | PeriodCounter, TestMode, MeasureSignals, ComparatorLevels, Limit and PeriodCounterLoop | Highlights counter fields, selection and loop body |
+| 123–129 | MemoryBist, MacroName and Instance | Highlights interfaces, flag and data pins, bit lengths, output lists, steps and burst references |
+| 130–133 | BistStart, BiraStart, BistPatternOut and RepairPatternOut | Pattern markers contain labels, even when the same spelling introduces a statement elsewhere |
+| 134–137 | Environment, CTLMode, PatternInformation and Purpose | Recognizes test type, launch method, load and unload options in Pattern or PatternBurst metadata |
+| 138–140 | Internal, ClockRelations, IsConnected, TestAccess, LaunchClock, CaptureClock and Relation | Keeps clock names after an offset. A reference list can start on the next line and ends at the first semicolon or line break after the first name. ParallelPatList and SyncStart retain their colors |
+| 141–146 | ScanCellType, ScanCells and ScanBranch | Reuses the Design 2005 cell rules. Identifies branch names and positions, and protects the pin name in `ScanOut pin Pseudo;` |
+
+These proposals are highlighted in both modes without looking up a
+`UserKeywords` declaration. A bare `e` or `E` in a timing event position
+can therefore look like an event even if the author intended a subwaveform
+name. The rules preserve spellings printed in the guide, including
+`Pararel`, `FullScaleLevelResio`, `ParallelMesure`, `Priod`,
+`VectorCountToCaptue` and `TraillingEdge`. A color does not establish
+tester support or validate the allowed fields for a particular converter.
 
 ## Design 2005 extensions
 
