@@ -141,6 +141,7 @@ let s:domain = '\%(' . s:gap . s:name . '\)\=' . s:extension
 " TestMAX conditional UserKeywords. Only recognize block introductions.
 for s:block in ['ScanChainPartition', 'BistStructures', 'SeqCompressorStructures', 'SerializerStructures']
   execute 'syntax match stilBlock #\<' . s:block . '\>\ze' . s:domain . '#'
+        \ . ' nextgroup=@stilReference skipwhite skipnl skipempty'
 endfor
 unlet s:block
 execute 'syntax region stilScanGroups transparent matchgroup=stilBlock start=#\<ScanChainGroups\>\ze'
@@ -150,8 +151,10 @@ syntax region stilChainList contained transparent matchgroup=stilDelimiter start
 " Semi-ATE's two-operand form can be followed directly by ScanLength.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-execute 'syntax match stilEnable contained transparent #' . s:name
-      \ . '\%(' . s:gap . '[&~|^]' . s:gap . s:name . '\)\=# contains=@stilNames'
+let s:operand = s:name . '\%(' . s:gap . '\[' . s:gap . '\d\+' . s:gap . ']\)\='
+execute 'syntax match stilEnable contained transparent #' . s:operand
+      \ . '\%(' . s:gap . '[&~|^]' . s:gap . s:operand . '\)\=# contains=@stilNames'
+unlet s:operand
 syntax match stilOperator contained display /[&~|^]/ containedin=stilEnable
 execute 'syntax region stilActive transparent matchgroup=stilStatement start=#\<ActiveScanChains\>\ze'
       \ . s:gap . '["A-Za-z_;]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'
@@ -318,7 +321,7 @@ execute 'syntax region stilNestedInclude contained transparent matchgroup=stilIn
 " In IfNeed these words are block types and do not open their usual regions.
 syntax keyword stilBlock contained SignalGroups Procedures MacroDefs Spec Selector
 syntax keyword stilInclude contained UserKeywords UserFunctions
-unlet s:gap s:name s:segment s:domain
+unlet s:name s:segment s:domain
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
@@ -337,7 +340,14 @@ syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Consume the preceding line atomically so a failed lookahead never retries
 " at every character of a long vector.
 syntax sync minlines=2 maxlines=1024
-syntax sync match stilRestart grouphere NONE /\%#=1^\%(.*\)\@>\%(\n\s*\%([VCF]\|Fixed\|ObserveValue\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]\)\@=/
+" A Spec variable can look like a Fixed vector. A time expression or
+" Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
+execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\n\s*\%('
+      \ . '\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]'
+      \ . '\|\%(F\|Fixed\|ObserveValue\)\>[^{};]*{[^{};=]*[={]'
+      \ . '\%(' . s:gap . '\%(''\|\%(Min\|Typ\|Max\|Meas\)\>\)\)\@!'
+      \ . '\)\)\@=~'
+unlet s:gap
 " Each ScanChain declares its length before the optional cell list.
 syntax sync match stilRestart grouphere NONE /^\s*ScanLength\s\+\d\+\s*;\s*$/
 " A direction identifies a signal row. Plain quoted names alone could

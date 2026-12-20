@@ -634,6 +634,9 @@ for op in ['&', '~', '|', '^']
         \ '  ScanLength 7; ScanOut so; }'],
         \ [[0, 'ScanEnable', 'Property'], [0, op, 'Operator'], [0, 'test', 'String'],
         \  [1, 'ScanLength', 'Property'], [1, 'ScanOut', 'Property']])
+  call s:Example(['ScanChain sc { ScanEnable en[0] ' . op . ' IddqTestPoint[1]; ScanLength 2; }'],
+        \ [[0, '0]', 'Number'], [0, op, 'Operator'], [0, 'IddqTestPoint', 'Name'],
+        \  [0, '1]', 'Number'], [0, 'ScanLength', 'Property']])
 endfor
 
 call s:Example(['ScanChain sc { ScanEnable /* input */ ScanEnable & ScanEnable /* end */',
@@ -660,9 +663,9 @@ call s:Example(['Signals { io In { WFCMap { Ann->0; Include->1; ANN->1; } } }'],
 for block in ['BistStructures', 'SeqCompressorStructures', 'SerializerStructures']
   call s:Example(['UserKeywords ' . block . ';', block . ' /* optional name */ { }',
         \ block . ' "unit" { }', 'Signals { ' . block . ' In; }',
-        \ 'Procedures { ' . block . ' { V { p=1; } } }'],
+        \ 'Procedures { ' . block . ' { V { p=1; } } }', block . ' /* domain */ Fixed { }'],
         \ [[0, block, 'Name'], [1, block, 'Block'], [2, block, 'Block'], [2, 'unit', 'String'],
-        \  [3, block, 'Name'], [4, block, 'Name'], [4, '1;', 'Data']])
+        \  [3, block, 'Name'], [4, block, 'Name'], [4, '1;', 'Data'], [5, 'Fixed', 'Name']])
 endfor
 
 " A long variable must not restart the function search on each line.
@@ -675,6 +678,13 @@ call s:Check(line('$'), 'Typ', 'Property')
 call s:Check(line('$'), 'lib', 'Function')
 
 " Request a cold syntax lookup well beyond the normal redraw window.
+for row in ["Fixed { slow = '1ns';", "F { slow = /* offset */ '1ns';",
+      \ "ObserveValue { slow { Min '1ns'; }"]
+  call append('$', ['Spec { Variable', row]
+        \ + repeat(['// gap'], 30) + ["fast = '2ns';", '}', '}'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 2, '2ns', 'Unit')
+endfor
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
       \ ['Fixed { scan=', '0101HX', '; }', '0101HX', 'Data'],
