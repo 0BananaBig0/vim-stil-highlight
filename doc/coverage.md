@@ -1,0 +1,87 @@
+# STIL highlighting coverage
+
+Each row describes representative lexical checks against the plugin at
+`973dc3e`. “Kept” means the example already received the expected color.
+“Fixed” identifies a changed role or a previously unrecognized form.
+The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
+`g:stil_version`. An editor match cannot establish parser acceptance or
+ATPG behavior.
+
+## IEEE 1450
+
+Printed pages refer to IEEE 1450-1999 (R2011) and
+[IEEE 1450-2023](https://standards.ieee.org/ieee/1450/10488/).
+The vocabulary check found a specialized group for all 115 entries in
+1999 Table 1 and 125 in 2023 Table 19. Several roles share a spelling.
+
+| Clause | 1999 pages | 2023 pages | Rule and check | Result |
+|---|---|---|---|---|
+| 6 | 55–67 | 62–73 | Case, comments, quoted and dotted names, ranges, units, comparisons, `min()`, `max()`, waveform characters | Kept |
+| 7 | 67–70 | 73–76 | Ordering, dependencies and compression | Outside highlighting |
+| 8–9 | 70–71 | 76–78 | Version, Header, Title, Date, Source, History | Kept |
+| 10 | 71–72 | 78–79 | Include, IfNeed and nested filenames | Kept |
+| 11–12 | 73–74 | 79–81 | UserKeywords and UserFunctions lists, calls in expressions | Kept. Arbitrary custom statement names remain identifiers |
+| 13 | 74 | 81 | Ann in declarations, lists and vectors | Kept |
+| 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept |
+| 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
+| 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
+| 18 | 83–93 | 91–102 | Definitions, inheritance, event lists, Duration, subwaveform repeats and indexes | Kept |
+| 19 | 94–97 | 102–105 | Spec, Category, Variable, Selector, Min, Typ, Max and Meas | Kept |
+| 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |
+| 21 | 100–103 | 108–111 | Cyclized, multi-bit, timed and scan data, labels and base, repeat and length flags | Kept |
+| 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
+| 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | Kept |
+| 22.13–14 | — | 116–117 | FreeRunningClockStart and FreeRunningClockStop | Kept in 2023 |
+| 23–24 | 108–115 | 117–126 | Pattern, TimeUnit, Procedures, MacroDefs, Shift, # and % | Kept. ShiftMultiple remains specific to 2023 |
+
+The legacy setting retains the spaced IDDQ example and CompareZ forms.
+Both settings recognize CompareOff and CompareOffWindow.
+
+## Tool forms
+
+The source labels below indicate where the syntax was checked. Shared
+constructs can come from IEEE extensions. The table covers the listed
+forms only, including the outer keywords of blocks whose internal grammar
+was unavailable.
+
+| Source | Rule or example | Result |
+|---|---|---|
+| Tessent | Design 2005, ScanCellType, CellIn, CellOut, braced ScanCells, IddqTestPoint and TESSENT_PRAGMA | Kept |
+| Tessent | `ANN {* Pattern:0 *}` | Fixed the introducer before annotation text |
+| Synopsys | STIL procedure files with .spf suffix | Fixed detection for leading declarations within 64 lines and 8192 bytes |
+| Synopsys | Extension Design P2011, TRC 2006 | Fixed header fields and revision |
+| Semi-ATE | DCLevels 2002 | Fixed declaration only |
+| Synopsys | `WFCMap 0X->0;`, alternatives such as `P[0\|1]` in a table | Fixed character and operator roles |
+| Synopsys, Semi-ATE, gonsp | `WFCMap { 0X->0; }`, `\j` | Fixed braced mapping and join flag |
+| Synopsys, Semi-ATE | `\m`, Fixed and F | Fixed flags and vector data, including jumps |
+| Synopsys | Equivalent and E with a mapping modifier | Fixed statement and flag roles |
+| Synopsys | FreeRunning group property and clock fields | Fixed in both editions |
+| Synopsys | ParallelPatList, SyncStart, Independent, LockStep and Extend | Fixed list, mode and entry roles |
+| Synopsys | Variables, Integer, LoopData and `:=` | Fixed block, type and assignment. The colon no longer creates a label |
+| Synopsys, Semi-ATE | ScanChainGroups and ActiveScanChains | Fixed group block and activation statement |
+| Semi-ATE | ScanEnable with logical operators | Fixed property and operators |
+| Semi-ATE | Named Loop and MatchLoop counts | Kept |
+| Synopsys | ScanChainPartition and ObserveValue | Fixed block introducer and observation data |
+| Synopsys | DontSimulate ATPGDRC | Fixed statement and option |
+| Synopsys, Tessent reader | ClockStructures and Latency | Fixed block and field |
+| Synopsys | ClockController, PLLStructures, cycles, sources and clock types | Fixed local vocabulary |
+| Synopsys | ClockTiming, SynchronizedClocks, Clock, Waveform and MultiCyclePath | Fixed blocks and timing properties |
+| Synopsys | InstructionRegister, ClockConstraints and ClockingProcedure | Fixed block names and assigned data |
+
+### References and limits
+
+- Siemens Tessent Shell Reference Manual v2023.4, STIL_2005_SCAN,
+  STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL. The uppercase ANN
+  spelling is an example in the latter topic. The Shell User’s Manual
+  topic “The STIL ClockStructures Block” describes reading Synopsys SPF.
+- [TestMAX ATPG and TestMAX Diagnosis User Guide P-2019.03-SP4](https://pdfcoffee.com/tmax-manual-pdf-free.html),
+  chapter 9 and appendices E–F. The local Y-2026.03-SP1 diagnostic pages
+  do not define a complete grammar for that release.
+- [Semi-ATE STIL 0.3.2](https://pypi.org/project/Semi-ATE-STIL/0.3.2/),
+  Lark grammars for declarations, signals, groups, scan and pattern statements.
+  [gonsp STIL.g](https://github.com/gonsp/STIL_Interpreter/blob/master/grammar/STIL.g)
+  provides a second example for mapping and joining.
+
+The plugin uses local context. A jump beyond the synchronization window may
+lose a containing block. Use `:syntax sync fromstart` when needed. No
+standalone dot standard or vendor release has been exhaustively verified.
