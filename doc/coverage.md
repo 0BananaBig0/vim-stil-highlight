@@ -22,11 +22,13 @@ The vocabulary check found a specialized group for all 115 entries in
 | 10 | 71–72 | 78–79 | Include, IfNeed and nested filenames | Kept |
 | 11–12 | 73–74 | 79–81 | UserKeywords and UserFunctions lists, calls in expressions | Kept. Arbitrary custom statement names remain identifiers |
 | 13 | 74 | 81 | Ann in declarations, lists and vectors | Kept |
+| 10, 13 | 71–72, 74 | 78–79, 81 | Include, IfNeed and Ann inside ScanChainGroups, Variables, ClockingProcedure and WFCMap | Fixed nested statements. Mapping data keeps its character color |
 | 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept |
 | 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
 | 18 | 83–93 | 91–102 | Definitions, inheritance, event lists, Duration, subwaveform repeats and indexes | Kept |
 | 19 | 94–97 | 102–105 | Spec, Category, Variable, Selector, Min, Typ, Max and Meas | Kept |
+| 19 | 94–97 | 102–105 | Extension names in either Spec ordering and in Selector, e.g. `Fixed` and `ScanEnable` | Fixed. Names no longer start vendor statements or hide timing fields |
 | 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |
 | 21 | 100–103 | 108–111 | Cyclized, multi-bit, timed and scan data, labels and base, repeat and length flags | Kept |
 | 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
@@ -59,9 +61,10 @@ was unavailable.
 | Synopsys | ParallelPatList, SyncStart, Independent, LockStep and Extend | Fixed list, mode and entry roles |
 | Synopsys | Variables, Integer, LoopData and `:=` | Fixed block, type and assignment. The colon no longer creates a label |
 | Synopsys, Semi-ATE | ScanChainGroups and ActiveScanChains | Fixed group block and activation statement |
-| Semi-ATE | ScanEnable with logical operators | Fixed property and operators |
+| Semi-ATE | ScanEnable with `&`, `~`, `\|` and `^` | Fixed property and operators. The next property remains visible without a semicolon |
 | Semi-ATE | Named Loop and MatchLoop counts | Kept |
 | Synopsys | ScanChainPartition and ObserveValue | Fixed block introducer and observation data |
+| Synopsys | BistStructures, SeqCompressorStructures and SerializerStructures | Fixed conditional UserKeywords in block position only. Internal grammar unverified |
 | Synopsys | DontSimulate ATPGDRC | Fixed statement and option |
 | Synopsys, Tessent reader | ClockStructures and Latency | Fixed block and field |
 | Synopsys | ClockController, PLLStructures, cycles, sources and clock types | Fixed local vocabulary |
@@ -75,7 +78,8 @@ was unavailable.
   spelling is an example in the latter topic. The Shell User’s Manual
   topic “The STIL ClockStructures Block” describes reading Synopsys SPF.
 - [TestMAX ATPG and TestMAX Diagnosis User Guide P-2019.03-SP4](https://pdfcoffee.com/tmax-manual-pdf-free.html),
-  chapter 9 and appendices E–F. The local Y-2026.03-SP1 diagnostic pages
+  chapter 9 and appendices E–F. For conditional structure keywords the
+  highlighter looks for a brace after an optional name. The local Y-2026.03-SP1 diagnostic pages
   do not define a complete grammar for that release.
 - [Semi-ATE STIL 0.3.2](https://pypi.org/project/Semi-ATE-STIL/0.3.2/),
   Lark grammars for declarations, signals, groups, scan and pattern statements.

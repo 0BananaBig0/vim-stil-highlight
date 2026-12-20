@@ -10,27 +10,29 @@ syntax case match
 syntax iskeyword 48-57,65-90,_,97-122
 
 syntax keyword stilBlock Header History
-syntax keyword stilBlock PatternExec Spec Pattern PatternBurst Timing Category Selector ScanStructures
+syntax keyword stilBlock PatternExec Pattern PatternBurst Timing ScanStructures
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilInclude Include IfNeed
 syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Termination Base Alignment DataBitCount
-      \ ScanLength ScanOutLength ScanInversion InheritWaveform Variable
+      \ ScanLength ScanOutLength ScanInversion InheritWaveform
 " Avoid searching for labels and unrelated statements inside a known time value.
 syntax keyword stilProperty Period TimeUnit nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
-syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilQualifier
+syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilQualifier,stilSpecBody
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
       \ MSB LSB
 syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
-syntax keyword stilStatement Ann
-      \ containedin=stilVector,stilWaves,stilDeclarations,stilGroupBody,stilEvents,stilSubwaves,
-      \stilCell,stilTimedBlock,stilCellList,stilNestedInclude,stilRoutineList,stilClockBody,stilFreeRunning
+syntax cluster stilStatementBodies contains=stilVector,stilWaves,stilDeclarations,stilGroupBody,
+      \stilEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
+      \stilFreeRunning,stilClockProcedure,stilChainList,stilVariables,stilSpecBody
+syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
+syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilReference skipwhite skipnl skipempty
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -109,6 +111,14 @@ execute 'syntax match stilStatement #\<\%(ScanChain\|WaveformTable\)\>\ze' . s:g
 " IEEE cell names end at a semicolon. Tessent groups records inside braces.
 " Keep label and time-expression searches out of long lists of quoted names.
 syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
+" Clause 19 permits either category or variable first. Vendor verbs such
+" as Fixed can be ordinary names at either level and in a Selector.
+syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/
+      \ matchgroup=NONE end=/;/ end=/\ze{/ contains=@stilNames nextgroup=stilSpecBody
+syntax region stilSpecBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilNames,stilSpecBody,stilOperator,stilExpression
+syntax keyword stilBlock Category containedin=stilSpecBody nextgroup=@stilReference skipwhite skipnl skipempty
+syntax keyword stilProperty Variable containedin=stilSpecBody
 " A procedure or macro name may be spelled like any vendor statement.
 syntax region stilRoutines transparent matchgroup=stilBlock start=/\<\%(Procedures\|MacroDefs\)\>/
       \ matchgroup=NONE end=/[;}]/ contains=@stilNames,stilRoutineList
@@ -128,13 +138,23 @@ let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap .
 let s:extension = s:gap . '{\%(' . s:gap . s:notes
       \ . '\%([VCW]\|Vector\|Condition\|WaveformTable\|Call\|Macro\|Shift\|ShiftMultiple\|Loop\|MatchLoop\|Goto\|Stop\|BreakPoint\)\>\)\@!'
 let s:domain = '\%(' . s:gap . s:name . '\)\=' . s:extension
-execute 'syntax match stilBlock #\<ScanChainPartition\>\ze' . s:domain . '#'
+" TestMAX conditional UserKeywords. Only recognize block introductions.
+for s:block in ['ScanChainPartition', 'BistStructures', 'SeqCompressorStructures', 'SerializerStructures']
+  execute 'syntax match stilBlock #\<' . s:block . '\>\ze' . s:domain . '#'
+        \ . ' nextgroup=@stilReference skipwhite skipnl skipempty'
+endfor
+unlet s:block
 execute 'syntax region stilScanGroups transparent matchgroup=stilBlock start=#\<ScanChainGroups\>\ze'
       \ . s:domain . '# matchgroup=NONE end=#\ze{# contains=@stilNames nextgroup=stilChainList'
 syntax region stilChainList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilChainList,@stilNames
-execute 'syntax region stilEnable transparent matchgroup=stilProperty start=#\<ScanEnable\>\ze'
-      \ . s:gap . '["A-Za-z_]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'
+" Semi-ATE's two-operand form can be followed directly by ScanLength.
+execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_]#'
+      \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
+let s:operand = s:name . '\%(' . s:gap . '\[' . s:gap . '\d\+' . s:gap . ']\)\='
+execute 'syntax match stilEnable contained transparent #' . s:operand
+      \ . '\%(' . s:gap . '[&~|^]' . s:gap . s:operand . '\)\=# contains=@stilNames'
+unlet s:operand
 syntax match stilOperator contained display /[&~|^]/ containedin=stilEnable
 execute 'syntax region stilActive transparent matchgroup=stilStatement start=#\<ActiveScanChains\>\ze'
       \ . s:gap . '["A-Za-z_;]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'
@@ -212,7 +232,7 @@ execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
 execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
 unlet s:event
 " Labels such as DATA: take precedence over a sequence of event characters.
-execute 'syntax match stilLabel #' . s:name . '\ze' . s:gap . ':=\@!#'
+execute 'syntax match stilLabel ~\%#=1' . s:name . '\ze' . s:gap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
@@ -225,7 +245,7 @@ syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl s
 " Skip comments without changing the expected token. A subwaveform can
 " follow a time expression, but cannot follow an event list separator.
 for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
-      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget',
+      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable',
       \ 'stilEvent', 'stilEventSlash', 'stilSubwaveRef']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
@@ -279,10 +299,9 @@ syntax match stilFlag contained display /\\\%([wmj]\|[rl]\d\+\)/
 syntax match stilFlag contained display /\\[hd]/ nextgroup=stilWaveformChar
 syntax match stilSubstitution contained display /[#%]/
 " Ann can also be three literal waveform characters.
-execute 'syntax match stilStatement contained containedin=stilMultiData,stilMapping #\<Ann\>\ze' . s:gap . '{\*#'
+execute 'syntax match stilStatement contained containedin=@stilCharacterBodies #\<Ann\>\ze' . s:gap . '{\*#'
 execute 'syntax match stilStatement #\<ANN\>\ze' . s:gap . '{\*#'
-      \ . ' containedin=stilVector,stilDeclarations,stilGroupBody,stilMultiData,stilMapping,stilCellList,stilWaves,stilEvents,'
-      \ . 'stilRoutineList,stilClockBody,stilFreeRunning,stilTimedBlock,stilCell,stilSubwaves'
+      \ . ' containedin=@stilStatementBodies,@stilCharacterBodies'
 
 " In non-cyclized data, @ and its offset may be separated by comments or
 " whitespace. The next = or { selects a single event list or a timed block.
@@ -297,13 +316,12 @@ syntax region stilTimedValue contained transparent matchgroup=stilOperator start
 " Require a filename so Include can still be literal waveform characters.
 execute 'syntax region stilNestedInclude contained transparent matchgroup=stilInclude'
       \ . ' start=#\<Include\>\ze' . s:gap . '"# matchgroup=NONE end=#;#'
-      \ . ' containedin=stilDeclarations,stilGroupBody,stilWaves,stilMapping,stilSubwaves,stilEvents,'
-      \ . 'stilCell,stilCellList,stilVector,stilMultiData,stilTimedBlock,stilRoutineList,stilClockBody,stilFreeRunning'
+      \ . ' containedin=@stilStatementBodies,@stilCharacterBodies'
       \ . ' contains=stilString,stilDelimiter,stilInclude,stilBlock,stilLineComment,stilBlockComment'
 " In IfNeed these words are block types and do not open their usual regions.
-syntax keyword stilBlock contained SignalGroups Procedures MacroDefs
+syntax keyword stilBlock contained SignalGroups Procedures MacroDefs Spec Selector
 syntax keyword stilInclude contained UserKeywords UserFunctions
-unlet s:gap s:name s:segment s:domain
+unlet s:name s:segment s:domain
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
@@ -319,9 +337,17 @@ syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_v
 syntax match stilPragmaOption contained /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
-" The backtracking engine skips long vector lines cheaply before the lookahead.
+" Consume the preceding line atomically so a failed lookahead never retries
+" at every character of a long vector.
 syntax sync minlines=2 maxlines=1024
-syntax sync match stilRestart grouphere NONE /\%#=1^.*\%(\n\s*\%([VCF]\|Fixed\|ObserveValue\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]\)\@=/
+" A Spec variable can look like a Fixed vector. A time expression or
+" Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
+execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\n\s*\%('
+      \ . '\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]'
+      \ . '\|\%(F\|Fixed\|ObserveValue\)\>[^{};]*{[^{};=]*[={]'
+      \ . '\%(' . s:gap . '\%(''\|\%(Min\|Typ\|Max\|Meas\)\>\)\)\@!'
+      \ . '\)\)\@=~'
+unlet s:gap
 " Each ScanChain declares its length before the optional cell list.
 syntax sync match stilRestart grouphere NONE /^\s*ScanLength\s\+\d\+\s*;\s*$/
 " A direction identifies a signal row. Plain quoted names alone could

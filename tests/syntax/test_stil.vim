@@ -613,6 +613,61 @@ for routine in ['Fixed', 'ClockStructures', 'Variables', 'ObserveValue', 'LoopDa
   call s:Check(line('$') - 1, '0;', 'Data')
 endfor
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["Spec { Category slow { Fixed { Min '1ns'; Typ '2ns'; Max '3ns'; } } }",
+        \ "Spec /* domain */ lib.fast { Variable ObserveValue { Fixed = '5ns'; } }",
+        \ 'Selector sel { ScanEnable Typ; ActiveScanChains Max; Equivalent Min; }',
+        \ 'PatternExec { Selector /* selected */ lib.sel; Timing fast; }',
+        \ 'Fixed { ctrl=H; }'],
+        \ [[0, 'Category', 'Block'], [0, 'Fixed', 'Name'], [0, 'Min', 'Property'], [0, '1ns', 'Unit'],
+        \  [1, 'Variable', 'Property'], [1, 'ObserveValue', 'Name'], [1, '5ns', 'Unit'],
+        \  [2, 'ScanEnable', 'Name'], [2, 'Typ', 'Property'], [2, 'ActiveScanChains', 'Name'],
+        \  [2, 'Max', 'Property'], [2, 'Equivalent', 'Name'], [2, 'Min', 'Property'],
+        \  [3, 'Selector', 'Block'], [3, 'Timing', 'Block'], [4, 'Fixed', 'Statement'], [4, 'H;', 'Data']])
+endfor
+
+call s:Example(['PatternExec { Category IddqTestPoint; Selector Fixed; }'],
+      \ [[0, 'IddqTestPoint', 'Name'], [0, 'Fixed', 'Name']])
+for op in ['&', '~', '|', '^']
+  call s:Example(['ScanChain sc { ScanEnable /* en */ lib.en ' . op . ' "test"',
+        \ '  ScanLength 7; ScanOut so; }'],
+        \ [[0, 'ScanEnable', 'Property'], [0, op, 'Operator'], [0, 'test', 'String'],
+        \  [1, 'ScanLength', 'Property'], [1, 'ScanOut', 'Property']])
+  call s:Example(['ScanChain sc { ScanEnable en[0] ' . op . ' IddqTestPoint[1]; ScanLength 2; }'],
+        \ [[0, '0]', 'Number'], [0, op, 'Operator'], [0, 'IddqTestPoint', 'Name'],
+        \  [0, '1]', 'Number'], [0, 'ScanLength', 'Property']])
+endfor
+
+call s:Example(['ScanChain sc { ScanEnable /* input */ ScanEnable & ScanEnable /* end */',
+      \ '  ScanLength 3; }'],
+      \ [[0, 'ScanEnable /', 'Property'], [0, 'ScanEnable &', 'Name'], [0, 'ScanEnable /* end', 'Name'],
+      \  [1, 'ScanLength', 'Property']])
+
+" Statements from clauses 10 and 13 in nested lists and extension bodies.
+for [opening, closing] in [
+      \ ['ScanChainGroups { pair {', '} }'],
+      \ ['Variables {', 'Integer idx; }'],
+      \ ['Spec { Category slow {', "delay = '1ns'; } }"],
+      \ ['ClockStructures { ClockConstraints cfg { ClockingProcedure pr {', 'clk=H; } } }'],
+      \ ['Signals { io In { WFCMap {', 'Ann->0; Include->1; } } }']]
+  call s:Example([opening, 'Ann {* note *} ANN {* generated *}',
+        \ 'Include "lib;2.stil" IfNeed Selector;', closing, 'Stop;'],
+        \ [[1, 'Ann', 'Statement'], [1, 'note', 'Annotation'], [1, 'ANN', 'Statement'],
+        \  [2, 'Include', 'Include'], [2, 'lib', 'String'], [2, 'IfNeed', 'Include'],
+        \  [2, 'Selector', 'Block'], [4, 'Stop', 'Statement']])
+endfor
+call s:Example(['Signals { io In { WFCMap { Ann->0; Include->1; ANN->1; } } }'],
+      \ [[0, 'Ann', 'WaveformChar'], [0, 'Include', 'WaveformChar'], [0, 'ANN', 'WaveformChar']])
+
+for block in ['BistStructures', 'SeqCompressorStructures', 'SerializerStructures']
+  call s:Example(['UserKeywords ' . block . ';', block . ' /* optional name */ { }',
+        \ block . ' "unit" { }', 'Signals { ' . block . ' In; }',
+        \ 'Procedures { ' . block . ' { V { p=1; } } }', block . ' /* domain */ Fixed { }'],
+        \ [[0, block, 'Name'], [1, block, 'Block'], [2, block, 'Block'], [2, 'unit', 'String'],
+        \  [3, block, 'Name'], [4, block, 'Name'], [4, '1;', 'Data'], [5, 'Fixed', 'Name']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
@@ -623,6 +678,13 @@ call s:Check(line('$'), 'Typ', 'Property')
 call s:Check(line('$'), 'lib', 'Function')
 
 " Request a cold syntax lookup well beyond the normal redraw window.
+for row in ["Fixed { slow = '1ns';", "F { slow = /* offset */ '1ns';",
+      \ "ObserveValue { slow { Min '1ns'; }"]
+  call append('$', ['Spec { Variable', row]
+        \ + repeat(['// gap'], 30) + ["fast = '2ns';", '}', '}'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 2, '2ns', 'Unit')
+endfor
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
       \ ['Fixed { scan=', '0101HX', '; }', '0101HX', 'Data'],
