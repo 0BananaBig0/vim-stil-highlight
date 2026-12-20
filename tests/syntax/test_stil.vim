@@ -22,7 +22,28 @@ for suffix in ['stil.pat', 'STIL.PAT', 'STIL.pat']
   call assert_equal('stil', &filetype, suffix)
 endfor
 
-edit example.stil
+" SPF is shared with unrelated formats. Detect only a leading STIL declaration.
+for [suffix, lines, expected] in [
+      \ ['spf', ['STIL 1.0;'], 'stil'],
+      \ ['SPF', ['// generated', ' /* first', '  */ STIL /* edition */ 2.0 {'], 'stil'],
+      \ ['sPf', ['// STIL 1.0;', 'other', 'STIL 1.0;'], ''],
+      \ ['spf', ['/* STIL 1.0; */', 'STIL 1.0invalid'], ''],
+      \ ['spf', ['stil 1.0;'], ''],
+      \ ['spf', ['STIL1.0;'], ''],
+      \ ['spf', [repeat(' ', 8192) . 'STIL 1.0;'], ''],
+      \ ['spf', repeat(['// header'], 65) + ['STIL 1.0;'], '']]
+  enew!
+  call setline(1, lines)
+  execute 'doautocmd BufRead example.' . suffix
+  call assert_equal(expected, &l:filetype, lines[0])
+  call assert_equal(expected, &l:syntax, lines[0])
+endfor
+enew!
+setlocal filetype=text
+call setline(1, 'STIL 1.0;')
+doautocmd BufRead example.spf
+call assert_equal('text', &l:filetype)
+edit! example.stil
 call assert_equal('stil', &filetype)
 call assert_equal('stil', get(b:, 'current_syntax', ''))
 
@@ -440,6 +461,130 @@ call s:Example(['Include "pins.stil" IfNeed Signals;',
       \ [[0, 'Signals', 'Block'], [1, 'Gated', 'Property'], [1, 'ScanClock', 'Property'],
       \  [2, 'Out', 'Type'], [2, 'LH', 'WaveformChar'], [2, 'Pattern', 'Block'], [2, 'L;', 'Data']])
 
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Timing { WaveformTable fast { } }',
+        \ 'Pattern run { WaveformTable /* select */', '  "chip".fast; W fast; }',
+        \ 'STIL 1.0 { Extension /* old */ Design P2000.5; TRC 2006; }',
+        \ 'STIL 1.0 { DCLevels 2002; Design 2005; }',
+        \ 'ANN {* Pattern:0 Vector:6 *} Stop;',
+        \ 'Signals { ANN In; Design Out; TRC In; DCLevels Out; }',
+        \ 'Waveforms { io { ANN { F; } } }'],
+        \ [[0, 'WaveformTable', 'Block'], [1, 'WaveformTable', 'Statement'],
+        \  [2, 'chip', 'String'], [2, 'fast', 'Name'], [3, 'Extension', 'Property'],
+        \  [3, 'old', 'BlockComment'], [3, 'Design', 'Property'], [3, 'P2000', 'Revision'],
+        \  [3, 'TRC', 'Property'], [4, 'DCLevels', 'Property'], [4, 'Design', 'Property'],
+        \  [5, 'ANN', 'Statement'], [5, 'Pattern', 'Annotation'], [5, 'Stop', 'Statement'],
+        \  [6, 'ANN', 'Name'], [6, 'Design', 'Name'], [6, 'TRC', 'Name'],
+        \  [6, 'DCLevels', 'Name'], [7, 'ANN', 'WaveformChar']])
+
+  call s:Example(['Signals { P2011 In; WFCMap Out; io InOut { WFCMap /* table */ {',
+        \ '   0X->0; P[0|1] -> P; V -> LH; } ScanIn; } }',
+        \ "SignalGroups { pins='io' { WFCMap 1X->1; WFCMap L -> LH; } }",
+        \ 'Call load { io=\j ##; other=\m 01; }', 'V { x { \m 1; \j 0; } }'],
+        \ [[0, 'P2011', 'Name'], [0, 'WFCMap Out', 'Name'], [0, 'WFCMap /', 'Property'],
+        \  [1, '0X', 'WaveformChar'], [1, '->', 'Operator'], [1, '0;', 'WaveformChar'],
+        \  [1, '|', 'Operator'], [1, 'P;', 'WaveformChar'], [1, 'V', 'WaveformChar'],
+        \  [1, 'ScanIn', 'Property'], [2, 'WFCMap', 'Property'], [2, '1X', 'WaveformChar'],
+        \  [2, 'LH', 'WaveformChar'], [3, '\j', 'Flag'], [3, '##', 'Substitution'],
+        \  [3, '\m', 'Flag'], [3, '01', 'Data'], [4, '\m', 'Flag'], [4, '\j', 'Flag']])
+  call s:Example(['Fixed /* hold */ { io=01; } F { out=X; }',
+        \ 'Equivalent io \m pin; E clk /* gap */ \m inv; Stop;',
+        \ 'SignalGroups { rc=clk { FreeRunning { Period ''1ns''; LeadingEdge ''0ns'';',
+        \ '  TrailingEdge ''500ps''; OffState D; } } }',
+        \ 'Signals { Fixed In; Equivalent Out; FreeRunning In; }',
+        \ 'Waveforms { io { Fixed { F; } } } V { io=Fixed; }',
+        \ 'Fixed: Call Fixed { io=H; } Goto Equivalent;',
+        \ 'Procedures { Fixed { V { io=01; } } }'],
+        \ [[0, 'Fixed', 'Statement'], [0, '01', 'Data'], [0, 'F {', 'Statement'],
+        \  [0, 'X', 'Data'], [1, 'Equivalent', 'Statement'], [1, '\m', 'Flag'],
+        \  [1, 'E clk', 'Statement'], [1, 'inv', 'Name'], [1, 'Stop', 'Statement'],
+        \  [2, 'FreeRunning', 'Property'], [2, 'LeadingEdge', 'Property'],
+        \  [3, 'TrailingEdge', 'Property'], [3, 'OffState', 'Property'], [3, 'D;', 'Event'],
+        \  [4, 'Fixed', 'Name'], [4, 'Equivalent', 'Name'], [4, 'FreeRunning', 'Name'],
+        \  [5, 'Fixed', 'WaveformChar'], [5, 'F;', 'Event'], [5, 'Fixed;', 'Data'],
+        \  [6, 'Fixed:', 'Label'], [6, 'Fixed {', 'Name'], [6, 'Equivalent', 'Name'],
+        \  [7, 'Fixed', 'Name'], [7, '01', 'Data']])
+
+  call s:Example(['ScanStructures { ScanChainGroups grp { pair { first; second; } }',
+        \ '  ScanChain first { ScanEnable ena & enb; ScanLength 1; }',
+        \ '  ScanChainPartition "p" { } ObserveValue { sig=LH; } }',
+        \ 'ActiveScanChains /* select */ pair first; Stop;',
+        \ 'UserKeywords ActiveScanChains DontSimulate; DontSimulate ATPGDRC;',
+        \ 'Signals { ScanEnable In; ActiveScanChains Out; ATPGDRC In; }',
+        \ 'Goto ActiveScanChains; ObserveValue: V { sig=H; }'],
+        \ [[0, 'ScanChainGroups', 'Block'], [0, 'pair', 'Name'], [0, 'first', 'Name'],
+        \  [1, 'ScanEnable', 'Property'], [1, '&', 'Operator'], [1, 'ScanLength', 'Property'],
+        \  [2, 'ScanChainPartition', 'Block'], [2, 'ObserveValue', 'Statement'], [2, 'LH', 'Data'],
+        \  [3, 'ActiveScanChains', 'Statement'], [3, 'pair', 'Name'], [3, 'Stop', 'Statement'],
+        \  [4, 'ActiveScanChains', 'Name'], [4, 'DontSimulate ATPG', 'Statement'],
+        \  [4, 'ATPGDRC', 'Constant'], [5, 'ScanEnable', 'Name'], [5, 'ActiveScanChains', 'Name'],
+        \  [5, 'ATPGDRC', 'Name'], [6, 'ActiveScanChains', 'Name'], [6, 'ObserveValue', 'Label']])
+  for op in ['~', '|', '^']
+    call s:Example(['ScanChain sc { ScanEnable en ' . op . ' test } Stop;'],
+          \ [[0, op, 'Operator'], [0, 'Stop', 'Statement']])
+  endfor
+  for mode in ['SyncStart', 'Independent', 'LockStep']
+    call s:Example(['PatternBurst run { ParallelPatList ' . mode . ' {',
+          \ '  Extend; item { Extend; } } } Stop;'],
+          \ [[0, 'ParallelPatList', 'Block'], [0, mode, 'Constant'], [1, 'Extend;', 'Name'],
+          \  [1, 'Extend; }', 'Statement'], [1, 'Stop', 'Statement']])
+  endfor
+  call s:Example(['Variables { Integer "idx"; } LoopData { count := 3; }',
+        \ 'Loop count { V { "idx" := 7; io=LH; } } MatchLoop tries { BreakPoint {} }',
+        \ 'count: Stop; Goto Integer;'],
+        \ [[0, 'Variables', 'Block'], [0, 'Integer', 'Type'], [0, 'idx', 'String'],
+        \  [0, 'LoopData', 'Block'], [0, 'count', 'Name'], [0, ':=', 'Operator'], [0, '3', 'Number'],
+        \  [1, 'count', 'Name'], [1, 'idx', 'String'], [1, '7', 'Number'], [1, 'LH', 'Data'],
+        \  [1, 'tries', 'Name'], [2, 'count', 'Label'], [2, 'Integer', 'Name']])
+
+  call s:Example(['UserKeywords ClockStructures; ClockStructures /* domain */ "scan" {',
+        \ ' PLLStructures pll { PLLCycles 3; RefCycles 1; Latency 2; Clocks {',
+        \ '  "ref" Reference; "src" PLL { Offstate 0; }',
+        \ '  "out" Internal { OffState 0; PLLSource "src"; Cycle 0 AlwaysOn; } } }',
+        \ ' ClockTiming t { SynchronizedClocks grp { Clock clk { Location "out";',
+        \ '  Period ''2ns''; Waveform ''0ns'' ''1ns''; } MultiCyclePath 2 End { From clk; To clk; } } }',
+        \ ' ClockController ctl { MinSysCycles 1; InstructionRegister ir { bit; } }',
+        \ ' ClockConstraints cfg { ClockingProcedure pr { UnspecifiedClockValue 0; clk=01; } }',
+        \ '} Stop; Goto Cycle; Location: V { Clock=H; }',
+        \ 'ClockStructures { PLLStructures p { Clocks { "r" Reference; } } }',
+        \ 'ScanCellType ff { CellIn Cycle; CellOut PLL; }'],
+        \ [[0, 'ClockStructures;', 'Name'], [0, 'ClockStructures /', 'Block'], [0, 'scan', 'String'],
+        \  [1, 'PLLStructures', 'Block'], [1, 'PLLCycles', 'Property'], [1, 'RefCycles', 'Property'],
+        \  [1, 'Latency', 'Property'], [1, 'Clocks', 'Block'], [2, 'Reference', 'Constant'],
+        \  [2, 'PLL', 'Constant'], [2, 'Offstate', 'Property'], [3, 'Internal', 'Constant'],
+        \  [3, 'OffState', 'Property'], [3, 'PLLSource', 'Property'], [3, 'Cycle', 'Property'],
+        \  [3, 'AlwaysOn', 'Constant'], [4, 'ClockTiming', 'Block'], [4, 'Synchronized', 'Block'],
+        \  [4, 'Clock clk', 'Block'], [4, 'Location', 'Property'], [5, 'Period', 'Property'],
+        \  [5, '2ns', 'Unit'], [5, 'Waveform', 'Property'], [5, 'MultiCyclePath', 'Block'],
+        \  [5, 'End', 'Constant'], [5, 'From', 'Property'], [5, 'To', 'Property'],
+        \  [6, 'ClockController', 'Block'], [6, 'MinSysCycles', 'Property'],
+        \  [6, 'InstructionRegister', 'Block'], [7, 'ClockConstraints', 'Block'],
+        \  [7, 'ClockingProcedure', 'Block'], [7, 'Unspecified', 'Property'], [7, '01', 'Data'],
+        \  [8, 'Stop', 'Statement'], [8, 'Cycle', 'Name'], [8, 'Location', 'Label'],
+        \  [8, 'Clock', 'Name'], [8, 'H;', 'Data'], [9, 'Reference', 'Constant'],
+        \  [10, 'Cycle', 'Name'], [10, 'PLL', 'Name']])
+
+  call s:Example(['Pattern ClockStructures { W tbl; V { pin=0; } }',
+        \ 'Procedures /* defs */ chip.dom { Variables { V { pin=H; } }',
+        \ '  ClockStructures { Shift { V { pin=#; } } } ObserveValue { W tbl; } }',
+        \ 'MacroDefs { LoopData { Loop 3 { V { io=L; } } } Fixed { W tbl; } }',
+        \ 'Pattern run { Fixed { io { 0; 1; } } }',
+        \ 'PatternBurst b { Procedures chip.dom; MacroDefs mac; PatList { run; } }'],
+        \ [[0, 'ClockStructures', 'Name'], [0, 'W', 'Statement'], [0, '0;', 'Data'],
+        \  [1, 'Variables', 'Name'], [1, 'H;', 'Data'], [2, 'ClockStructures', 'Name'],
+        \  [2, 'Shift', 'Statement'], [2, '#', 'Substitution'], [2, 'ObserveValue', 'Name'],
+        \  [2, 'W', 'Statement'], [3, 'LoopData', 'Name'], [3, 'L;', 'Data'],
+        \  [3, 'Fixed', 'Name'], [4, 'Fixed', 'Statement'], [4, '1;', 'Data'],
+        \  [5, 'mac', 'Name'], [5, 'PatList', 'Block']])
+endfor
+
+call s:Example(['Procedures { Ann {* setup *} prepare { Fixed { ctrl=1; } } }',
+      \ 'ClockStructures { Ann {* config *} PLLStructures pll { PLLCycles 2; } }',
+      \ 'Signals { io In { FreeRunning { Period 10ns; } } }'],
+      \ [[0, 'Ann', 'Statement'], [0, 'setup', 'Annotation'], [0, '1;', 'Data'],
+      \  [1, 'Ann', 'Statement'], [1, 'PLLCycles', 'Property'], [2, '10ns', 'Unit']])
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
@@ -452,6 +597,7 @@ call s:Check(line('$'), 'lib', 'Function')
 " Request a cold syntax lookup well beyond the normal redraw window.
 for [opener, body, closer, token, group] in [
       \ ['V { scan=', '0101HX', '; }', '0101HX', 'Data'],
+      \ ['Fixed { scan=', '0101HX', '; }', '0101HX', 'Data'],
       \ ['  Macro "load" { pins=', 'HHLLXX', '; }', 'HHLLXX', 'Data'],
       \ ['SignalGroups {', '  alias = one_pin;', '}', 'one_pin', 'Name'],
       \ ['Waveforms {', "  clk { 01N { '0ns' D/U/N; } }", '}', '01N', 'WaveformChar'],
@@ -465,6 +611,10 @@ for [opener, body, closer, token, group] in [
   call s:Check(line('$') - 100, token, group)
 endfor
 
+" A cold jump can start syntax replay on the closing quote of a prior expression.
+call append('$', ["Period 't +", "  1ns';", 'Fixed { scan='] + repeat(['0101HX'], 1026) + ['; }'])
+setlocal syntax=stil
+call s:Check(line('$') - 1, '0101HX', 'Data')
 call append('$', repeat(['V { pins=01HX; }'], 100000))
 call s:Check(line('$'), 'V', 'Statement')
 call s:Check(line('$'), '01HX', 'Data')

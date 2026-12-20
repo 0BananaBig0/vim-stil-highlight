@@ -3,7 +3,9 @@
 Syntax highlighting for IEEE 1450 Standard Test Interface Language (STIL)
 in Vim 9.2 and gVim 9.2. Open a `.stil` file or a Tessent `.stil.pat`
 companion to activate it. Extension matching is case-insensitive.
-Other `.pat` files keep their usual file type.
+Other `.pat` files keep their usual file type. For Synopsys `.spf` files,
+the plugin checks for a leading STIL declaration on read. For fragments
+or unusually long headers, run `:setlocal filetype=stil`.
 
 ## Install with vim-plug
 
@@ -62,6 +64,9 @@ V { result = V; }
 In the first line, `LV` defines two waveform characters and `L/V` specifies
 their events. The second line starts a vector and selects character `V`.
 
+The [rule coverage table](doc/coverage.md) lists the IEEE clauses, tool
+versions, examples and limits checked in both modes.
+
 ## Tessent compatibility
 
 Both editions recognize `Design 2005` and the IEEE 1450.1 scan constructs
@@ -69,6 +74,14 @@ Both editions recognize `Design 2005` and the IEEE 1450.1 scan constructs
 `g:stil_version` set to the base IEEE edition. Both `IddqTestPoint` and
 `IDDQTestPoint` work. In IJTAG annotations, the plugin highlights the
 `TESSENT_PRAGMA` marker, common pragma names and options.
+
+## Synopsys and open-source STIL
+
+Both editions highlight the documented TestMAX clock structures, scan
+groups, parallel pattern lists and vector extensions. For example,
+`WFCMap 0X->0;` and `WFCMap { 0X->0; }` both highlight the mapping.
+Inside a vector, `\m` and `\j` select mapping and joining. The braced
+mapping and join forms also appear in open-source STIL grammars.
 
 ## Customization and limitations
 

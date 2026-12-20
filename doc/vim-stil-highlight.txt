@@ -4,6 +4,10 @@
 The plugin detects .stil and .stil.pat files in any letter case. To highlight
 another buffer manually, use :setlocal filetype=stil with syntax enabled.
 
+On reading a .spf file, Vim checks the first 64 lines or 8192 bytes,
+whichever ends first. A STIL 1.0 or 2.0 declaration must come first, after
+optional whitespace and comments. An existing filetype takes precedence.
+
 EDITION                                                     *g:stil_version*
 
 Set the edition in your vimrc before opening a file. The default is 2023. >
@@ -41,6 +45,23 @@ boundary_scan_bit, ssn_mapping, procedure and simulation_only.
 Tessent may omit simulation_only annotations from STIL output. The plugin
 highlights them when present.
 
+TOOL EXTENSIONS                                           *stil-extensions*
+
+Both editions recognize Extension Design P2011, TRC and DCLevels inside the
+version header. A WaveformTable declaration starts a block. The semicolon
+form, including a timing import, gets the same color as a W statement.
+
+In signal and group attributes, WFCMap accepts individual mappings or a
+braced table. FreeRunning accepts clock properties in either edition.
+In vectors, \m maps characters and \j joins them. Fixed (F) and ObserveValue
+use vector colors. Equivalent (E) accepts names and a mapping modifier.
+
+The syntax also recognizes ScanChainGroups, ScanEnable, ActiveScanChains,
+ScanChainPartition, ParallelPatList and its modes, Extend, Variables,
+Integer, LoopData, := and DontSimulate ATPGDRC. ClockStructures supplies
+local vocabulary for PLLs, clock timing, constraints and procedures.
+See doc/coverage.md in the plugin directory for the checked examples.
+
 COLORS                                                        *stil-colors*
 
 The groups below use default links. To override a link in your vimrc, try >
@@ -59,13 +80,14 @@ The groups below use default links. To override a link in your vimrc, try >
     stilLabel         Pattern and timing labels
     stilOperator      Operators and assignment delimiters
     stilNumber        Numbers without a unit
+    stilRevision      Legacy design revisions such as P2011
     stilUnit          Quantities such as 25ns and 200MHz
     stilString        Double-quoted names and strings
     stilDelimiter     Expression quotes, braces, brackets, dots and commas
     stilEvent         Waveform events, including timed vector assignments
     stilEventSlash    Event list separator
     stilData          Vector and scan data, including multi-bit blocks
-    stilFlag          \w, \h, \d, \rN and \lN vector flags (N is a count)
+    stilFlag          \w, \h, \d, \m, \j, \rN and \lN flags (N is a count)
     stilSubstitution  # and % substitutions and the subwaveform index #
     stilLineComment   // comments
     stilBlockComment  /* ... */ comments
@@ -102,8 +124,10 @@ Your 'iskeyword' setting still controls word motions and searches.
 LIMITS                                                        *stil-limits*
 
 Vim matches tokens and nearby context. It does not check STIL conformance,
-resolve includes or evaluate user-defined keywords. Support for the scan
-extension covers the constructs listed in |stil-tessent|.
+resolve includes or evaluate user-defined keywords. Custom names retain
+identifier colors. See |stil-tessent| and |stil-extensions| for the known
+forms. A fragment with no enclosing block can give an ambiguous name the
+color of a tool keyword.
 
 On jumps Vim searches back up to 1,024 lines for context. ScanLength and
 rows of quoted signal declarations help Vim resume in large files. For
