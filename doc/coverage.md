@@ -25,11 +25,13 @@ The vocabulary check found a specialized group for all 115 entries in
 | 10, 13 | 71–72, 74 | 78–79, 81 | Include, IfNeed and Ann inside ScanChainGroups, Variables, ClockingProcedure and WFCMap | Fixed nested statements. Mapping data keeps its character color |
 | 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept |
 | 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
+| 14, 18 | — | 82, 92 | FreeRunningClock on a signal and in Timing with clocks named `Fixed`, `Variables` or `ClockStructures` | Fixed. Clock names retain their identifier color and the fields inside stay visible |
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
 | 18 | 83–93 | 91–102 | Definitions, inheritance, event lists, Duration, subwaveform repeats and indexes | Kept |
 | 19 | 94–97 | 102–105 | Spec, Category, Variable, Selector, Min, Typ, Max and Meas | Kept |
 | 19 | 94–97 | 102–105 | Extension names in either Spec ordering and in Selector, e.g. `Fixed` and `ScanEnable` | Fixed. Names no longer start vendor statements or hide timing fields |
 | 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |
+| 6, 20 | 55–67, 97–99 | 62–73, 105–107 | Signed indices in scan cell lists, including braced lists from Tessent | Fixed the sign operator |
 | 21 | 100–103 | 108–111 | Cyclized, multi-bit, timed and scan data, labels and base, repeat and length flags | Kept |
 | 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
 | 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | Kept |
@@ -70,6 +72,7 @@ was unavailable.
 | Synopsys | ClockController, PLLStructures, cycles, sources and clock types | Fixed local vocabulary |
 | Synopsys | ClockTiming, SynchronizedClocks, Clock, Waveform and MultiCyclePath | Fixed blocks and timing properties |
 | Synopsys | InstructionRegister, ClockConstraints and ClockingProcedure | Fixed block names and assigned data |
+| Plugin compatibility | Signed pin indices and ranges in ScanEnable and ClockingProcedure | Fixed the sign, range and logical operators. Vendor acceptance of these forms is unverified |
 
 ### References and limits
 
@@ -85,6 +88,10 @@ was unavailable.
   Lark grammars for declarations, signals, groups, scan and pattern statements.
   [gonsp STIL.g](https://github.com/gonsp/STIL_Interpreter/blob/master/grammar/STIL.g)
   provides a second example for mapping and joining.
+
+When replaying syntax off screen, Vim skips the individual assignments of
+simple vectors with up to 128 characters inside the braces. Longer rows,
+comments, flags, substitutions and multiline data use the full vector rules.
 
 The plugin uses local context. A jump beyond the synchronization window may
 lose a containing block. Use `:syntax sync fromstart` when needed. No
