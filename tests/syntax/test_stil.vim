@@ -719,12 +719,54 @@ for command in ['V', 'Condition', 'Call load', 'Macro init', 'Fixed', 'ObserveVa
         \  [4, '\r2', 'Flag'], [4, 'X;', 'Data'], [4, 'Stop', 'Statement']])
   let row = line('$') - 4
   call assert_true(index(map(synstack(row, stridx(getline(row), '01HX') + 1),
-        \ 'synIDattr(v:val, "name")'), 'stilShortVector') >= 0, command)
+        \ 'synIDattr(v:val, "name")'), 'stilFlatVector') >= 0, command)
 endfor
 
 " Preserve unit highlighting in generated files with bare time values.
 call s:Example(['Signals { clk In { FreeRunningClock { Period 10ns; OffState U; } } }'],
       \ [[0, '10ns', 'Unit'], [0, 'U;', 'Event']])
+
+" Vim stops starting new matches past synmaxcol. A closing brace there
+" must still end the vector for the next line, even on a cold lookup.
+let saved_limit = &l:synmaxcol
+for g:stil_version in [1999, 2023]
+  for limit in [saved_limit, 48]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    call s:Example(['V { si=' . repeat('01', 8192) . '; }', 'W main;', 'V { clk=P; } Stop;'],
+          \ [[0, 'si', 'Name'], [0, '01', 'Data'], [1, 'W', 'Statement'],
+          \  [2, 'P;', 'Data'], [2, 'Stop', 'Statement']])
+    setlocal syntax=stil
+    call s:Check(line('$') - 1, 'W', 'Statement')
+    call assert_equal(limit, &l:synmaxcol)
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+" Keep the pin and data roles on the visible part of a long scan row.
+for g:stil_version in [1999, 2023]
+  for [prefix, token, group] in [
+        \ ['Call load { si=\l4096 \r2 ', '\l4096', 'Flag'],
+        \ ['Macro send { port[-1..-2]=', '..', 'Operator'],
+        \ ['V { "port}/0"=\h01 ', 'port}', 'String'],
+        \ ['Condition { top.si=\j ', '.si', 'Delimiter'],
+        \ ['Fixed { hold=\m ', '\m', 'Flag'],
+        \ ['ObserveValue { p=#% ', '%', 'Substitution']]
+    setlocal syntax=stil
+    call s:Example([prefix . repeat('HX', 2048) . '; }', 'Stop;'],
+          \ [[0, token, group], [0, 'HX', 'Data'], [1, 'Stop', 'Statement']])
+  endfor
+endfor
+
+" A scan stream may start one line below its assignment.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['V { si=', '  ' . repeat('01', 8192) . '; }', 'W t;',
+        \ 'Call load { "si[0]"=\r2', '  ' . repeat('LH', 2048) . '; clk=P; }', 'Stop;'],
+        \ [[0, 'si', 'Name'], [1, '01', 'Data'], [2, 'W', 'Statement'],
+        \  [3, 'si', 'String'], [3, '\r2', 'Flag'], [4, 'LH', 'Data'], [5, 'Stop', 'Statement']])
+endfor
 
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
