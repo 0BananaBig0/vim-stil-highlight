@@ -67,6 +67,10 @@ their events. The second line starts a vector and selects character `V`.
 The [rule coverage table](doc/coverage.md) lists the IEEE clauses, tool
 versions, examples and limits checked in both modes.
 
+Both modes also recognize selected IEEE 1450.1 Design 2005 syntax,
+including named variable domains, pattern sets, substitute events,
+compound scan enables and conditional scan cell definitions.
+
 ## Tessent compatibility
 
 Both editions recognize `Design 2005` and the IEEE 1450.1 scan constructs

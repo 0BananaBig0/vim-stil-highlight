@@ -879,6 +879,87 @@ endfor
 let &l:synmaxcol = saved_limit
 setlocal syntax=stil
 
+" IEEE 1450.1-2005 section 9.1. Nested declarations can end without a semicolon.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Variables /* scope */ lib.ctl {',
+        \ '  IntegerConstant SIZE := 0xFF;',
+        \ '  Integer idx { Usage Test; InitialValue (SIZE - 1); }',
+        \ '  SignalVariable bus[7..0] { Base Hex 01; Alignment LSB; InitialValue \r2 FF; }',
+        \ '  WFCConstant RESET = HL; Integer i; SignalVariable Test;',
+        \ '  Ann {* done *} } Stop;',
+        \ 'Signals { IntegerConstant In; SignalVariable Out; InitialValue In; WFCConstant Out; }'],
+        \ [[0, 'Variables', 'Block'], [0, 'scope', 'BlockComment'], [0, 'ctl', 'Name'],
+        \  [1, 'IntegerConstant', 'Type'], [1, ':=', 'Operator'], [1, '0xFF', 'Number'],
+        \  [2, 'Integer', 'Type'], [2, 'Usage', 'Property'], [2, 'Test', 'Constant'],
+        \  [2, 'InitialValue', 'Property'], [2, 'SIZE', 'Name'], [2, '-', 'Operator'],
+        \  [3, 'SignalVariable', 'Type'], [3, '..', 'Operator'], [3, 'Base', 'Property'],
+        \  [3, 'Hex', 'Constant'], [3, '01', 'WaveformChar'], [3, 'Alignment', 'Property'],
+        \  [3, 'LSB', 'Constant'], [3, 'InitialValue', 'Property'], [3, '\r2', 'Flag'],
+        \  [3, 'FF', 'Data'], [4, 'WFCConstant', 'Type'], [4, 'RESET', 'Name'],
+        \  [4, '=', 'Operator'], [4, 'HL', 'WaveformChar'], [4, 'Integer', 'Type'],
+        \  [4, 'SignalVariable', 'Type'], [4, 'Test', 'Name'], [5, 'Ann', 'Statement'],
+        \  [5, 'Stop', 'Statement'], [6, 'IntegerConstant', 'Name'], [6, 'SignalVariable', 'Name'],
+        \  [6, 'InitialValue', 'Name'], [6, 'WFCConstant', 'Name']])
+endfor
+
+" IEEE 1450.1 sections 12 and 13. Keep names distinct from references and events.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['PatternBurst bundle { Variables /* domain */ lib.ctl;',
+        \ ' PatSet { Variables; check { Variables Fixed; } }',
+        \ ' PatList { If { If (idx > 0); While /* guard */ (idx < SIZE); } }',
+        \ ' ParallelPatList Independent { While { If (done); Extend; } } }',
+        \ 'Timing { Variables "scope"; }',
+        \ 'Procedures { PatSet { V { If=H; While=L; } } }'],
+        \ [[0, 'Variables', 'Block'], [0, 'ctl', 'Name'], [1, 'PatSet', 'Block'],
+        \  [1, 'Variables;', 'Name'], [1, 'Variables Fixed', 'Block'], [1, 'Fixed', 'Name'],
+        \  [2, 'If {', 'Name'], [2, 'If (', 'Statement'], [2, 'While', 'Statement'],
+        \  [3, 'While', 'Name'], [3, 'If', 'Statement'], [3, 'Extend', 'Statement'],
+        \  [4, 'Variables', 'Block'], [4, 'scope', 'String'], [5, 'PatSet', 'Name'],
+        \  [5, 'If', 'Name'], [5, 'While', 'Name']])
+  call s:Example(["Waveforms { S { Ss { '0ns' S/s; '1ns' CompareSubstitute/CompareSubstituteWindow; } } }",
+        \ 'Signals { CompareSubstitute In; CompareSubstituteWindow Out; }', 'V { s=Ss; }'],
+        \ [[0, 'S {', 'Name'], [0, 'Ss', 'WaveformChar'], [0, 'S/', 'Event'], [0, 's;', 'Event'],
+        \  [0, 'CompareSubstitute/', 'Event'], [0, 'CompareSubstituteWindow', 'Event'],
+        \  [1, 'CompareSubstitute ', 'Name'], [1, 'CompareSubstituteWindow', 'Name'],
+        \  [2, 's=', 'Name'], [2, 'Ss', 'Data']])
+endfor
+
+" IEEE 1450.1 sections 5.8 and 14.1. Annex L also uses lowercase if.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanStructures scan { InheritScanStructures lib.base; ScanChain sc {',
+        \ '  ScanEnable ~(a /* group */ & "b") ^~ // next',
+        \ '    (en[-1..1] | ScanEnable) ~^ ctl; ScanLength 7;',
+        \ '  ScanEnable (p & q) ScanOut so;',
+        \ '  ScanCellType ff { Ann {* pins *} If /* mode */ (mode :== 2)',
+        \ '    CellIn ! MASTER SHADOW ! SLAVE; if (mode > 0) CellOut SLAVE; }',
+        \ '  ScanCells { If ff; } } } Stop;',
+        \ 'Signals { InheritScanStructures In; If In; if Out; }'],
+        \ [[0, 'InheritScanStructures', 'Property'], [0, 'base', 'Name'],
+        \  [1, 'ScanEnable', 'Property'], [1, '~(', 'Operator'], [1, 'group', 'BlockComment'],
+        \  [1, '&', 'Operator'], [1, 'b"', 'String'], [1, '^~', 'Operator'], [1, '~ /', 'Operator'],
+        \  [1, 'next', 'LineComment'], [2, '-', 'Operator'], [2, '..', 'Operator'],
+        \  [2, '|', 'Operator'], [2, 'ScanEnable', 'Name'], [2, '~^', 'Operator'],
+        \  [2, '^ ctl', 'Operator'], [2, 'ScanLength', 'Property'], [3, '&', 'Operator'],
+        \  [3, 'ScanOut', 'Property'], [4, 'ScanCellType', 'Block'], [4, 'If', 'Statement'],
+        \  [4, ':==', 'Operator'], [5, 'CellIn', 'Property'], [5, '!', 'Operator'],
+        \  [5, 'if', 'Statement'], [5, 'CellOut', 'Property'], [6, 'If', 'Name'],
+        \  [6, 'Stop', 'Statement'], [7, 'InheritScanStructures', 'Name'],
+        \  [7, 'If', 'Name'], [7, 'if', 'Name']])
+endfor
+
+" A long compound scan expression must fit Vim's default maxmempattern.
+call s:Example(['ScanEnable ' . repeat('a & ', 30000) . 'last;', 'ScanLength 2;'],
+      \ [[0, 'ScanEnable', 'Property'], [0, '&', 'Operator'], [1, 'ScanLength', 'Property']])
+
+" Spaces and block comments between operands must stay within the same limits.
+for gap in [repeat(' ', 30000), '/*' . repeat('x', 30000) . '*/']
+  call s:Example(['ScanEnable a ' . gap, ' & b; ScanLength 2;'],
+        \ [[0, 'ScanEnable', 'Property'], [1, '&', 'Operator'], [1, 'ScanLength', 'Property']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
