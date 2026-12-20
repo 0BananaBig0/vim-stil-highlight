@@ -851,6 +851,34 @@ endfor
 call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
       \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
 
+" A semicolon at column one can precede another long assignment.
+setlocal synmaxcol=48 syntax=stil
+call s:Example(['V { a=H', '; clk=' . repeat('P', 50) . '; }', 'Stop;', 'W t;'],
+      \ [[1, ';', 'Operator'], [1, 'clk', 'Name'], [1, 'PP', 'Data'],
+      \  [2, 'Stop', 'Statement'], [3, 'W', 'Statement']])
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+" Leading comments can precede either continued data or a fresh pin.
+setlocal synmaxcol=48 syntax=stil
+call s:Example(['V { si=' . repeat('0', 64) . ';', '/* note */ clk=H; } Stop;',
+      \ 'V { so=' . repeat('H', 64) . ';', ' /* * */ /* b */ "out"=X; }',
+      \ 'V { in1=0', '/* data */ LH; /* pin */ clk=H; }'],
+      \ [[1, 'note', 'BlockComment'], [1, 'clk', 'Name'], [1, '=', 'Operator'], [1, 'H;', 'Data'],
+      \  [3, 'out', 'String'], [3, 'X;', 'Data'], [5, 'LH', 'Data'], [5, 'clk', 'Name']])
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+" The assignment recovery check must not backtrack over every space or
+" comment character in a long data line (E363).
+setlocal synmaxcol=0 syntax=stil
+for gap in [repeat(' ', 10000), ' /*' . repeat('H', 10000) . '*/ ', repeat('/*a*/ ', 10000)]
+  call s:Example(['V { a=', 'H' . gap . 'X;', 'clk=P; } Stop;'],
+        \ [[1, 'H', 'Data'], [1, 'X;', 'Data'], [2, 'clk', 'Name'], [2, 'Stop', 'Statement']])
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
