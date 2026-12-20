@@ -43,6 +43,32 @@ The vocabulary check found a specialized group for all 115 entries in
 The legacy setting retains the spaced IDDQ example and CompareZ forms.
 Both settings recognize CompareOff and CompareOffWindow.
 
+## Design 2005 extensions
+
+These checks compare both base modes with `bffa629`. Clause numbers refer
+to [IEEE 1450.1-2005, also published as IEC 62526:2007](https://www.scribd.com/document/1064467525/62526).
+The tests exercise the following lexical roles independently of the tool
+that produced the file.
+
+| Clause | Rule | Before | Now |
+|---|---|---|---|
+| 9.1 | `Variables lib.ctl { ... }` | Only anonymous blocks | Named and anonymous blocks |
+| 9.1 | `IntegerConstant SIZE := 0xFF;` | Missing type and hexadecimal value | Type, operator and number |
+| 9.1 | Integer fields | Bare declarations only | Usage, Test and InitialValue with expression operators |
+| 9.1 | SignalVariable | Ordinary identifier | Type, range, Base, Alignment and vector data after InitialValue |
+| 9.1 | `WFCConstant RESET = HL;` | Ordinary identifiers | Type and waveform characters |
+| 12.1, 13.1 | `Variables ctl;` | Ordinary identifier | Domain reference in PatternBurst, list entries and Timing |
+| 12.1 | PatSet | Ordinary identifier | Block with pattern names and entry attributes |
+| 12.1 | If and While followed by parentheses | Ordinary identifiers | Statements inside entry attributes. Entry names retain their color |
+| 13.2 | CompareSubstitute, CompareSubstituteWindow, S and s | Missing events | Event roles after a time or event separator, distinct from mapping characters and vector data |
+| 14.1 | InheritScanStructures | Ordinary identifier | Property followed by a domain name |
+| 5.8, 14.1 | ScanEnable | At most two operands | Grouping, negation, chained AND, OR, XOR and both equivalence spellings |
+| 14.1, Annex L | Conditional ScanCellType | Required CellIn or CellOut first | Also recognizes an initial If condition and the lowercase `if` shown in Annex L |
+
+The highlighter does not resolve variables, evaluate conditions or verify
+which extensions a tool enables. It recognizes parenthesized conditions
+and uses the surrounding declaration or list to distinguish names.
+
 ## Tool forms
 
 The source labels below indicate where the syntax was checked. Shared
