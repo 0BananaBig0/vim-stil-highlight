@@ -908,13 +908,13 @@ for g:stil_version in [1999, 2023]
   setlocal syntax=stil
   call s:Example(['PatternBurst bundle { Variables /* domain */ lib.ctl;',
         \ ' PatSet { Variables; check { Variables Fixed; } }',
-        \ ' PatList { If { If (idx > 0); While /* guard */ (idx < SIZE); } }',
+        \ ' PatList { If { If (idx :== 0xFF); While /* guard */ (idx < SIZE); } }',
         \ ' ParallelPatList Independent { While { If (done); Extend; } } }',
         \ 'Timing { Variables "scope"; }',
         \ 'Procedures { PatSet { V { If=H; While=L; } } }'],
         \ [[0, 'Variables', 'Block'], [0, 'ctl', 'Name'], [1, 'PatSet', 'Block'],
         \  [1, 'Variables;', 'Name'], [1, 'Variables Fixed', 'Block'], [1, 'Fixed', 'Name'],
-        \  [2, 'If {', 'Name'], [2, 'If (', 'Statement'], [2, 'While', 'Statement'],
+        \  [2, 'If {', 'Name'], [2, 'If (', 'Statement'], [2, '0xFF', 'Number'], [2, 'While', 'Statement'],
         \  [3, 'While', 'Name'], [3, 'If', 'Statement'], [3, 'Extend', 'Statement'],
         \  [4, 'Variables', 'Block'], [4, 'scope', 'String'], [5, 'PatSet', 'Name'],
         \  [5, 'If', 'Name'], [5, 'While', 'Name']])
@@ -955,9 +955,20 @@ call s:Example(['ScanEnable ' . repeat('a & ', 30000) . 'last;', 'ScanLength 2;'
       \ [[0, 'ScanEnable', 'Property'], [0, '&', 'Operator'], [1, 'ScanLength', 'Property']])
 
 " Spaces and block comments between operands must stay within the same limits.
-for gap in [repeat(' ', 30000), '/*' . repeat('x', 30000) . '*/']
+for gap in [repeat(' ', 30000), '/*' . repeat('x', 30000) . '*/',
+      \ '/*' . repeat('*a', 30000) . '*/', repeat('/**/', 30000)]
   call s:Example(['ScanEnable a ' . gap, ' & b; ScanLength 2;'],
         \ [[0, 'ScanEnable', 'Property'], [1, '&', 'Operator'], [1, 'ScanLength', 'Property']])
+endfor
+
+" Substitute events can also name labels in an event block.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["Waveforms { pin { H { CompareSubstitute: '0ns' L;",
+        \ "  CompareSubstituteWindow /* label */ : '1ns' CompareSubstitute; } } }"],
+        \ [[0, 'CompareSubstitute:', 'Label'], [0, '0ns', 'Unit'],
+        \  [1, 'CompareSubstituteWindow', 'Label'], [1, 'label', 'BlockComment'],
+        \  [1, 'CompareSubstitute;', 'Event']])
 endfor
 
 " A long variable must not restart the function search on each line.

@@ -77,7 +77,10 @@ syntax match stilString contained /"[^"]*"/
 " Repeating a branch per character can exhaust maxmempattern (E363).
 let s:gap = '\_s*\%(\%(//.*\n\|/\*\_[^*]*\%(\*\+\_[^*/]\_[^*]*\)*\*\+/\)\_s*\)*'
 let s:segment = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
-let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
+function! s:QualifiedName(gap) abort
+  return s:segment . '\%(' . a:gap . '\.' . a:gap . s:segment . '\)*'
+endfunction
+let s:name = s:QualifiedName(s:gap)
 " Quoted segments inherit the function or label color even around comment markers.
 syntax region stilQuotedSegment contained transparent start=/"/ end=/"/ contains=NONE
 execute 'syntax match stilFunction contained #' . s:name . '\ze' . s:gap . '(#'
@@ -175,13 +178,17 @@ endfunction
 " directly after the last operand without a semicolon.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_(~]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-let s:index = s:gap . '-\=\d\+' . s:gap
-let s:operand = s:RepeatBatches('[(~]' . s:gap) . s:name
-      \ . '\%(' . s:gap . '\[' . s:index . '\%(\.\.' . s:index . '\)\=]\)\='
-      \ . s:RepeatBatches(s:gap . ')')
+" The backtracking engine also needs a bound for runs of adjacent comments.
+let s:boundedGap = '\_s*' . s:RepeatBatches('\%(//.*\n\|/\*\_.\{-}\*/\)\_s*')
+let s:boundedName = s:QualifiedName(s:boundedGap)
+let s:operand = s:RepeatBatches('[(~]' . s:boundedGap) . s:segment
+" A dot continues a name, a bracket or range introduces an index, and
+" a logical operator starts another operand. Closing tokens stand alone.
+let s:continuation = s:boundedGap . '\%([])]\|[.[&~|^]\+' . s:boundedGap
+      \ . '\%(' . s:operand . '\|-\=\d\+\)\)'
 execute 'syntax match stilEnable contained transparent !\%#=1' . s:operand
-      \ . s:RepeatBatches(s:gap . '[&~|^]\+' . s:gap . s:operand) . '! contains=@stilNames,stilOperator'
-unlet s:index s:operand
+      \ . s:RepeatBatches(s:continuation) . '! contains=@stilNames,stilOperator'
+unlet s:operand s:continuation
 syntax match stilOperator contained display /[&~|^]/
 execute 'syntax region stilActive transparent matchgroup=stilStatement start=#\<ActiveScanChains\>\ze'
       \ . s:gap . '["A-Za-z_;]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'
@@ -209,7 +216,7 @@ syntax region stilVariableList contained transparent matchgroup=stilDelimiter st
       \ contains=@stilNames,stilInteger,stilSignalVariable,stilWFCConstant,stilOperator
 syntax region stilInteger contained transparent matchgroup=stilType start=/\<IntegerConstant\>/
       \ matchgroup=NONE end=/;/ end=/\ze}/ contains=@stilNames,stilOperator
-syntax match stilNumber contained display /\<0[xX][0-9A-Fa-f]\+\>/
+syntax match stilNumber contained display /\<0[xX][0-9A-Fa-f]\+\>/ containedin=stilAttributes
 syntax region stilInteger contained transparent matchgroup=stilType start=/\<Integer\>/
       \ matchgroup=NONE end=/;/ end=/\ze[{}]/ contains=@stilNames nextgroup=stilIntegerFields
 syntax region stilIntegerFields contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
@@ -280,7 +287,8 @@ syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
       \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
       \ nextgroup=@stilEventSlash skipwhite skipnl skipempty
-syntax keyword stilEvent contained CompareSubstitute CompareSubstituteWindow
+" Use a match so a following colon can identify a label instead.
+syntax match stilEvent contained /\<CompareSubstitute\%(Window\)\=\>/
       \ nextgroup=@stilEventSlash skipwhite skipnl skipempty
 let s:event = '[DUZPLHXxTVlhtvRGQMNABFSs]'
 execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
@@ -290,8 +298,9 @@ execute 'syntax match stilEvent contained /\<' . s:event . '\+\>\|?/'
 execute 'syntax match stilSubwaveRef contained transparent /\<' . s:event . '\{2,}\>/ contains=stilName'
 unlet s:event
 " Labels such as DATA: take precedence over a sequence of event characters.
-execute 'syntax match stilLabel ~\%#=1' . s:name . '\ze' . s:gap . ':=\@!~'
+execute 'syntax match stilLabel ~\%#=1' . s:boundedName . '\ze' . s:boundedGap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
+unlet s:boundedName s:boundedGap
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
       \ contains=stilName,stilNumber,stilUnit,stilOperator,stilFunction,stilString,@stilTrivia
