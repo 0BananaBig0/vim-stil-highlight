@@ -971,6 +971,147 @@ for g:stil_version in [1999, 2023]
         \  [1, 'CompareSubstitute;', 'Event']])
 endfor
 
+" Design 2005 sections 15.1–15.3. A readback consumes one reference.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  for flag in ['\C', '\D', '\E', '\S', '\U', '\W']
+    call s:Example(['V { in=01 ' . flag . ' bus[7..0] HX; next=HL; }'],
+          \ [[0, flag, 'Flag'], [0, 'bus', 'Name'], [0, '7', 'Number'], [0, '..', 'Operator'],
+          \  [0, 'HX', 'Data'], [0, 'next', 'Name'], [0, 'HL', 'Data']])
+  endfor
+  call s:Example(['Macro load { bus=00 \m\W /* source */ lib."scan;pin"[-1] 11;',
+        \ '  out=\W // ref', '    other[0] 100; next=L; } Stop;',
+        \ 'C { x=\eHL? 01; y=00 \e DUsx HH; z=\eL; }',
+        \ 'Fixed { grp { \eH; \W val; } } V { W=CDEUSW; }'],
+        \ [[0, '\m', 'Flag'], [0, '\W', 'Flag'], [0, 'source', 'BlockComment'],
+        \  [0, 'lib', 'Name'], [0, 'scan;', 'String'], [0, '-', 'Operator'], [0, '11', 'Data'],
+        \  [1, 'ref', 'LineComment'], [2, 'other', 'Name'], [2, '0]', 'Number'],
+        \  [2, '100', 'Data'], [2, 'next', 'Name'], [2, 'Stop', 'Statement'],
+        \  [3, '\e', 'Flag'], [3, 'HL', 'Event'], [3, '?', 'Event'], [3, '01', 'Data'],
+        \  [3, 'DUsx', 'Event'], [3, 'HH', 'Data'], [3, 'L;', 'Event'],
+        \  [4, 'H;', 'Event'], [4, 'val', 'Name'], [4, 'W=', 'Name'], [4, 'CDEUSW', 'Data']])
+endfor
+
+" Design 2005 sections 15.4 and 17.2. Expressions stop before literal data.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['V { x=\l(WIDTH) \dLH (K+1) HC; y=\r((N - 1) * 2) X; }',
+        \ 'Call load { bits=\d /* count */', '  (SIZE+2) LL; rest=\r8 H; }',
+        \ 'C { n := #; idx := %; v=\d 75; w=\h01 AF; }',
+        \ 'Macro run { i := (N+0xFF) / 2; io=00; } Stop;'],
+        \ [[0, '\l', 'Flag'], [0, 'WIDTH', 'Name'], [0, '\d', 'Flag'], [0, 'LH', 'WaveformChar'],
+        \  [0, 'K+', 'Name'], [0, '+', 'Operator'], [0, '1)', 'Number'], [0, 'HC', 'Data'],
+        \  [0, '\r', 'Flag'], [0, 'N ', 'Name'], [0, '-', 'Operator'], [0, '*', 'Operator'],
+        \  [0, '2)', 'Number'], [0, 'X;', 'Data'], [1, 'count', 'BlockComment'],
+        \  [2, 'SIZE', 'Name'], [2, 'LL', 'Data'], [2, '\r8', 'Flag'], [2, 'H;', 'Data'],
+        \  [3, ':=', 'Operator'], [3, '#', 'Substitution'], [3, '%', 'Substitution'],
+        \  [3, '75', 'Data'], [3, '01', 'WaveformChar'], [3, 'AF', 'Data'],
+        \  [4, 'N+', 'Name'], [4, '+', 'Operator'], [4, '0xFF', 'Number'], [4, '/', 'Operator'],
+        \  [4, '00', 'Data'], [4, 'Stop', 'Statement']])
+endfor
+
+" Pattern flow and integer counts (Design 2005 sections 5.7 and 16).
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Procedures { run { X /* id */ 42; X Fixed;',
+        \ '  AllowInterleave ''enable + sync''; AllowInterleave test[2..0];',
+        \ '  If /* mode */ (MergedScan() & (count >= 0xFF)) {',
+        \ '    LoopData { V { si=#; } } } Else {',
+        \ '    While (\W pins[0] == H) { C { count := count - 1; } } }',
+        \ '  Loop (count + 1) { V { io=L; } } MatchLoop 0xff { BreakPoint {} }',
+        \ '} LoopData { V { If=H; } } Else { W tbl; } } Stop;'],
+        \ [[0, 'X /', 'Statement'], [0, 'id', 'BlockComment'], [0, '42', 'Number'],
+        \  [0, 'X Fixed', 'Statement'], [0, 'Fixed', 'Name'], [1, 'AllowInterleave', 'Statement'],
+        \  [1, 'enable', 'Name'], [1, '+', 'Operator'], [1, 'test', 'Name'],
+        \  [2, 'If', 'Statement'], [2, 'MergedScan', 'Function'], [2, '&', 'Operator'],
+        \  [2, '0xFF', 'Number'], [3, 'LoopData', 'Block'], [3, '#', 'Substitution'],
+        \  [3, 'Else', 'Statement'], [4, 'While', 'Statement'], [4, '\W', 'Flag'],
+        \  [4, 'pins', 'Name'], [4, 'H)', 'Name'], [4, '-', 'Operator'], [5, 'count', 'Name'],
+        \  [5, 'L;', 'Data'], [5, '0xff', 'Number'], [6, 'LoopData', 'Name'],
+        \  [6, 'If', 'Name'], [6, 'Else', 'Name'], [6, 'Stop', 'Statement']])
+  call s:Example(['Pattern run { X "mark"; If (\D clk == U) { V { X=X; } } Else { Stop; } }',
+        \ 'C { i := 48_000_000; j := 0x7FF_FFFF; } Loop 0xff {}',
+        \ 'Signals { X In; If Out; Else In; While Out; MergedScan In; AllowInterleave In; }',
+        \ 'If: Goto Else; X: Stop; Call While;'],
+        \ [[0, 'X "', 'Statement'], [0, 'mark', 'String'], [0, 'If', 'Statement'],
+        \  [0, '\D', 'Flag'], [0, 'X=', 'Name'], [0, 'X;', 'Data'], [0, 'Else', 'Statement'],
+        \  [1, '48_000_000', 'Number'], [1, '0x7FF_FFFF', 'Number'], [1, '0xff', 'Number'],
+        \  [2, 'X', 'Name'], [2, 'If', 'Name'], [2, 'Else', 'Name'], [2, 'While', 'Name'],
+        \  [2, 'MergedScan', 'Name'], [2, 'AllowInterleave', 'Name'],
+        \  [3, 'If', 'Label'], [3, 'Else', 'Name'], [3, 'X', 'Label'], [3, 'While', 'Name']])
+endfor
+
+" Design 2005 sections 18–20. Keep metadata vocabulary out of mapped names.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Environment prod { InheritEnvironment lib.ref;',
+        \ ' NameMaps root { Prefix "top"; Separator "/";',
+        \ '  InheritNameMap base::sub { Prefix "u"; ScanCells { Prefix; } }',
+        \ '  Signals { Format "a"; } SignalGroups group { Prefix "b"; }',
+        \ '  Variables { Integer "i"; } AllNames { Separator "c"; } }',
+        \ ' FileReference "pins.dat" { Type Pins; Format Text; Version "1"; }',
+        \ ' FileReference "other.dat"; Ann {* end *} } Stop;',
+        \ 'Signals { Environment In; Type In; NameMaps Out; Pragma Out; }'],
+        \ [[0, 'Environment', 'Block'], [0, 'prod', 'Name'], [0, 'InheritEnvironment', 'Property'],
+        \  [1, 'NameMaps', 'Block'], [1, 'Prefix', 'Property'], [1, 'Separator', 'Property'],
+        \  [2, 'InheritNameMap', 'Property'], [2, 'base', 'Name'], [2, '::', 'Operator'],
+        \  [2, 'Prefix "', 'Property'], [2, 'ScanCells', 'Block'], [2, 'Prefix;', 'Name'],
+        \  [3, 'Signals', 'Block'], [3, 'Format', 'Name'], [3, 'SignalGroups', 'Block'],
+        \  [3, 'group', 'Name'], [3, 'Prefix', 'Name'], [4, 'Variables', 'Block'],
+        \  [4, 'Integer', 'Name'], [4, 'AllNames', 'Block'], [4, 'Separator', 'Name'],
+        \  [5, 'FileReference', 'Block'], [5, 'pins', 'String'], [5, 'Type', 'Property'],
+        \  [5, 'Format', 'Property'], [5, 'Version', 'Property'], [6, 'FileReference', 'Block'],
+        \  [6, 'Ann', 'Statement'], [6, 'Stop', 'Statement'], [7, 'Environment', 'Name'],
+        \  [7, 'Type', 'Name'], [7, 'NameMaps', 'Name'], [7, 'Pragma', 'Name']])
+  call s:Example(['Pragma /* tool */ Fixed {* arbitrary { data; } *}',
+        \ 'PatternFailReport results { DeviceID "dut"; TestConditions {}',
+        \ ' Pattern Fixed { LogStart a.b 1; LogStop 20; } PatternBurst run; PatternExec job;',
+        \ ' FailData { X If 5 "H"; a.b pins[2] 6 "L"; } }',
+        \ 'V { Pragma=01; } Pragma {* note *} Stop;',
+        \ 'Procedures { Environment { W t; } PatternFailReport { Stop; } }'],
+        \ [[0, 'Pragma', 'Block'], [0, 'tool', 'BlockComment'], [0, 'Fixed', 'Name'],
+        \  [0, 'arbitrary', 'Annotation'], [1, 'PatternFailReport', 'Block'],
+        \  [1, 'DeviceID', 'Property'], [1, 'TestConditions', 'Block'],
+        \  [2, 'Pattern ', 'Block'], [2, 'Fixed', 'Name'], [2, 'LogStart', 'Property'],
+        \  [2, 'LogStop', 'Property'], [2, 'PatternBurst', 'Block'], [2, 'PatternExec', 'Block'],
+        \  [3, 'FailData', 'Block'], [3, 'X', 'Name'], [3, 'If', 'Name'], [3, 'H', 'String'],
+        \  [4, 'Pragma=', 'Name'], [4, 'Pragma {', 'Block'], [4, 'note', 'Annotation'],
+        \  [4, 'Stop', 'Statement'], [5, 'Environment', 'Name'], [5, 'PatternFailReport', 'Name']])
+endfor
+
+" Trivia must not change the role of a count or an event override.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Loop /* count */ Fixed {} MatchLoop // tries', '  0xFF { BreakPoint {} }',
+        \ 'Loop /* sum */ (N + 0xff) { Stop; }',
+        \ 'V { out=\e /* HOLD */ Hh 101; }',
+        \ 'V { out=\e', '  HL 00; } Stop;'],
+        \ [[0, 'Fixed', 'Name'], [1, '0xFF', 'Number'], [2, '0xff', 'Number'],
+        \  [3, '\e', 'Flag'], [3, 'HOLD', 'BlockComment'], [3, 'Hh', 'Event'], [3, '101', 'Data'],
+        \  [4, '\e', 'Flag'], [5, 'HL', 'Event'], [5, '00', 'Data'], [5, 'Stop', 'Statement']])
+endfor
+
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['V { in=\W', '  bus 10; } Stop;',
+        \ 'C { p=\S', '  p[1..0] 101; } Stop;'],
+        \ [[1, 'bus', 'Name'], [1, '10', 'Data'], [1, 'Stop', 'Statement'],
+        \  [3, '1..', 'Number'], [3, '..', 'Operator'], [3, '101', 'Data'], [3, 'Stop', 'Statement']])
+endfor
+
+" A readback starting row two needs the complete assignment context.
+call s:Example(['V { x =', '  \C sig [ 7 .. 0 ] 10 ; } Stop;',
+      \ 'Call load { p=', '\W top . bus 101; }'],
+      \ [[1, '\C', 'Flag'], [1, '7', 'Number'], [1, '10', 'Data'], [1, 'Stop', 'Statement'],
+      \  [3, '\W', 'Flag'], [3, 'bus', 'Name'], [3, '101', 'Data']])
+
+" Section 5.7 permits single-quoted integers in each expression context.
+call s:Example(["Variables { IntegerConstant N := '42'; Integer i { InitialValue '0xFF'; } }",
+      \ "C { i := '65_535'; } If (i :== '1') { Loop '2' { Stop; } }"],
+      \ [[0, "'42", 'Delimiter'], [0, "'0x", 'Delimiter'], [0, '0xFF', 'Number'],
+      \  [1, "'65", 'Delimiter'], [1, '65_535', 'Number'], [1, "'1", 'Delimiter'],
+      \  [1, "'2", 'Delimiter'], [1, 'Stop', 'Statement']])
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
