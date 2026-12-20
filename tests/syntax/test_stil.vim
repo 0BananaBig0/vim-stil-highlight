@@ -1403,6 +1403,37 @@ for g:stil_version in [1999, 2023]
         \  [9, 'SerialMeasure', 'Property'], [9, 'DACUnits;', 'Name'], [9, 'Priod', 'Constant']])
 endfor
 
+" STARC PDF 138 and 146. Pseudo follows a pin, offset precedes a pin.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanStructures { ScanChain c { ScanOut ADCUnits Pseudo;',
+        \ ' ScanOut ClockRelations /* pin */ Pseudo; ScanBranch out 1;',
+        \ ' ScanOut TestType // pin', '   Pseudo; } }',
+        \ 'Environment { CTLMode { Internal { ClockRelations r { pin { IsConnected In {',
+        \ ' CaptureClock offset 2 CaptureClock { LeadingEdge; }',
+        \ ' CaptureClock Offset /* n */ 3 // name', '   User { TrailingEdge; }',
+        \ ' CaptureClock offset { LeadingEdge; } } } } } } } Stop;'],
+        \ [[0, 'ADCUnits', 'Name'], [0, 'Pseudo', 'Type'], [1, 'ClockRelations', 'Name'],
+        \  [1, 'Pseudo', 'Type'], [1, 'ScanBranch', 'Property'], [2, 'TestType', 'Name'],
+        \  [3, 'Pseudo', 'Type'], [5, 'offset', 'Property'], [5, '2 ', 'Number'],
+        \  [5, 'CaptureClock {', 'Name'], [5, 'LeadingEdge', 'Property'], [6, 'Offset', 'Property'],
+        \  [6, '3 ', 'Number'], [7, 'User', 'Name'], [7, 'TrailingEdge', 'Property'],
+        \  [8, 'offset', 'Name'], [8, 'Stop', 'Statement']])
+endfor
+
+" The first relation name can follow a line break or a comment.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Pattern p { Relation /* gap */', ' StartAnalogVoltage;',
+        \ ' ClockRelations // list', '', ' StopAnalogVoltage TestType;',
+        \ ' ClockRelations', ' "pin;1"', ' V { pin=0; } } Stop;'],
+        \ [[0, 'Relation', 'Statement'], [0, 'gap', 'BlockComment'],
+        \  [1, 'StartAnalogVoltage', 'Name'], [2, 'ClockRelations', 'Statement'],
+        \  [2, 'list', 'LineComment'], [4, 'StopAnalogVoltage', 'Name'],
+        \  [4, 'TestType', 'Name'], [6, 'pin', 'String'], [7, 'V', 'Statement'],
+        \  [7, '0;', 'Data'], [7, 'Stop', 'Statement']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])

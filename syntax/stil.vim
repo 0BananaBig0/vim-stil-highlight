@@ -103,7 +103,8 @@ syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotati
 execute 'syntax match stilQualifier contained transparent #\.' . s:gap . s:name . '#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 " A domain, label or pin reference can share a spelling with an extension.
-execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '[[;{]#'
+" STARC PDF 146 also puts Pseudo after a ScanOut pin.
+execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '\%([[;{]\|Pseudo\>\)#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start=/\<Dec\>/
       \ matchgroup=NONE end=/\ze[;}]/ contains=stilWaveformChar,@stilTrivia
@@ -423,21 +424,25 @@ syntax region stilRelationPin contained transparent matchgroup=stilDelimiter sta
 syntax keyword stilProperty contained containedin=stilRelationPin IsConnected
 syntax keyword stilType contained containedin=stilRelationPin In
 syntax region stilAccess contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilExpression,stilEdge
-syntax keyword stilProperty contained containedin=stilAccess TestAccess User StartDelay Offset offset
+      \ contains=@stilNames,stilExpression,stilEdge,stilOffset
+syntax keyword stilProperty contained containedin=stilAccess TestAccess User StartDelay
       \ VectorCountToLaunch VectorCountToCaptue VectorCountToCapture
 syntax keyword stilStatement contained containedin=stilAccess Macro Procedure
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilBlock contained containedin=stilAccess LaunchClock CaptureClock
       \ nextgroup=@stilReference skipwhite skipnl skipempty
+" The optional offset and count precede the clock name (STARC PDF 138).
+execute 'syntax region stilOffset contained transparent matchgroup=stilProperty start=#\<[Oo]ffset\>\ze'
+      \ . s:gap . '\d# matchgroup=NONE end=#\ze[;{}]# contains=@stilNames'
 syntax region stilEdge contained transparent matchgroup=stilDelimiter start=/{/ end=/}/ contains=@stilNames
 syntax keyword stilProperty contained containedin=stilEdge LeadingEdge TrailingEdge TraillingEdge
 syntax keyword stilProperty contained containedin=stilEdge StateAfterEvent nextgroup=@stilEvent skipwhite skipnl skipempty
-" Page 139 lists several names without a final semicolon. End the list
-" at the line break in that form so a following vector remains visible.
-execute 'syntax region stilRelationList transparent matchgroup=stilStatement'
-      \ . ' start=~\%#=1\<\%(Relation\|ClockRelations\)\>\ze' . s:boundedGap . s:segment . '~'
-      \ . ' matchgroup=NONE end=/;/ end=/$/ end=/\ze}/ contains=@stilNames'
+" Page 139 omits the final semicolon. Start the line-end fallback only
+" after reaching the first name so comments can precede the list.
+execute 'syntax match stilStatement ~\%#=1\<\%(Relation\|ClockRelations\)\>\ze' . s:boundedGap . s:segment . '~'
+      \ . ' nextgroup=@stilRelationList skipwhite skipnl skipempty'
+syntax region stilRelationList contained transparent start=/["A-Za-z_]/ end=/;/ end=/$/ end=/\ze}/
+      \ contains=@stilNames
 
 " ScanCellType is also a legal base-language name. Look for the cell fields
 " after any leading annotations before treating the block as an extension.
@@ -499,7 +504,8 @@ syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl s
 " Skip comments without changing the expected token.
 for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
       \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList',
-      \ 'stilEvent', 'stilEventSlash', 'stilFormula', 'stilRecords', 'stilCount', 'stilTermination', 'stilBistOutput']
+      \ 'stilEvent', 'stilEventSlash', 'stilFormula', 'stilRecords', 'stilCount', 'stilTermination',
+      \ 'stilBistOutput', 'stilRelationList']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
   execute 'syntax match ' . s:body . 'Gap contained transparent +//.*+ contains=stilLineComment'
         \ . ' nextgroup=@' . s:body . ' skipwhite skipnl skipempty'

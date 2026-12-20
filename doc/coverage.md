@@ -74,8 +74,8 @@ in `UserKeywords` does not install new highlighting rules at runtime.
 | 123–129 | MemoryBist, MacroName and Instance | Highlights interfaces, flag and data pins, bit lengths, output lists, steps and burst references |
 | 130–133 | BistStart, BiraStart, BistPatternOut and RepairPatternOut | Pattern markers contain labels, even when the same spelling introduces a statement elsewhere |
 | 134–137 | Environment, CTLMode, PatternInformation and Purpose | Recognizes test type, launch method, load and unload options in Pattern or PatternBurst metadata |
-| 138–140 | Internal, ClockRelations, IsConnected, TestAccess, LaunchClock, CaptureClock and Relation | Highlights clock properties, events, offsets and references. A reference list without a semicolon ends at the line break. ParallelPatList and SyncStart retain their existing colors |
-| 141–146 | ScanCellType, ScanCells and ScanBranch | Reuses the Design 2005 cell rules. Identifies the branch property before a name and numeric position |
+| 138–140 | Internal, ClockRelations, IsConnected, TestAccess, LaunchClock, CaptureClock and Relation | Keeps clock names after an offset. A reference list can start on the next line and ends at the first semicolon or line break after the first name. ParallelPatList and SyncStart retain their colors |
+| 141–146 | ScanCellType, ScanCells and ScanBranch | Reuses the Design 2005 cell rules. Identifies branch names and positions, and protects the pin name in `ScanOut pin Pseudo;` |
 
 These proposals are highlighted in both modes without looking up a
 `UserKeywords` declaration. A bare `e` or `E` in a timing event position
