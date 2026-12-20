@@ -73,6 +73,14 @@ compound scan enables and conditional scan cell definitions. Pattern
 data supports readbacks, raw events and integer expressions. The plugin
 also highlights name maps, file references, pragmas and failure reports.
 
+## STARC proposals
+
+Both modes recognize the STARC SSTAG 6.20 examples for converter tests,
+period counters, memory BIST and repair, CTL launch and capture clocks,
+and scan branches. For example, `Cap { pin=LH; }` colors `LH` as vector
+data. These rules use local syntax. Declaring a new `UserKeywords` name
+does not automatically add a highlighting rule.
+
 ## Tessent compatibility
 
 Both editions recognize `Design 2005` and the IEEE 1450.1 scan constructs

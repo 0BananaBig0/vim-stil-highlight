@@ -1230,6 +1230,179 @@ for g:stil_version in [1999, 2023]
         \  [2, 'D/', 'Event'], [2, 'U[', 'Event'], [2, 'Stop', 'Statement']])
 endfor
 
+" STARC SSTAG 6.20, pages 79–84, 107, 118, 122 and 145–146.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['STIL 1.0 { CTL 2005; CTLMode 2005; AMD P7; }',
+        \ 'UserKeywords e InfiniteLoop Cap ScanBranch;',
+        \ 'Waveforms { e { E { ''0ns'' e; ''1ns'' D/E; ''2ns'' \r2 e[#]; } } }',
+        \ 'PatternExec p { TestType /* test */ "FC"; }',
+        \ 'Pattern p { go: InfiniteLoop // repeat', '  { StartAnalogVoltage;',
+        \ '  ADCMeasLoop { V { Cap=e; } } StopAnalogVoltage; }',
+        \ '  DACMeasPattern { Cap /* read */ { pin=LH; } }',
+        \ '  PeriodCounterLoop { W Cap; } InfinitieLoop { V { pin=0; } } }',
+        \ 'ScanStructures { ScanChain c { ScanBranch /* next */ branch1 1; } } Stop;',
+        \ 'Signals { ADCMeasLoop In; Cap Out; } Call InfiniteLoop { Cap=E; }',
+        \ 'Cap: Stop; E io \m pin; TestType ScanBranch Cap InfiniteLoop;'],
+        \ [[0, 'CTL ', 'Property'], [0, 'CTLMode', 'Property'], [0, 'AMD', 'Property'],
+        \  [0, 'P7', 'Revision'], [1, 'e ', 'Name'], [1, 'InfiniteLoop', 'Name'],
+        \  [2, 'e {', 'Name'], [2, 'E {', 'WaveformChar'], [2, 'e;', 'Event'],
+        \  [2, 'E;', 'Event'], [2, 'e[', 'Name'], [3, 'TestType', 'Property'],
+        \  [3, 'FC', 'String'], [4, 'go', 'Label'], [4, 'InfiniteLoop', 'Repeat'],
+        \  [5, 'StartAnalogVoltage', 'Statement'], [6, 'ADCMeasLoop', 'Repeat'],
+        \  [6, 'Cap', 'Name'], [6, 'e;', 'Data'], [6, 'StopAnalogVoltage', 'Statement'],
+        \  [7, 'DACMeasPattern', 'Statement'], [7, 'Cap', 'Statement'], [7, 'LH', 'Data'],
+        \  [8, 'PeriodCounterLoop', 'Repeat'], [8, 'Cap', 'Name'], [8, 'InfinitieLoop', 'Repeat'],
+        \  [9, 'ScanBranch', 'Property'], [9, 'branch1', 'Name'], [9, '1;', 'Number'],
+        \  [9, 'Stop', 'Statement'], [10, 'ADCMeasLoop', 'Name'], [10, 'InfiniteLoop', 'Name'],
+        \  [10, 'E;', 'Data'], [11, 'Cap:', 'Label'], [11, 'E io', 'Statement'],
+        \  [11, 'TestType', 'Name'], [11, 'ScanBranch', 'Name'], [11, 'InfiniteLoop', 'Name']])
+endfor
+
+" STARC PDF 97–122. Unit settings, grouped selections and counter tests.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ADCUnits /* cfg */ Slope { InheritADCUnits Limit;',
+        \ " AinSignals 'a+b'; ForceRange '1V','5mV','2mV'; ADC_Bit_Number 8;",
+        \ " ZeroCode_Voltage '0V'; FullCode_Voltage '1V'; Limit '0V,1V';",
+        \ " Ain_Resolution '1mV'; ADC_Resolution '2mV'; OverDrive_Voltage '0V,1V';",
+        \ " DC_Offset_Voltage '0V'; Gain_Ratio '1'; Slope Negative; DoutCapUnits Slope; }",
+        \ "VrefLevels ref { Force_VRH { Force_VRL '0V'; Force_VRM '1V';",
+        \ " Force_VRH '2V'; ForceRange '2V'; IClamp '-1mA,1mA'; } }",
+        \ "DoutCapUnits cap { DoutSignals MSB 'q'; DoutSignalsMapping AlphaBusNo;",
+        \ ' CapMode Serial LSB; Sampling_Count 2; }',
+        \ 'DACUnits "d" { InheritDACUnits base; AoutSignals ''o''; DcodeSignals LSB ''i'';',
+        \ " DcodeAoutMapping { Slope 'x+y'; } MeasRange '1V'; DAC_Bit_Number 4;",
+        \ " DAC_Resolution '5mV'; FullScaleLevelResio On; Slope Positive; }",
+        \ 'DCSets dc { ADCUnits adc; DACUnits dac; VrefLevels ref; DoutCapUnits cap; }',
+        \ 'PatternExec { DCSets dc; ADCUnits // group', ' { ParallelForce Slope other; }',
+        \ ' DoutCapUnits { SerialCapture q; } DACUnits { ParallelMesure "d"; }',
+        \ ' PeriodCounter meter; } Pattern p { DACMeasPattern { DACUnits dac; } }',
+        \ 'PeriodCounter meter { InheritPeriodCounter slow; TestMode Freq;',
+        \ " MeasureSignals Limit; ComparatorLevels pin { '5V'; } Limit '1ns,2ns'; } Stop;",
+        \ 'Signals { ADCUnits In; Limit Out; } Macro DACUnits { Slope=01; }',
+        \ 'V { PeriodCounter=ADCUnits; } UserKeywords DACUnits VrefLevels;'],
+        \ [[0, 'ADCUnits', 'Block'], [0, 'Slope', 'Name'], [0, 'InheritADC', 'Property'],
+        \  [0, 'Limit', 'Name'], [1, 'AinSignals', 'Property'], [1, 'ForceRange', 'Property'],
+        \  [1, '5mV', 'Unit'], [1, 'ADC_Bit_Number', 'Property'], [2, 'ZeroCode', 'Property'],
+        \  [2, 'FullCode', 'Property'], [2, 'Limit', 'Property'], [3, 'Ain_Resolution', 'Property'],
+        \  [3, 'ADC_Resolution', 'Property'], [3, 'OverDrive', 'Property'], [4, 'DC_Offset', 'Property'],
+        \  [4, 'Gain_Ratio', 'Property'], [4, 'Slope Negative', 'Property'], [4, 'Negative', 'Constant'],
+        \  [4, 'DoutCapUnits', 'Property'], [4, 'Slope;', 'Name'], [5, 'VrefLevels', 'Block'],
+        \  [5, 'Force_VRH', 'Name'], [5, 'Force_VRL', 'Property'], [5, 'Force_VRM', 'Property'],
+        \  [6, 'Force_VRH', 'Property'], [6, 'ForceRange', 'Property'], [6, 'IClamp', 'Property'],
+        \  [7, 'DoutCapUnits', 'Block'], [7, 'DoutSignals ', 'Property'], [7, 'MSB', 'Constant'],
+        \  [7, 'DoutSignalsMapping', 'Property'], [7, 'AlphaBusNo', 'Constant'],
+        \  [8, 'CapMode', 'Property'], [8, 'Serial', 'Constant'], [8, 'LSB', 'Constant'],
+        \  [8, 'Sampling_Count', 'Property'], [9, 'DACUnits', 'Block'], [9, 'InheritDAC', 'Property'],
+        \  [9, 'AoutSignals', 'Property'], [9, 'DcodeSignals', 'Property'],
+        \  [10, 'DcodeAoutMapping', 'Property'], [10, 'Slope', 'Name'], [10, 'MeasRange', 'Property'],
+        \  [10, 'DAC_Bit_Number', 'Property'], [11, 'DAC_Resolution', 'Property'],
+        \  [11, 'FullScaleLevelResio', 'Property'], [11, 'On', 'Constant'], [11, 'Positive', 'Constant'],
+        \  [12, 'DCSets', 'Block'], [12, 'ADCUnits', 'Statement'], [12, 'DACUnits', 'Statement'],
+        \  [12, 'VrefLevels', 'Statement'], [12, 'DoutCapUnits', 'Statement'], [13, 'DCSets', 'Statement'],
+        \  [13, 'ADCUnits', 'Statement'], [14, 'ParallelForce', 'Property'], [14, 'Slope', 'Name'],
+        \  [15, 'SerialCapture', 'Property'], [15, 'ParallelMesure', 'Property'],
+        \  [16, 'PeriodCounter', 'Statement'], [16, 'DACUnits', 'Statement'],
+        \  [17, 'PeriodCounter', 'Block'], [17, 'InheritPeriodCounter', 'Property'],
+        \  [17, 'TestMode', 'Property'], [17, 'Freq', 'Constant'], [18, 'MeasureSignals', 'Property'],
+        \  [18, 'Limit;', 'Name'], [18, 'ComparatorLevels', 'Property'], [18, '5V', 'Unit'],
+        \  [18, 'Limit ''', 'Property'], [18, 'Stop', 'Statement'], [19, 'ADCUnits', 'Name'],
+        \  [19, 'DACUnits', 'Name'], [19, '01', 'Data'], [20, 'ADCUnits', 'Data'], [20, 'VrefLevels', 'Name']])
+endfor
+
+" STARC PDF 124–133. Fields can be direct or nested by macro and instance.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['MemoryBist BistIf { BistIf Serial; BiraIf Parallel;',
+        \ ' BistFlagPin BistIf; RepairFlagPin BiraIf; BistDataPin /* list */ { Serial; }',
+        \ ' RepairDataPin { BistStart; } BistStart begin; BiraStart repair;',
+        \ ' MacroName BistIf { MacroNo 1; MacroType Parallel; Instance RepairBitNo {',
+        \ ' BistBitLength 2; BistOutPin { Instance; } BistBitNo { 0; 1; }',
+        \ ' BistPatternOut { label Increment /* gap */ (2); Increment; }',
+        \ ' RepairBitLength 1; RepairOutPin { Parallel; } RepairBitNo { 0; }',
+        \ ' RepairPatternOut // repair', ' { label Decrement(1); } } } }',
+        \ 'PatternBurst b { MemoryBist m; PatList { BistStart; } }',
+        \ 'Pattern p { BistStart { Shift; } BistPatternOut { Cap; }',
+        \ ' BiraStart /* repair */ { Relation; } RepairPatternOut { BistIf; } } Stop;',
+        \ 'UserKeywords MemoryBist BistStart; Call BistPatternOut { BistIf=HL; }'],
+        \ [[0, 'MemoryBist', 'Block'], [0, 'BistIf {', 'Name'], [0, 'BistIf Serial', 'Property'],
+        \  [0, 'Serial', 'Constant'], [0, 'BiraIf', 'Property'], [0, 'Parallel', 'Constant'],
+        \  [1, 'BistFlagPin', 'Property'], [1, 'BistIf', 'Name'], [1, 'RepairFlagPin', 'Property'],
+        \  [1, 'BiraIf', 'Name'], [1, 'BistDataPin', 'Property'], [1, 'Serial', 'Name'],
+        \  [2, 'RepairDataPin', 'Property'], [2, 'BistStart;', 'Name'], [2, 'BistStart begin', 'Property'],
+        \  [2, 'BiraStart', 'Property'], [3, 'MacroName', 'Block'], [3, 'BistIf', 'Name'],
+        \  [3, 'MacroNo', 'Property'], [3, 'MacroType', 'Property'], [3, 'Parallel', 'Name'],
+        \  [3, 'Instance', 'Block'], [3, 'RepairBitNo', 'Name'], [4, 'BistBitLength', 'Property'],
+        \  [4, 'BistOutPin', 'Property'], [4, 'Instance', 'Name'], [4, 'BistBitNo', 'Property'],
+        \  [5, 'BistPatternOut', 'Property'], [5, 'Increment ', 'Property'], [5, 'Increment;', 'Name'],
+        \  [5, '2)', 'Number'], [6, 'RepairBitLength', 'Property'], [6, 'RepairOutPin', 'Property'],
+        \  [6, 'Parallel', 'Name'], [6, 'RepairBitNo', 'Property'], [7, 'RepairPatternOut', 'Property'],
+        \  [8, 'Decrement', 'Property'], [9, 'MemoryBist', 'Statement'], [9, 'BistStart', 'Name'],
+        \  [10, 'BistStart', 'Statement'], [10, 'Shift', 'Name'], [10, 'BistPatternOut', 'Statement'],
+        \  [11, 'BiraStart', 'Statement'], [11, 'Relation', 'Name'], [11, 'RepairPatternOut', 'Statement'],
+        \  [11, 'BistIf', 'Name'], [11, 'Stop', 'Statement'], [12, 'MemoryBist', 'Name'],
+        \  [12, 'BistPatternOut', 'Name'], [12, 'HL', 'Data']])
+endfor
+
+" STARC PDF 81 and 135–140. Purpose values and clock words are local to CTL.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Environment env { CTLMode /* mode */ Internal { PatternInformation {',
+        \ ' Pattern TestType { Purpose User TestType FC User ScanLaunch Shift',
+        \ '  User Load DeCompression User Unload Compression; }',
+        \ ' PatternBurst Capture { Purpose User ScanLaunch Capture; } }',
+        \ ' Internal { ClockRelations Relation { LaunchClock { IsConnected In {',
+        \ " TestAccess User VectorCountToLaunch 2 StartDelay '5ns'",
+        \ '  User VectorCountToCaptue 4 Macro CaptureClock;',
+        \ ' TestAccess User VectorCountToCapture 2 Procedure Shift;',
+        \ ' LaunchClock LeadingEdge { LeadingEdge; StateAfterEvent ExpectHigh; }',
+        \ ' CaptureClock offset 2 clk { TrailingEdge; StateAfterEvent ExpectLow; }',
+        \ ' CaptureClock "pin" { TraillingEdge; } } } } } }',
+        \ ' FileReference f { Type Capture; } } Stop;',
+        \ 'Pattern p { V { Relation=H; } ClockRelations /* rel */ r1 r2;',
+        \ ' Relation "c"; Shift { V { pin=0; } } }',
+        \ 'Signals { Internal In; CaptureClock Out; Relation Out; } UserKeywords ClockRelations;'],
+        \ [[0, 'CTLMode', 'Block'], [0, 'Internal', 'Name'], [0, 'PatternInformation', 'Block'],
+        \  [1, 'Pattern ', 'Block'], [1, 'TestType {', 'Name'], [1, 'Purpose', 'Property'],
+        \  [1, 'User', 'Property'], [1, 'TestType FC', 'Property'], [1, 'FC', 'Constant'],
+        \  [1, 'ScanLaunch', 'Property'], [1, 'Shift', 'Constant'], [2, 'Load', 'Property'],
+        \  [2, 'DeCompression', 'Constant'], [2, 'Unload', 'Property'], [2, 'Compression;', 'Constant'],
+        \  [3, 'PatternBurst', 'Block'], [3, 'Capture {', 'Name'], [3, 'Capture;', 'Constant'],
+        \  [4, 'Internal', 'Block'], [4, 'ClockRelations', 'Block'], [4, 'Relation {', 'Name'],
+        \  [4, 'LaunchClock', 'Name'], [4, 'IsConnected', 'Property'], [4, 'In ', 'Type'],
+        \  [5, 'TestAccess', 'Property'], [5, 'VectorCountToLaunch', 'Property'],
+        \  [5, 'StartDelay', 'Property'], [5, '5ns', 'Unit'], [6, 'VectorCountToCaptue', 'Property'],
+        \  [6, 'Macro', 'Statement'], [6, 'CaptureClock', 'Name'], [7, 'VectorCountToCapture', 'Property'],
+        \  [7, 'Procedure', 'Statement'], [7, 'Shift', 'Name'], [8, 'LaunchClock', 'Block'],
+        \  [8, 'LeadingEdge {', 'Name'], [8, 'LeadingEdge;', 'Property'], [8, 'StateAfterEvent', 'Property'],
+        \  [8, 'ExpectHigh', 'Event'], [9, 'CaptureClock', 'Block'], [9, 'offset', 'Property'],
+        \  [9, 'TrailingEdge', 'Property'], [9, 'ExpectLow', 'Event'], [10, 'TraillingEdge', 'Property'],
+        \  [11, 'FileReference', 'Block'], [11, 'Stop', 'Statement'], [12, 'Relation=', 'Name'],
+        \  [12, 'ClockRelations', 'Statement'], [12, 'r2', 'Name'], [13, 'Relation', 'Statement'],
+        \  [13, 'Shift', 'Statement'], [13, '0;', 'Data'], [14, 'Internal', 'Name'],
+        \  [14, 'CaptureClock', 'Name'], [14, 'ClockRelations', 'Name']])
+endfor
+
+" Repeated simple captures, general vectors and labels can be adjacent.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['DACMeasPattern {', ' Cap { clk=01; }', ' Cap { Cap=LH; a[0]=#; }',
+        \ ' Cap: Cap /* gap */ { "pin"=\r2', '  X; } V { pin=0; } } Stop;',
+        \ 'ClockRelations rel /* next */ StartAnalogVoltage; V { Cap=H; }',
+        \ 'ClockRelations "one"', 'V { data=0; } Stop;',
+        \ 'ADCUnits top."mixed.name" { CapMode Pararel; DoutSignalsMapping BusNoAlpha; }',
+        \ 'DACUnits { SerialMeasure DACUnits; } PeriodCounter clk { TestMode Priod; }'],
+        \ [[1, 'Cap', 'Statement'], [1, '01', 'Data'], [2, 'Cap {', 'Statement'],
+        \  [2, 'Cap=', 'Name'], [2, 'LH', 'Data'], [2, '#', 'Substitution'],
+        \  [3, 'Cap:', 'Label'], [3, 'Cap /', 'Statement'], [3, '\r2', 'Flag'],
+        \  [4, 'X;', 'Data'], [4, '0;', 'Data'], [4, 'Stop', 'Statement'],
+        \  [5, 'StartAnalogVoltage', 'Name'], [5, 'H;', 'Data'], [6, 'ClockRelations', 'Statement'],
+        \  [7, 'V', 'Statement'], [7, '0;', 'Data'], [7, 'Stop', 'Statement'],
+        \  [8, 'mixed', 'String'], [8, 'Pararel', 'Constant'], [8, 'BusNoAlpha', 'Constant'],
+        \  [9, 'SerialMeasure', 'Property'], [9, 'DACUnits;', 'Name'], [9, 'Priod', 'Constant']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])

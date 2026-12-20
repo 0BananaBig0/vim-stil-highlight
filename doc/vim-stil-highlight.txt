@@ -60,6 +60,11 @@ The syntax also recognizes ScanChainGroups, ScanEnable, ActiveScanChains,
 ScanChainPartition, ParallelPatList and its modes, Extend, Variables,
 Integer, LoopData, := and DontSimulate ATPGDRC. ClockStructures supplies
 local vocabulary for PLLs, clock timing, constraints and procedures.
+
+Both modes also recognize STARC SSTAG 6.20 proposals such as ADCUnits,
+DACUnits, Cap, PeriodCounter, MemoryBist, CTLMode and ScanBranch. Cap uses
+the vector rules. In timing event positions e and E can denote the proposed
+drive event. These colors do not depend on a UserKeywords declaration.
 See doc/coverage.md in the plugin directory for the checked examples.
 
 COLORS                                                        *stil-colors*
@@ -73,7 +78,7 @@ The groups below use default links. To override a link in your vimrc, try >
     stilProperty      Attributes, spec fields and timing properties
     stilConstant      Attribute values
     stilStatement     Vector, W, C, Call, Shift and ScanChain activation
-    stilRepeat        Loop and MatchLoop
+    stilRepeat        Loop, MatchLoop and STARC loop statements
     stilName          Unquoted identifiers
     stilFunction      min(), max() and user function calls in expressions
     stilWaveformChar  Waveform characters in definitions, Base and local maps
