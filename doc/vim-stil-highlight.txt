@@ -88,6 +88,7 @@ The groups below use default links. To override a link in your vimrc, try >
     stilEventSlash    Event list separator
     stilData          Vector and scan data, including multi-bit blocks
     stilFlag          \w, \h, \d, \m, \j, \rN and \lN flags (N is a count)
+                      \C, \D, \E, \S, \U and \W readbacks and \e raw events
     stilSubstitution  # and % substitutions and the subwaveform index #
     stilLineComment   // comments
     stilBlockComment  /* ... */ comments
@@ -100,6 +101,11 @@ The groups below use default links. To override a link in your vimrc, try >
 In `\hLH AF`, LH maps the hexadecimal data to waveform characters.
 In `\h AF`, AF is data and the mapping comes from the Base declaration.
 The same spacing rule applies to `\d` for decimal data.
+
+Design 2005 readbacks take one reference. In `\W bus[0] 01` the bus name
+and index retain their colors, then 01 resumes the vector data. In
+`\eHL 01` only HL is event data. Expressions can supply a count as in
+`\r(N%2) X`. Here % is modulus. In `n := %;` it is a substitution.
 
 In a vector, both @30 and @ 30 introduce a time offset. A single
 assignment such as @30 clk=U; and a block such as @ 30 { clk=U; }
@@ -145,10 +151,13 @@ Very long lines respect 'synmaxcol'. For a flat scan vector on one or two
 lines, Vim can recognize a closing brace beyond this limit. If an assignment
 operator or semicolon is beyond the limit, Vim can still distinguish
 continued data (LH) from a new assignment (clk=P) on the next line.
+The rule for wrapped Design expressions reads 'synmaxcol' when syntax
+loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 
 In more complex vectors Vim may miss delimiters beyond the limit. To
 highlight every column in this buffer at the cost of slower redraws, use >
     :setlocal synmaxcol=0
+    :setlocal syntax=stil
 <
 
  vim:tw=78:ts=8:noet:ft=help:norl:

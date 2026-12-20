@@ -1112,6 +1112,57 @@ call s:Example(["Variables { IntegerConstant N := '42'; Integer i { InitialValue
       \  [1, "'65", 'Delimiter'], [1, '65_535', 'Number'], [1, "'1", 'Delimiter'],
       \  [1, "'2", 'Delimiter'], [1, 'Stop', 'Statement']])
 
+" Names in inherited mappings and log positions can spell metadata keywords.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Pattern ids { X 0xFF; X /* index */ 1_000; }',
+        \ 'PatternFailReport { Pattern FailData { LogStart LogStop 1; LogStop FailData; }',
+        \ '  FailData { X If 3; } } Stop;',
+        \ 'Environment { NameMaps { InheritNameMap Prefix::Signals;',
+        \ '  InheritNameMap Variables::Separator { Prefix "a"; } Separator "/"; } } Stop;',
+        \ 'Pattern run { V { io=LH; } }'],
+        \ [[0, 'X 0', 'Statement'], [0, '0xFF', 'Number'], [0, 'X /', 'Statement'],
+        \  [0, '1_000', 'Number'], [1, 'FailData {', 'Name'], [1, 'LogStart', 'Property'],
+        \  [1, 'LogStop 1', 'Name'], [1, 'LogStop Fail', 'Property'], [1, 'FailData;', 'Name'],
+        \  [2, 'FailData', 'Block'], [2, 'Stop', 'Statement'], [3, 'Prefix', 'Name'],
+        \  [3, 'Signals', 'Name'], [4, 'Variables', 'Name'], [4, 'Separator {', 'Name'],
+        \  [4, 'Prefix', 'Property'], [4, 'Separator "', 'Property'], [4, 'Stop', 'Statement'],
+        \  [5, 'Pattern', 'Block'], [5, 'LH', 'Data']])
+endfor
+
+" Long Design rows must release the assignment at a hidden closing brace.
+call append('$', ['V { io=0; }'] + repeat(['// gap'], 10))
+setlocal synmaxcol=48 syntax=stil
+for rows in [['V { "si"=\W s ' . repeat('H', 80) . '; }'],
+      \ ['V { "si"=\eH ' . repeat('X', 80) . '; }'],
+      \ ['V { si=\W s', repeat('H', 80) . '; }'],
+      \ ['V { si=\W', '  s ' . repeat('0', 80) . '; }'],
+      \ ['V { si=\e', '  ' . repeat('H', 80) . '; }']]
+  call s:Example(rows + ['Stop;', 'W t;'],
+        \ [[len(rows), 'Stop', 'Statement'], [len(rows)+1, 'W', 'Statement']])
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
+" Attached readbacks, comparisons and binary modulus in Design expressions.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['V { out=\WVAR 101; x=\Stop.bus[2] H; }',
+        \ 'If (\Dsig == \eU) { While (TIME >= 20ns) { Stop; } }',
+        \ 'If (\C sig == \e HL) { V { v=\r(N%2) X; } }',
+        \ 'C { i := N % 4; j := %; k := (i%2); }'],
+        \ [[0, '\W', 'Flag'], [0, 'VAR', 'Name'], [0, '101', 'Data'], [0, '\S', 'Flag'],
+        \  [0, 'top', 'Name'], [0, 'bus', 'Name'], [0, 'H;', 'Data'], [1, '\D', 'Flag'],
+        \  [1, 'sig', 'Name'], [1, '\e', 'Flag'], [1, 'U)', 'Event'], [1, '20ns', 'Unit'],
+        \  [2, 'HL', 'Event'], [2, '%2', 'Operator'], [3, '% 4', 'Operator'],
+        \  [3, '%;', 'Substitution'], [3, '%2', 'Operator']])
+endfor
+
+call s:Example(['V { p=\W pins 10', '; } Stop;', 'C { Include "defs.stil" IfNeed Pattern',
+      \ ' ; io=L; } Stop;', 'If (\w1111 == \WOP_CODE) { C { i := N % -2; } }'],
+      \ [[1, ';', 'Operator'], [1, '}', 'Delimiter'], [3, 'io', 'Name'], [3, 'L;', 'Data'],
+      \  [4, '\w', 'Flag'], [4, '1111', 'Data'], [4, 'OP_CODE', 'Name'], [4, '%', 'Operator']])
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
