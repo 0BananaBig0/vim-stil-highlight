@@ -768,6 +768,22 @@ for g:stil_version in [1999, 2023]
         \  [3, 'si', 'String'], [3, '\r2', 'Flag'], [4, 'LH', 'Data'], [5, 'Stop', 'Statement']])
 endfor
 
+" Thousands of quoted names must not exhaust Vim's regex stack (E363).
+let many_pins = repeat('"si"=01; ', 10000)
+setlocal syntax=stil
+call s:Example(['V { ' . many_pins . '}', 'Stop;'],
+      \ [[0, 'si', 'String'], [0, '01', 'Data'], [1, 'Stop', 'Statement']])
+call s:Example(['V { ' . many_pins, ' clk=P; }', 'Stop;'],
+      \ [[0, '01', 'Data'], [1, 'P;', 'Data'], [2, 'Stop', 'Statement']])
+unlet many_pins
+
+" A column limit inside a quoted pin must not leave an open string.
+setlocal synmaxcol=48 syntax=stil
+call s:Example(['V { ' . repeat('"a"=X;', 1000), ' pin=H; }', 'W t;'],
+      \ [[0, 'a"', 'String'], [1, 'pin', 'Name'], [1, 'H;', 'Data'], [2, 'W', 'Statement']])
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])

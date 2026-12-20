@@ -69,6 +69,9 @@ syntax match stilNumber display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?\>
 syntax match stilUnit display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
 syntax region stilString start=/"/ end=/"/
+" Prefer a closed name in lists and vectors even if its last quote lies
+" beyond 'synmaxcol'. The region still handles names spanning lines.
+syntax match stilString contained /"[^"]*"/
 let s:gap = '\%(\_s\|//.*\n\|/\*\%(\_[^*]\|\*\+\_[^*/]\)*\*\+/\)*'
 let s:segment = '\%(\<[A-Za-z_]\w*\>\|"\_[^"]*"\)'
 let s:name = s:segment . '\%(' . s:gap . '\.' . s:gap . s:segment . '\)*'
@@ -301,14 +304,17 @@ syntax cluster stilVector add=stilFlatVector,stilWrappedVector
 " Consume each run once, including on unfinished vectors. Braces and
 " comment markers inside a quoted signal name are ordinary characters.
 let s:run = '\%([][A-Za-z0-9_=; \t.\\#%-]*\)\@>'
-let s:row = s:run . '\%("[^"]*"' . s:run . '\)*'
+" A quoted pin and the following run have only one possible boundary.
+" Commit batches so the regex stack need not retain every pin (E363).
+let s:pins = '\%("[^"]*"' . s:run . '\)\{1,128}'
+let s:row = s:run . '\%(\%(' . s:pins . '\)\@>\)*'
 " After a short header a continuation needs the full vector state. Bound
 " the header check so long payloads never get scanned twice.
 execute 'syntax match stilWrappedVector contained transparent keepend ~\%#=1{\%(.\{129}\)\@!'
       \ . s:row . '\n' . s:row . '}~ contains=stilVector'
 execute 'syntax match stilFlatVector contained transparent keepend ~\%#=1{'
       \ . s:row . '}~ contains=stilFlatContents'
-unlet s:run s:row
+unlet s:run s:pins s:row
 syntax region stilFlatContents contained display transparent matchgroup=stilDelimiter
       \ start=/{/ end=/}/ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment
 syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineComment,stilBlockComment
