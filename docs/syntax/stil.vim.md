@@ -1,0 +1,76 @@
+# Syntax highlighting
+
+[Source](../../syntax/stil.vim) · [Developer guide](../README.md) · [Tests](../tests/syntax/test_stil.vim.md)
+
+Edit this file to change which group Vim assigns to a token. The script
+guards against duplicate loading with `b:current_syntax`, saves and restores
+`'cpoptions'`, and sets case-sensitive matching. Its syntax-local word
+characters are ASCII letters, digits and underscore. The user's
+`'iskeyword'` still controls word motions.
+
+## Follow a token
+
+```stil
+Waveforms { pin { LV { '5ns' L/V; } } }
+V { pin=V; }
+```
+
+| Location | Path through the rules | Expected group |
+|---|---|---|
+| `LV` | `Waveforms` opens `stilWaves`, then `stilMapping` accepts a character list | `stilWaveformChar` |
+| `V` after the slash | `stilEvents` accepts an event list. `stilEventSlash` requests the next event | `stilEvent` |
+| Leading `V` on line two | A statement requests the `@stilVector` cluster | `stilStatement` |
+| `V` after the equals sign | `stilAssignment` admits `@stilPayload` inside a vector | `stilData` |
+
+Place the cursor on the token and inspect the group, the enclosing
+regions, then the final highlight link.
+
+```vim
+:echo synIDattr(synID(line('.'), col('.'), 1), 'name')
+:echo map(synstack(line('.'), col('.')), 'synIDattr(v:val, "name")')
+:echo synIDattr(synIDtrans(synID(line('.'), col('.'), 1)), 'name')
+```
+
+If the first result is correct but the color is unexpected, inspect
+`:verbose highlight stilData` or the relevant group. Default links near
+the end of the source allow colorscheme overrides.
+
+## Choose the rule to edit
+
+| Change | Search the source for |
+|---|---|
+| Edition-specific vocabulary | `g:stil_version` and the 1999 and 2023 branches near the top |
+| Quoted or dotted names, separators and comments | `s:QualifiedName`, `s:gap`, `@stilNames`, `@stilTrivia` and `stilReference` |
+| Time expressions and subwaveforms | `@stilExprTokens`, `stilWaveTime`, `stilSubwaveRef` and `stilSubwaveEvents` |
+| Vector flags, readbacks, integer expressions and timed assignments | `@stilPayload`, `@stilFormulaTokens`, `stilReadback` and `stilTimed` |
+| Nested statements and extension blocks | `@stilStatementBodies`, `@stilCharacterBodies` and the parent region, such as `stilBistFields` |
+| Long rows or incorrect colors after a jump | `stilFlatVector`, `stilFlatHead`, `stilCapture` and `stilRestart` |
+
+## Add a contextual keyword
+
+Start with the [coverage evidence](../coverage.md) and a failing example.
+For example, `Slope` is a property in `ADCUnits u { Slope Negative; }`
+and a name in `Signals { Slope In; }`. Find the parent region in the
+syntax stack. An unambiguous field can follow the existing
+`contained containedin=stilUnitFields` declarations. When punctuation
+decides the role, look at the guarded matches for `TestType` or `Cap`.
+
+Use `nextgroup` when a keyword determines what comes next. The loop
+creating groups ending in `Gap` handles intervening comments for selected
+transitions. Exercise spaces, comments, newlines, the closing delimiter
+and the following statement. If a new public group is necessary, give
+it a default link and describe it in the [Vim reference](../vim-stil-highlight.txt).
+
+## Check long patterns
+
+Vim can skip individual assignments while replaying complete flat rows
+off screen. `stilFlatContents` handles visible tokens. Complex rows use
+the general vector rules. A change affecting both paths needs examples
+for each, including the token after the vector.
+
+For a suspected synchronization bug, compare a jump in a fresh buffer
+with `:syntax sync fromstart`. For a column-limit bug, compare
+`:setlocal synmaxcol=48` with `:setlocal synmaxcol=0`, running
+`:setlocal syntax=stil` after each change. Some matches use the limit
+when the script loads. Use the [benchmark workloads](../codex-handoff.md#benchmark-reference)
+to measure the effect on ordinary and wrapped rows.

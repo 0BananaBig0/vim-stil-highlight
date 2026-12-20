@@ -65,7 +65,7 @@ Both modes also recognize STARC SSTAG 6.20 proposals such as ADCUnits,
 DACUnits, Cap, PeriodCounter, MemoryBist, CTLMode and ScanBranch. Cap uses
 the vector rules. In timing event positions e and E can denote the proposed
 drive event. These colors do not depend on a UserKeywords declaration.
-See doc/coverage.md in the plugin directory for the checked examples.
+See docs/coverage.md in the plugin directory for the checked examples.
 
 COLORS                                                        *stil-colors*
 

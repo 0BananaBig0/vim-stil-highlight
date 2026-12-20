@@ -64,7 +64,7 @@ V { result = V; }
 In the first line, `LV` defines two waveform characters and `L/V` specifies
 their events. The second line starts a vector and selects character `V`.
 
-The [rule coverage table](doc/coverage.md) lists the IEEE clauses, tool
+The [rule coverage table](docs/coverage.md) lists the IEEE clauses, tool
 versions, examples and limits checked in both modes.
 
 Both modes also recognize selected IEEE 1450.1 Design 2005 syntax,
@@ -99,14 +99,31 @@ mapping and join forms also appear in open-source STIL grammars.
 
 ## Customization and limitations
 
-Colors follow your colorscheme. See `:help vim-stil-highlight` for
-customization and limitations. The plugin keeps your indentation settings
+Colors follow your colorscheme. See the [Vim reference](docs/vim-stil-highlight.txt)
+for customization and limitations. The plugin keeps your indentation settings
 and adds buffer-local comment settings. It performs no syntax validation.
 For faster jumps in large patterns, Vim looks back up to 1,024 lines for
 context. If a jump lands inside a long or ambiguous block, use
 `:syntax sync fromstart` for that buffer.
 
-## Tests
+The reference lives in `docs/`, outside Vim's automatic help search.
+To use `:help vim-stil-highlight` on a Unix installation with `~/.vim`
+on the runtime path, run these commands from the repository root.
+Repeat after updating the reference.
+
+```sh
+mkdir -p "$HOME/.vim/doc"
+cp docs/vim-stil-highlight.txt "$HOME/.vim/doc/"
+vim -Nu NONE -i NONE -n -es -c 'helptags ~/.vim/doc' -c 'qa!'
+```
+
+## Development
+
+Start with the [developer guide](docs/README.md) and
+[project requirements](docs/requirements.md). This project does not
+maintain backward compatibility with earlier plugin releases.
+
+### Tests
 
 Run from the repository root. Both commands exit with zero on success.
 
