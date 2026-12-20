@@ -158,10 +158,11 @@ syntax region stilChainList contained transparent matchgroup=stilDelimiter start
 " Semi-ATE's two-operand form can be followed directly by ScanLength.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-let s:operand = s:name . '\%(' . s:gap . '\[' . s:gap . '-\=\d\+' . s:gap . ']\)\='
+let s:index = s:gap . '-\=\d\+' . s:gap
+let s:operand = s:name . '\%(' . s:gap . '\[' . s:index . '\%(\.\.' . s:index . '\)\=]\)\='
 execute 'syntax match stilEnable contained transparent #' . s:operand
       \ . '\%(' . s:gap . '[&~|^]' . s:gap . s:operand . '\)\=# contains=@stilNames'
-unlet s:operand
+unlet s:index s:operand
 syntax match stilOperator contained display /[&~|^]/ containedin=stilEnable
 execute 'syntax region stilActive transparent matchgroup=stilStatement start=#\<ActiveScanChains\>\ze'
       \ . s:gap . '["A-Za-z_;]# matchgroup=NONE end=#;# end=#\ze}# contains=@stilNames'

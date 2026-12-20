@@ -72,7 +72,7 @@ was unavailable.
 | Synopsys | ClockController, PLLStructures, cycles, sources and clock types | Fixed local vocabulary |
 | Synopsys | ClockTiming, SynchronizedClocks, Clock, Waveform and MultiCyclePath | Fixed blocks and timing properties |
 | Synopsys | InstructionRegister, ClockConstraints and ClockingProcedure | Fixed block names and assigned data |
-| Plugin compatibility | Signed pin indices in ScanEnable expressions and ranges in ClockingProcedure | Fixed the sign, range and logical operators. Vendor acceptance of negative indices is unverified |
+| Plugin compatibility | Signed pin indices and ranges in ScanEnable and ClockingProcedure | Fixed the sign, range and logical operators. Vendor acceptance of these forms is unverified |
 
 ### References and limits
 

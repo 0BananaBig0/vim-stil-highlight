@@ -701,6 +701,9 @@ for g:stil_version in [1999, 2023]
         \ [[0, '-1', 'Operator'], [0, '&', 'Operator'], [0, '-2', 'Operator'], [0, 'ScanLength', 'Property'],
         \  [1, '-2', 'Operator'], [1, '!', 'Operator'], [1, 'ScanOut', 'Property'], [2, '-1', 'Operator'],
         \  [3, '-1', 'Operator'], [3, '..', 'Operator'], [3, '-2', 'Operator'], [3, 'HL', 'Data']])
+  call s:Example(['ScanChain sc { ScanEnable en[-1 /* bit */ .. -2] ^ ctl[1..0] ScanLength 2; }'],
+        \ [[0, '..', 'Operator'], [0, '-2', 'Operator'], [0, '^', 'Operator'],
+        \  [0, 'ctl', 'Name'], [0, 'ScanLength', 'Property']])
 endfor
 
 " A complete, simple vector can skip its assignments during off-screen replay.
