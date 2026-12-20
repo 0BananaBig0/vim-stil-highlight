@@ -32,7 +32,7 @@ The vocabulary check found a specialized group for all 115 entries in
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
 | 17.1 / 17.2 | 82 | 90 | Termination overrides at burst and PatList entry level | Fixed. A signal named `ScanEnable` or `Equivalent` no longer hides the termination value |
 | 18 | 83–93 | 91–102 | Definitions, inheritance, event lists, Duration, subwaveform repeats and indexes | Kept |
-| 18.1 / 18.2 | 84–86 | 92–95 | Repeated or indexed subwaveform names that resemble extension events | Fixed. A repeat selects a label, while `S/s[0]` still denotes events and vector repeats take data |
+| 6, 18 | 59, 84–86 | 66, 92–95 | Repeated, dotted or indexed subwaveform references | Fixed. `Waveforms` can reference a label such as `lib.S`. Events in `SubWaveforms` definitions and slash-separated lists retain event colors. Vector repeats take data |
 | 19 | 94–97 | 102–105 | Spec, Category, Variable, Selector, Min, Typ, Max and Meas | Kept |
 | 19 | 94–97 | 102–105 | Extension names in either Spec ordering and in Selector, e.g. `Fixed` and `ScanEnable` | Fixed. Names no longer start vendor statements or hide timing fields |
 | 20 | 97–99 | 105–107 | ScanChain declaration, lengths, cells, inversion, clocks and endpoints | Kept |

@@ -1204,6 +1204,32 @@ for g:stil_version in [1999, 2023]
         \  [6, 'CompareSubstitute', 'Data'], [6, 'Stop', 'Statement']])
 endfor
 
+" A qualified subwaveform can contain event-like names in any position.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["SubWaveforms { lib.S: Duration '1ns' { D/U[0]; } }",
+        \ 'Waveforms { pin { 01 { ''0ns'' \r2 lib.S; ''2ns'' S.tail[0];',
+        \ '  ''3ns'' \r2 lib.CompareSubstitute; ''4ns'' "top".s.inner[1];',
+        \ '  ''5ns'' CompareSubstituteWindow /* note */ . lib . // scope',
+        \ '     S[2]; ''6ns'' S/s; } } } Stop;'],
+        \ [[0, 'S:', 'Label'], [1, 'S;', 'Name'], [1, 'S.', 'Name'], [1, 'tail', 'Name'],
+        \  [2, 'CompareSubstitute', 'Name'], [2, 'top', 'String'], [2, 's.inner', 'Name'],
+        \  [3, 'CompareSubstituteWindow', 'Name'], [3, 'note', 'BlockComment'],
+        \  [3, 'scope', 'LineComment'], [4, 'S[', 'Name'], [4, 'S/', 'Event'],
+        \  [4, 's;', 'Event'], [4, 'Stop', 'Statement']])
+endfor
+
+" Inside a SubWaveforms definition, indices still select events.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["SubWaveforms { demo: Duration '2ns' {",
+        \ "  '0ns' S[0]; '1ns' CompareSubstitute[1]; s[2];",
+        \ "  'lib.delay.Typ' /* gap */ D/U[3]; } } Stop;"],
+        \ [[1, 'S[', 'Event'], [1, 'CompareSubstitute', 'Event'], [1, 's[2]', 'Event'],
+        \  [1, '2]', 'Number'], [2, 'Typ', 'Property'], [2, 'gap', 'BlockComment'],
+        \  [2, 'D/', 'Event'], [2, 'U[', 'Event'], [2, 'Stop', 'Statement']])
+endfor
+
 " A long variable must not restart the function search on each line.
 call append('$', ["Period 'root."] + repeat([repeat('part.', 20)], 200)
       \ + ['"tail".Typ + lib.adjust(1ns)'';'])
