@@ -860,6 +860,21 @@ for g:stil_version in [1999, 2023]
       call s:Example([head . '"Timing' . repeat('x', 64) . tail, 'Timing fast {', '}', 'Stop;'],
             \ [[0, 'Timing', 'String'], [1, 'Timing', 'Block'], [3, 'Stop', 'Statement']])
     endfor
+    for [keyword, role] in [['SignalGroups', 'Block'], ['Variables', 'Block'],
+          \ ['PatternExec', 'Block'], ['ScanChain', 'Statement'], ['WaveformTable', 'Statement']]
+      call s:Example(['Signals { "' . repeat('x', 70) . '" In; } /* done */',
+            \ keyword . ' ctl;', 'Stop;', 'Timing { }'],
+            \ [[1, keyword, role], [2, 'Stop', 'Statement'], [3, 'Timing', 'Block']])
+    endfor
+    call s:Example(['PatternBurst suite { PatList { "' . repeat('q', 64) . '"; }',
+          \ ' SignalGroups /* test */ lib.pins;', ' Stop;', '}'],
+          \ [[1, 'SignalGroups', 'Block'], [1, 'test', 'BlockComment'], [2, 'Stop', 'Statement']])
+    call s:Example(['Signals {', ' p In { DefaultState U; ' . repeat(' ', 56) . '}',
+          \ ' Variables In;', ' ScanCellType Out;', '}'],
+          \ [[2, 'Variables', 'Name'], [3, 'ScanCellType', 'Name']])
+    call s:Example(['PatternBurst suite {' . repeat(' ', 48) . 'PatList {',
+          \ ' "entry' . repeat('x', 64) . '"; } }', 'Timing fast { }'],
+          \ [[1, 'entry', 'String'], [2, 'Timing', 'Block']])
     call s:Example(['Signals {', ' "Timing" In;', ' ANN {* note', 'Timing t { } *}',
           \ ' ScanCellType Out;', '}', 'ScanStructures scan { }'],
           \ [[1, 'Timing', 'String'], [2, 'ANN', 'Statement'], [3, 'Timing', 'Annotation'],

@@ -169,6 +169,10 @@ assignment (clk=P) after a multiline comment even when the
 previous semicolon was hidden. Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.
+
+After a hidden closing brace in Signals, SignalGroups or PatList, Vim can
+resume at a new block header. A named reference such as SignalGroups pins;
+can also restore context if the previous line contains the hidden brace.
 Signals and PatList rows that fit on complete lines are replayed in greedy
 runs of up to 32 rows. Rows with attributes, comments that span lines or
 incomplete names use the contextual matches.

@@ -26,7 +26,7 @@ The vocabulary check found a specialized group for all 115 entries in
 | 11–12 | 73–74 | 79–81 | UserKeywords and UserFunctions lists, calls in expressions | Kept. Arbitrary custom statement names remain identifiers |
 | 13 | 74 | 81 | Ann in declarations, lists and vectors | Kept |
 | 10, 13 | 71–72, 74 | 78–79, 81 | Include, IfNeed and Ann inside ScanChainGroups, Variables, ClockingProcedure and WFCMap | Fixed nested statements. Mapping data keeps its character color |
-| 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept. Long signal and group rows are replayed in greedy batches, with nested attributes left to the full rules |
+| 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept |
 | 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
 | 14, 18 | — | 82, 92 | FreeRunningClock on a signal and in Timing with clocks named `Fixed`, `Variables` or `ClockStructures` | Fixed. Clock names retain their identifier color and the fields inside stay visible |
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
@@ -80,14 +80,6 @@ used seven runs each, other rows five. The 9da19c3 syntax file matches
 | 3,000 waveform rows | 101.14 / 0.11 / 12368 | 114.85 / 0.12 / 12380 | 34.56 / 0.04 / 12360 |
 | 100 jumps | 6.65 / 0.02 / 13724 | 7.79 / 0.02 / 13676 | 8.08 / 0.02 / 13628 |
 | 20,000 captures | unsupported | 185.17 / 0.19 / 13848 | 181.53 / 0.19 / 13916 |
-
-The declaration pass adds a greedy run for up to 32 complete signal or
-pattern-list rows. On the pinned synthetic declaration workload, median
-syntax replay was 80.79 ms in the previous revision and 42.83 ms after the
-pass for 20,000 simple signal rows. Quoted rows fell from 146.48 ms to
-46.30 ms. Mixed rows fell from 239.82 ms to 72.03 ms. Nested attribute rows
-remain on the ordinary path because their braces and DefaultState fields
-need context. The benchmark measures Vim syntax replay only.
 
 Batching improves sequential replay but adds lookahead on jumps. These
 measurements cover syntax replay on synthetic buffers. Actual redraw time
@@ -212,6 +204,49 @@ default synchronization. Cells show median syntax ms / wall s / peak KiB.
 Quoted scan rows took 56–80% less replay time and the scan jumps took
 98% less. The small differences for bare cells and ordinary vectors
 varied across runs. Wrapped vectors took 1.7% longer in this run.
+
+### Declaration checks against 425265e
+
+| Rule | Evidence | Result |
+|---|---|---|
+| End a Signals or SignalGroups block and recognize the following header | 1999 §§7.1, 14.1, 15, pp. 68–69, 75, 77–78 and 2023 §§7.1, 14.2, 15, pp. 74–76, 82, 85–86 | Fixed the next block after a closing brace beyond the column limit. A fresh assignment or signal direction can also end an attribute list. |
+| Keep PatList entries and their references distinct | 1999 §17, pp. 81–82 and 2023 §17, pp. 89–90 | Fixed recovery at the next header. A named semicolon reference can release a list when a hidden brace is on the preceding line. Quoted names and Tessent ANN comments retain their roles. |
+| Exit FreeRunningClock at the next signal attribute or WaveformTable | 2023 §§14.2, 18.2, pp. 82, 92 | Fixed recovery in nested clocks. The 1999 mode keeps its existing vocabulary. |
+| Finish a quoted name on its opening line | 1999 §6.8, p. 59 and 2023 §6.9, pp. 65–66 | Fixed a string leaking into the next block when even the PatList opener was outside the visible columns. Multiline names still use a region. |
+
+The semicolon examples exercise lexical recovery, including extension
+references such as Variables. They do not establish that each example is
+valid at every position. The declaration comparison checked 129,840
+visible character positions against unlimited replay at 425265e across
+both modes and column limits 0, 26, 48 and 3000.
+
+Vim greedily groups up to 32 lines with up to 32 simple entries each.
+Visible rows still use the ordinary token groups. This adds bounded
+lookahead without a persistent cache or additional file access.
+The pinned setup above used nine alternating pairs for plain vectors
+and jumps, seven otherwise. The cells give median syntax ms / wall s /
+peak KiB. Repeat each declaration line 20,000 times inside Signals or
+PatList and check the final brace. For signal jumps, use `"a" In; "b" Out;`
+and check column 5 at the same row numbers as the scan jumps.
+
+| Workload | 425265e | Declaration fixes |
+|---|---:|---:|
+| Plain vectors | 60.08 / 0.07 / 13700 | 60.12 / 0.07 / 13720 |
+| Wrapped vectors | 89.58 / 0.10 / 15260 | 92.69 / 0.11 / 15440 |
+| Waveform rows | 37.79 / 0.05 / 12496 | 38.01 / 0.05 / 12564 |
+| 100 vector jumps | 8.81 / 0.02 / 13724 | 8.63 / 0.02 / 13676 |
+| Captures | 56.37 / 0.07 / 13696 | 57.90 / 0.07 / 13780 |
+| `pin In;` | 87.62 / 0.10 / 13316 | 43.58 / 0.06 / 13384 |
+| `"test" InOut;` | 148.33 / 0.16 / 13288 | 47.79 / 0.06 / 13400 |
+| `pin In; "abc" Out; bus[7..0] InOut;` | 245.28 / 0.26 / 14028 | 71.50 / 0.08 / 14012 |
+| `"abc" Out; // note` | 196.14 / 0.21 / 13372 | 49.01 / 0.06 / 13452 |
+| `pin In { DefaultState U; }` | 601.23 / 0.61 / 13996 | 652.03 / 0.66 / 13984 |
+| PatList `"abc";` | 103.64 / 0.12 / 13344 | 40.53 / 0.05 / 13424 |
+| 100 signal jumps | 8.94 / 0.02 / 13508 | 8.15 / 0.02 / 13448 |
+
+Simple signal rows took 50–75% less replay time and the pattern list
+took 61% less. Checking for boundaries added work to nested attribute
+rows, which took 8.4% longer. Wrapped vectors took 3.5% longer in this run.
 
 ### Examples from the local guides
 

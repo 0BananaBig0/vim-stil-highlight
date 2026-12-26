@@ -78,9 +78,9 @@ syntax match stilUnit display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPT
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
 " A name continued from another line may end beyond synmaxcol.
 syntax region stilString start=/"/ end=/"/ end=/^[^"]*"/
-" Prefer a closed name in lists and vectors even if its last quote lies
+" Prefer a closed name even if the list opener was hidden or the end lies
 " beyond 'synmaxcol'. The region still handles names spanning lines.
-syntax match stilString contained /"[^"]*"/
+syntax match stilString /"[^"]*"/
 " Consume whitespace in runs and commit each comment at the first */.
 " Repeating a branch per character can exhaust maxmempattern (E363).
 let s:gap = '\_s*\%(\%(//.*\n\|/\*\_[^*]*\%(\*\+\_[^*/]\_[^*]*\)*\*\+/\)\_s*\)*'
@@ -107,11 +107,50 @@ execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . 
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start=/\<Dec\>/
       \ matchgroup=NONE end=/\ze[;}]/ contains=stilWaveformChar,@stilTrivia
+" Commit runs of unambiguous tokens every 128 matches to bound the
+" regex stack on long scan expressions, vectors and comment lists (E363).
+function! s:RepeatBatches(token) abort
+  return '\%(\%(\%(' . a:token . '\)\{1,128}\)\@>\)*'
+endfunction
+let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
+" A list or vector terminator may be hidden beyond synmaxcol. Inspect
+" the preceding line, skipping quoted names, annotations and comments.
+function! s:HiddenTerminator(separator) abort
+  let chunk = '\%([^{"/' . a:separator . ']*\)\@>'
+  let part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!'
+        \ . '\|\%<' . &l:synmaxcol . 'c' . a:separator . '\)'
+  let prefix = '\%(\s*\*/\)\=' . chunk . s:RepeatBatches(part . chunk)
+  " A multiline annotation can end on this line without its opening {*.
+  let terminator = a:separator ==# '}' ? '\*\@<!}' : ';'
+  return '\%(^' . prefix . '\%>' . &l:synmaxcol . 'c' . terminator
+endfunction
+let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
+let s:semiEnd = ''
+let s:listEnd = ''
+let s:cellEnd = ''
+if &l:synmaxcol
+  let s:hiddenBrace = s:HiddenTerminator('}')
+  " A stray */ or *} after a candidate means it may still be inside
+  " a comment or annotation that started on a previous line.
+  let s:plain = '\%([^*/"]*\)\@>'
+  let s:lineEnd = s:plain . s:RepeatBatches('\%("[^"]*"\|/\*.\{-}\*/\)' . s:plain)
+        \ . '\%(//.*\)\=\n\)\@<=~'
+  let s:listEnd = ' end=~\%#=1^' . s:HiddenTerminator(';') . s:lineEnd
+  let s:cellEnd = ' end=~\%#=1^' . s:hiddenBrace . s:lineEnd
+  " Only leave a list at a semicolon reference when a hidden brace
+  " preceded it. Variables may also be an ordinary signal name.
+  let s:semiEnd = ' end=~\%#=1^\%(\s*\%(SignalGroups\|Variables\|PatternExec\|PatternBurst'
+        \ . '\|ScanChain\|WaveformTable\|Procedures\|MacroDefs\|Spec\|Selector\)\>' . s:padding
+        \ . '\%(' . s:direction . ';\)\@!' . s:QualifiedName('\%(\h\w*\|"[^"]*"\)', s:padding)
+        \ . s:padding . ';\)\@='
+        \ . s:hiddenBrace . s:lineEnd
+  unlet s:lineEnd s:plain
+endif
+
 " Both lists contain names with optional attribute blocks. Skip label and
 " timing searches on each pin or pattern name.
 syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
 let s:entry = '\%(\h\w*\|"[^"]*"\)\s*\%(\[[0-9. -]*]\s*\)\='
-let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
 " If synmaxcol hid a closing brace, a new block header can restore context.
 " Require the opening brace so references in PatList attributes stay local.
 let s:declarationEnd = ''
@@ -125,7 +164,7 @@ if &l:synmaxcol
 endif
 syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
 execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:declarationEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
+      \ . s:declarationEnd . s:semiEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
 " A pin has a direction and a pattern entry has only a name. Batch up to
 " 32 complete lines and leave attributes and split entries to the region.
 let s:line = '\s*\%(' . s:entry . '\%(' . s:direction . '\)\=;\s*\)\{1,32}\%(//.*\)\='
@@ -135,9 +174,10 @@ syntax match stilDeclarationFields contained display transparent /^.*$/ contains
 unlet s:line s:entry s:direction
 " A named domain may also be referenced by a simple SignalGroups statement.
 execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:declarationEnd . ' contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia'
+      \ . ' matchgroup=NONE end=/[;}]/' . s:declarationEnd . s:semiEnd
+      \ . ' contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia'
 execute 'syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/'
-      \ . s:declarationEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia'
+      \ . s:declarationEnd . s:semiEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia'
 " FreeRunningClock can introduce another block inside signal attributes.
 execute 'syntax region stilAttributes contained transparent start=/{/ end=/}/'
       \ . s:declarationEnd . s:nextDeclaration . ' contains=TOP containedin=stilAttributes'
@@ -150,7 +190,7 @@ if get(g:, 'stil_version', 2023) !=# '1999'
         \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList'
   unlet s:clockEnd
 endif
-unlet s:declarationEnd s:nextDeclaration
+unlet s:declarationEnd s:nextDeclaration s:semiEnd
 " TestMAX accepts both one mapping per statement and a table of mappings.
 syntax region stilMap contained transparent containedin=stilAttributes matchgroup=stilProperty
       \ start=/\<WFCMap\>/ matchgroup=NONE end=/[;}]/ contains=stilMapTable,stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia
@@ -185,36 +225,6 @@ syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\
 syntax region stilRoutineList contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
       \ contains=@stilNames,stilRoutineBody
 syntax region stilRoutineBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/ contains=TOP containedin=stilRoutineBody
-" Commit runs of unambiguous tokens every 128 matches to bound the
-" regex stack on long scan expressions, vectors and comment lists (E363).
-function! s:RepeatBatches(token) abort
-  return '\%(\%(\%(' . a:token . '\)\{1,128}\)\@>\)*'
-endfunction
-let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
-" A list or vector terminator may be hidden beyond synmaxcol. Inspect
-" the preceding line, skipping quoted names, annotations and comments.
-function! s:HiddenTerminator(separator) abort
-  let chunk = '\%([^{"/' . a:separator . ']*\)\@>'
-  let part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!'
-        \ . '\|\%<' . &l:synmaxcol . 'c' . a:separator . '\)'
-  let prefix = '\%(\s*\*/\)\=' . chunk . s:RepeatBatches(part . chunk)
-  " A multiline annotation can end on this line without its opening {*.
-  let terminator = a:separator ==# '}' ? '\*\@<!}' : ';'
-  return '\%(^' . prefix . '\%>' . &l:synmaxcol . 'c' . terminator
-endfunction
-let s:listEnd = ''
-let s:cellEnd = ''
-if &l:synmaxcol
-  let s:hiddenBrace = s:HiddenTerminator('}')
-  " A stray */ or *} after a candidate means it may still be inside
-  " a comment or annotation that started on a previous line.
-  let s:plain = '\%([^*/"]*\)\@>'
-  let s:lineEnd = s:plain . s:RepeatBatches('\%("[^"]*"\|/\*.\{-}\*/\)' . s:plain)
-        \ . '\%(//.*\)\=\n\)\@<=~'
-  let s:listEnd = ' end=~\%#=1^' . s:HiddenTerminator(';') . s:lineEnd
-  let s:cellEnd = ' end=~\%#=1^' . s:hiddenBrace . s:lineEnd
-  unlet s:lineEnd s:plain
-endif
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<User\%(Keywords\|Functions\)\>/'
       \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
       \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:listEnd . ' contains=@stilNames'
