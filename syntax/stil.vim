@@ -512,6 +512,16 @@ syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
 " Let the Waveforms parent choose what follows the expression. A signal
 " can have a waveform name, while a time can have an event or reference.
 syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/ contains=@stilExprTokens
+" Vim cannot start an end match beyond synmaxcol. For simple expressions
+" search from the opening quote (lc=1) and give only the final quote delimiter
+" color. A slash may divide, but a comment or string needs the full rules.
+if &l:synmaxcol
+  let s:quoted = ' keepend matchgroup=stilDelimiter start=+''\ze\%([^''"/]\|/[*/]\@!\)*''+'
+        \ . ' end=+''[^'']*''+lc=1,re=e-1,hs=e-1 contains=@stilExprTokens'
+  execute 'syntax region stilExpression' . s:quoted . ' nextgroup=@stilEvent skipwhite skipnl skipempty'
+  execute 'syntax region stilWaveTime contained' . s:quoted
+  unlet s:quoted
+endif
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
@@ -575,8 +585,15 @@ if &l:synmaxcol
   let s:text = '\%([^{}"/]*\)\@>'
   let s:part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!\|\%<' . &l:synmaxcol . 'c}\)'
   let s:prefix = '\%(\s*\*/\)\=' . s:text . s:RepeatBatches(s:part . s:text)
+  " A table selection or test point can share the hidden end line.
+  " Do not accept arbitrary text here. Another pin can follow a multi-bit block.
+  let s:table = '\<W\%(aveformTable\)\=\>' . s:padding
+        \ . s:QualifiedName('\%(\h\w*\|"[^"]*"\)', s:padding)
+  let s:trailer = '\%(\%(' . s:table . '\|Stop\|IDDQTestPoint\|IddqTestPoint\)'
+        \ . s:padding . ';' . s:padding . '\)\='
   let s:closed = '\%(^' . s:prefix . '\%>' . &l:synmaxcol . 'c}\%(\s*}\)\='
-        \ . s:padding . '\%(//.*\)\=\n\)\@<=~'
+        \ . s:padding . s:trailer . '\%(//.*\)\=\n\)\@<=~'
+  unlet s:table s:trailer
   let s:recover = ' end=~\%#=1^' . s:closed
   " A following pin keeps the vector open. Exclude statement openers
   " before treating a brace as the start of another multi-bit value.
@@ -605,20 +622,30 @@ let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'
 " Batch up to 16 vectors on replay. A hidden brace must end the batch
 " so keepend resets the visible assignment before the next statement.
 let s:visible = &l:synmaxcol ? '\%<' . &l:synmaxcol . 'c' : ''
-let s:next = s:visible . '}\s*\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:row . '\%(\n}\@!' . s:run . '\)\='
-execute 'syntax match stilFlatVector contained transparent keepend /\%#=1{\%('
-      \ . s:row . '\%(\n}\@!' . s:row . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}}/'
-      \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart'
+" Only complete single-line rows can skip block comments. Commit to the
+" first */ so a failed row cannot swallow assignments between comments.
+let s:comments = '\%(\%(/\*.\{-}\*/\)\@>' . s:row . '\)\{1,16}'
+" Keep /* inside a trailing line comment inert even beyond synmaxcol.
+let s:rowEnd = '}\s*\%(//.*\)\='
+let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:row
+      \ . '\%(\n}\@!' . s:run . '\|' . s:comments . '\)\='
+execute 'syntax match stilFlatVector contained transparent keepend `\%#=1{\%('
+      \ . s:row . '\%(\n}\@!' . s:row . '\|' . s:comments . '\)\=\|' . s:inline . '\)\%('
+      \ . s:next . '\)\{0,15}' . s:rowEnd . '`'
+      \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart,stilFlatComment'
+unlet s:comments
 " Keep DAC captures separate so ordinary vectors do not search for Cap.
 syntax keyword stilStatement contained Cap
-let s:next = s:visible . '}\s*\n\s*Cap\>\s*{' . s:row
-execute 'syntax match stilCapture transparent keepend ~\%#=1\<Cap\>\s*{' . s:row . '\%(' . s:next . '\)\{0,15}}~'
-      \ . ' contains=stilCaptureStart,stilFlatContents nextgroup=stilCapture skipwhite skipnl skipempty'
-unlet s:next s:visible
+let s:next = s:visible . s:rowEnd . '\n\s*Cap\>\s*{' . s:row
+execute 'syntax match stilCapture transparent keepend ~\%#=1\<Cap\>\s*{' . s:row
+      \ . '\%(' . s:next . '\)\{0,15}' . s:rowEnd . '~'
+      \ . ' contains=stilCaptureStart,stilFlatContents,stilFlatComment nextgroup=stilCapture skipwhite skipnl skipempty'
+unlet s:next s:visible s:rowEnd
+syntax match stilFlatComment contained display transparent +//.*+ contains=stilLineComment
 syntax region stilFlatContents contained display transparent start=/^\ze[^{;]/
       \ matchgroup=stilOperator start=/^;/
       \ matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail
+      \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail,stilBlockComment
 syntax match stilVectorStart contained display transparent /^\s*\%([VC]\|Vector\|Condition\)\ze\s*{/ contains=stilStatement
 syntax match stilCaptureStart contained display transparent /\s*\<Cap\>\ze\s*{/ contains=stilStatement
 " End the first row's visible state even if Vim skipped an assignment
@@ -644,12 +671,14 @@ execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimi
 " A new assignment, Ann or Include cannot be part of the preceding data.
 " Check the punctuation after the name, skipping comments. Consume long
 " alphanumeric data once when the previous semicolon was beyond synmaxcol.
-" Keep the check on this line and skip each complete comment once.
+" lc=2 also checks just after the */ of a multiline comment.
+let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:padding . '\%([.=[{"]\|:=\)\)~'
+let s:afterComment = &l:synmaxcol ? ' end=~\%#=1\*/\ze\s*' . s:restart . 'lc=2' : ''
 execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
       \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
-      \ . ' end=~\%#=1^\ze' . s:padding . '\%(["''@]\|\h\%(\w*\)\@>'
-      \ . s:padding . '[.=[{"]\)~' . s:vectorEnd . ' contains=@stilPayload'
-unlet s:padding
+      \ . ' end=~\%#=1^\ze' . s:padding . s:restart . s:afterComment
+      \ . s:vectorEnd . ' contains=@stilPayload'
+unlet s:padding s:restart s:afterComment
 " Only the visible lines need individual data and substitution matches.
 syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
 syntax match stilFlag contained display /\\\%([wmj]\|[rl]\d\+\)/
@@ -709,6 +738,11 @@ syntax keyword stilInclude contained UserKeywords UserFunctions
 unlet s:name s:segment s:domain
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
+" Beyond synmaxcol Vim can still find a literal /* but miss //.*.
+" Catch the literal // there. Prefer the stateless match on visible text.
+if &l:synmaxcol
+  syntax region stilLineComment start=+//+ end=+$+ end=+^+ contains=stilTodo,@Spell
+endif
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
 syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell

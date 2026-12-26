@@ -116,6 +116,42 @@ column 7. The small differences on plain rows varied between runs.
 | 20,000 quoted captures | 573.64 / 0.58 / 14316 | 79.25 / 0.09 / 14468 |
 | 10,000 vectors with comments | 272.08 / 0.28 / 12612 | 261.80 / 0.27 / 12692 |
 
+### Statement boundaries against f4a8da0
+
+| Rule | Evidence | Result in both modes |
+|---|---|---|
+| Single-quoted expressions | 1999 §§6.13–14, pp. 61–63 and 2023 §§6.14–15, pp. 68–70 | Fixed a hidden closing quote in a simple single-line expression. The next Waveforms block or timed event retains its role. Expressions containing strings or comments keep the general multiline rules. |
+| Pattern statements following a vector | 1999 §§22.1–2, 22.10–11, pp. 103–104, 107–108 and 2023 pp. 111–112, 115–116 | Fixed the next visible line after a hidden brace followed by W, WaveformTable, Stop or IDDQTestPoint. Tested Tessent's IddqTestPoint spelling separately as a compatibility case. |
+| Comments as whitespace | 1999 §§6.5, 21, pp. 58, 100–103 and 2023 §§6.6, 21, pp. 65, 108–111 | A trailing // protects embedded /* past the column limit on flat and wrapped vectors. After a hidden semicolon and a multiline comment the next pin is a name. Without a new assignment, waveform characters remain data. The Design 2005 integer assignment operator := also resumes the correct role. |
+
+The greedy replay rule accepts up to 16 complete block comments per
+single-line vector and a trailing line comment. Each comment stops at
+its first closing delimiter. Multiline comments use the general rules.
+The existing limit of 16 statements per batch keeps lookahead bounded.
+There is no new file access or persistent buffer cache.
+
+A separate comparison checked 150,554 visible character positions in
+mixed vectors, captures and waveform rows across both editions at column
+limits 0, 26, 32 and 48. All matched the unlimited-column baseline.
+
+Using the workloads and units above, pin both runs to CPU 4 with
+`taskset -c 4`. Alternate 21 pairs for plain vectors and jumps, 15
+pairs otherwise. For trailing comments use `V { a=1; b=H; } // note`
+and check column 7. Extra checks cost up to 7.7% on these uncommented
+cases. Replay time fell 89% with block comments and 74% with line comments.
+
+| Workload | f4a8da0 | Boundary fixes |
+|---|---:|---:|
+| 20,000 vectors | 65.04 / 0.08 / 13700 | 65.51 / 0.08 / 13632 |
+| 20,000 wrapped vectors | 102.26 / 0.12 / 15372 | 104.41 / 0.12 / 15348 |
+| 3,000 waveform rows | 40.62 / 0.05 / 12388 | 40.62 / 0.05 / 12532 |
+| 100 jumps | 9.97 / 0.02 / 13700 | 9.94 / 0.02 / 13768 |
+| 20,000 captures | 60.93 / 0.07 / 13788 | 62.09 / 0.07 / 13852 |
+| 20,000 quoted vectors | 82.15 / 0.10 / 13828 | 88.46 / 0.10 / 13820 |
+| 20,000 quoted captures | 85.21 / 0.10 / 14324 | 85.98 / 0.10 / 14300 |
+| 10,000 vectors with block comments | 293.95 / 0.30 / 12620 | 32.83 / 0.04 / 12620 |
+| 10,000 vectors with trailing comments | 115.83 / 0.13 / 12512 | 29.58 / 0.04 / 12708 |
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
@@ -263,8 +299,8 @@ Reload with `:setlocal syntax=stil` after changing that limit so the
 recovery rule uses the new column. For longer continuations Vim checks
 the preceding line for a hidden closing brace, optionally followed by a
 second brace or trailing comments. A following assignment can keep the outer
-vector open. Complex splits, such as a hidden brace followed by another
-statement on the same line, can still hide delimiters from Vim.
+vector open. More complex splits, such as several statements after a
+hidden brace on the same line, can still hide delimiters from Vim.
 
 The plugin uses local context. A jump beyond the synchronization window may
 lose a containing block. Use `:syntax sync fromstart` when needed. No
