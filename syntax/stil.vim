@@ -513,11 +513,11 @@ syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
 " can have a waveform name, while a time can have an event or reference.
 syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/ contains=@stilExprTokens
 " Vim cannot start an end match beyond synmaxcol. For simple expressions
-" start searching at the body and give only its final quote the delimiter
+" search from the opening quote (lc=1) and give only the final quote delimiter
 " color. A slash may divide, but a comment or string needs the full rules.
 if &l:synmaxcol
   let s:quoted = ' keepend matchgroup=stilDelimiter start=+''\ze\%([^''"/]\|/[*/]\@!\)*''+'
-        \ . ' end=+[^'']*''+re=e-1,hs=e-1 contains=@stilExprTokens'
+        \ . ' end=+''[^'']*''+lc=1,re=e-1,hs=e-1 contains=@stilExprTokens'
   execute 'syntax region stilExpression' . s:quoted . ' nextgroup=@stilEvent skipwhite skipnl skipempty'
   execute 'syntax region stilWaveTime contained' . s:quoted
   unlet s:quoted
@@ -672,7 +672,7 @@ execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimi
 " Check the punctuation after the name, skipping comments. Consume long
 " alphanumeric data once when the previous semicolon was beyond synmaxcol.
 " lc=2 also checks just after the */ of a multiline comment.
-let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:padding . '[.=[{"]\)~'
+let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:padding . '\%([.=[{"]\|:=\)\)~'
 let s:afterComment = &l:synmaxcol ? ' end=~\%#=1\*/\ze\s*' . s:restart . 'lc=2' : ''
 execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
       \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
@@ -738,6 +738,11 @@ syntax keyword stilInclude contained UserKeywords UserFunctions
 unlet s:name s:segment s:domain
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
+" Beyond synmaxcol Vim can still find a literal /* but miss //.*.
+" Catch the literal // there. Prefer the stateless match on visible text.
+if &l:synmaxcol
+  syntax region stilLineComment start=+//+ end=+$+ end=+^+ contains=stilTodo,@Spell
+endif
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
 syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell

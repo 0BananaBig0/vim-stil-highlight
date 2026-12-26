@@ -857,6 +857,11 @@ for g:stil_version in [1999, 2023]
     let &l:synmaxcol = limit
     setlocal syntax=stil
     let delay = "'1ns / 2" . repeat(' + 2ns', 10) . "'"
+    call s:Example([repeat(' ', 40) . "Period '1ns + 2ns';", 'Waveforms { pin { 01 {',
+          \ repeat(' ', 47) . "'1ns' D/U;", "'2ns' L/H;", '} } }', 'Stop;'],
+          \ [[0, "'", 'Delimiter'], [1, 'Waveforms', 'Block'], [2, "'", 'Delimiter'],
+          \  [3, 'L/H', 'Event'], [5, 'Stop', 'Statement']])
+    setlocal syntax=stil
     call s:Example(['Period ' . delay . ';', 'Waveforms { pin { 01 {',
           \ delay . " D/U;", "'0ns' D/U;", '} } }', 'Stop;'],
           \ [[0, '1ns', 'Unit'], [1, 'Waveforms', 'Block'], [2, '1ns', 'Unit'],
@@ -916,18 +921,25 @@ for g:stil_version in [1999, 2023]
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
     call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* end } */',
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
-    for tail in ['W fast;', 'WaveformTable lib."a}b"; // end', 'IddqTestPoint;', 'Stop;']
+    for tail in ['W fast;', 'WaveformTable lib."a}b"; // end', 'IddqTestPoint;', 'Stop;',
+          \ 'W fast; // /*', '// /*']
       setlocal syntax=stil
       call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* } */ ' . tail,
-            \ 'Stop;', 'V { next=H; }'], [[3, 'Stop', 'Statement'], [4, 'V', 'Statement'],
+            \ 'Stop;', 'V { next=H; }', '/* reset */'], [[3, 'Stop', 'Statement'], [4, 'V', 'Statement'],
             \ [4, 'next', 'Name'], [4, 'H;', 'Data']])
     endfor
+    call s:Example(['V { a=1; ' . repeat('/* x */ ', 17) . 'b=H; } // /*',
+          \ 'Stop;', '/* reset */'], [[1, 'Stop', 'Statement']])
     call s:Example(['V {', 'clk=P;', 'si=' . repeat('0', 80) . '; /* } W fast; */',
           \ ' ANN=H; } Stop;'], [[3, 'ANN', 'Name'], [3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
     call s:Example(['V { a=' . repeat('1', 60) . '; /* open', ' still */ pin=H; }',
           \ 'V { a=' . repeat('1', 60) . ' /* open', ' still */ pin; }'],
           \ [[1, 'still', 'BlockComment'], [1, 'pin', 'Name'], [1, '=', 'Operator'],
           \  [1, 'H;', 'Data'], [3, 'pin', 'Data']])
+    call s:Example(['Call load {', 'clk=P;', 'si=' . repeat('0', 80) . '; /* open',
+          \ 'still */ cnt := (1 + 2); }', 'Stop;'],
+          \ [[3, 'still', 'BlockComment'], [3, 'cnt', 'Name'], [3, ':=', 'Operator'],
+          \  [3, '2', 'Number'], [4, 'Stop', 'Statement']])
     call s:Example(repeat(['V { a=1; /* } // */ ANN=H; }'], 17) + [
           \ 'C { "/* pin */"=L /* ; } */ H; /* x */ b=U; }',
           \ 'V { a=1; /* first */ b=H; /* open }',
@@ -938,12 +950,15 @@ for g:stil_version in [1999, 2023]
           \  [19, 'P;', 'Data'], [19, '//', 'LineComment'], [20, 'ANN', 'Statement'],
           \  [20, 'Stop', 'Statement']])
     call s:Example(['V { a=H; } // V { b=0; } /*', 'C { "a//b"=L; }// TODO }',
-          \ 'Vector { ANN=1; } // ' . repeat('x', 80), 'V { last=P; }', 'Stop;'],
+          \ 'Vector { ANN=1; } // TODO ' . repeat('x', 80), 'V { last=P; }', 'Stop;'],
           \ [[0, 'b=', 'LineComment'], [1, 'a//', 'String'], [1, 'TODO', 'Todo'],
           \  [2, 'ANN', 'Name'], [3, 'V', 'Statement'], [3, 'P;', 'Data'],
           \  [4, 'Stop', 'Statement']])
     for verb in ['V', 'Cap']
       setlocal syntax=stil
+      call s:Example([verb . ' { a=H; } // TODO ' . repeat('x', 80),
+            \ verb . ' { next=H; }', 'Stop;'],
+            \ [[0, 'TODO', 'Todo'], [1, 'next', 'Name'], [2, 'Stop', 'Statement']])
       call s:Example([verb . ' { a=' . repeat('1', 60) . '; } // /*',
             \ 'V { next=H; }', 'Stop;', '/* reset */'],
             \ [[1, 'V', 'Statement'], [1, 'H;', 'Data'], [2, 'Stop', 'Statement']])
