@@ -33,7 +33,7 @@ base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
 share the statement group.
 
 ScanCellType introduces a scan cell definition when its body begins with
-CellIn or CellOut, optionally after comments and annotations. Labels such
+CellIn or CellOut, optionally after comments, Ann or Tessent ANN. Labels such
 as CellIn: do not count as fields. In a signal declaration or a procedure
 name, ScanCellType remains an identifier. Likewise, Goto IddqTestPoint;
 keeps the label name distinct from the measurement statement.
@@ -118,6 +118,9 @@ use waveform events. The next ordinary assignment uses vector data.
 
 In a waveform definition, D/U is an event list. A name such as DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
+In 1999 mode, a repeat or a dot distinguishes names such as \r2 x and
+h.pulse from events. A bare x or x[0] keeps its event color. In 2023 mode,
+quote reserved names such as "x" in both definitions and references.
 Timing expressions recognize function calls by their syntax without
 looking up UserFunctions declarations. For example, in the expression
 'lib."delay+margin"(rise.Typ)', both parts of the function name use
@@ -152,11 +155,12 @@ block or comment for a scan row. To replay syntax from the start of the
 buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
-Very long lines respect 'synmaxcol'. For a flat scan vector on one or two
-lines, Vim can recognize a closing brace beyond this limit. If an assignment
-operator or semicolon is beyond the limit, Vim can still distinguish
+Very long lines respect 'synmaxcol'. On a wrapped vector, Vim checks the
+preceding line for a closing brace beyond this limit, including after
+timed or multi-bit data. If an assignment operator or semicolon is beyond
+the limit, Vim can still distinguish
 continued data (LH) from a new assignment (clk=P) on the next line.
-The rule for wrapped Design expressions reads 'synmaxcol' when syntax
+The rules for recovering vector boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 
 In more complex vectors Vim may miss delimiters beyond the limit. To

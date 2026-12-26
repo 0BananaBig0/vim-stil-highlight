@@ -851,6 +851,66 @@ endfor
 call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
       \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
 
+" A hidden end on a later line must close the vector and any nested data.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    call s:Example(['V { first=1; }', 'C { si=' . repeat('1', 80) . '; }',
+          \ 'V { p=H; }', '  Vector { pin=', '  LH; }', 'Condition { clk=P; } Stop;'],
+          \ [[1, 'C', 'Statement'], [1, '11', 'Data'], [2, 'V', 'Statement'],
+          \  [2, 'p=', 'Name'], [3, 'Vector', 'Statement'], [4, 'LH', 'Data'],
+          \  [5, 'Condition', 'Statement'], [5, 'P;', 'Data'], [5, 'Stop', 'Statement']])
+    for [prefix, value, suffix, role] in [
+          \ ['si=', '01', '; }', 'Data'],
+          \ ['/* } */ "a}b"=', 'LH', '; }', 'Data'],
+          \ ['bus { ', '01', '; } }', 'Data'],
+          \ ['@30 pin=', 'DU', '; }', 'Event'],
+          \ ['@40 { pin=', 'DU', '; } }', 'Event']]
+      setlocal syntax=stil
+      call s:Example(['V {', ' clk=P;', prefix . repeat(value, 80) . suffix,
+            \ 'Stop;', 'V { next=H; }'],
+            \ [[2, value, role], [3, 'Stop', 'Statement'], [4, 'V', 'Statement'],
+            \  [4, 'next', 'Name'], [4, 'H;', 'Data']])
+      setlocal syntax=stil
+      call s:Check(line('$') - 1, 'Stop', 'Statement')
+    endfor
+    for [opener, value, role] in [['bus {', '01', 'Data'], ['@30 {', 'p=DU', 'Event']]
+      setlocal syntax=stil
+      call s:Example(['V {', opener, '  ' . value . repeat(value[-2:], 80) . '; } }', 'Stop;'],
+            \ [[2, value[-2:], role], [3, 'Stop', 'Statement']])
+      call s:Example(['V {', opener, '  ' . value . repeat(value[-2:], 80) . '; }', '}', 'Stop;'],
+            \ [[2, value[-2:], role], [4, 'Stop', 'Statement']])
+    endfor
+    setlocal syntax=stil
+    call s:Example(['V {', ' Ann {* x } y *}', 'si=' . repeat('0', 80) . '; }', 'Stop;'],
+          \ [[1, 'y', 'Annotation'], [2, 'si', 'Name'], [3, 'Stop', 'Statement']])
+    setlocal syntax=stil
+    call s:Example(['V {', ' /* note }', ' */ si=' . repeat('0', 80) . '; }', 'Stop;'],
+          \ [[1, 'note', 'BlockComment'], [2, 'si', 'Name'], [3, 'Stop', 'Statement']])
+    setlocal syntax=stil
+    call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; /* } */',
+          \ '  other=H; } Stop;'], [[3, 'other', 'Name'], [3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V {', ' bus { ' . repeat('0', 80) . '; }',
+          \ ' next=H; } Stop;'], [[2, 'next', 'Name'], [2, 'H;', 'Data'], [2, 'Stop', 'Statement']])
+    call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; // }',
+          \ ' next=H; } Stop;'], [[3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } // end',
+          \ 'Stop;'], [[3, 'Stop', 'Statement']])
+    for [head, body, tail] in [['Call load {', ' i := (', '); }'],
+          \ ['Macro send {', ' count := ', '; }'], ['V { pin=', ' ', '; }']]
+      setlocal syntax=stil
+      call s:Example([head, ' ', body . repeat('1', 80) . tail, 'Stop;'],
+            \ [[3, 'Stop', 'Statement']])
+    endfor
+    setlocal syntax=stil
+    call s:Example(['V {', repeat('p', 80) . '=', repeat('H', 80) . '; }', 'Stop;'],
+          \ [[2, 'HH', 'Data'], [3, 'Stop', 'Statement']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+setlocal syntax=stil
+
 " A semicolon at column one can precede another long assignment.
 setlocal synmaxcol=48 syntax=stil
 call s:Example(['V { a=H', '; clk=' . repeat('P', 50) . '; }', 'Stop;', 'W t;'],
@@ -1242,6 +1302,16 @@ for code in split('D h l t v x')
         \ [[0, code . '[#]', 'Name'], [1, code . '.', 'Name'], [1, code . '/', 'Event'],
         \  [2, code . ';', 'Name'], [2, code . '[0]', 'Event'],
         \  [3, code . '[0]', 'Event'], [4, code . ';', 'Data']])
+endfor
+
+" Replay simple timing rows next to a split event list and a label.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['Waveforms { pin { 01 {', '  ''2ns'' \r4 pulse[#]; ''5ns'' D/U;',
+        \ "  '6ns' h/ /* compare */", '  l;', "  mark: '7ns' E/e; } } } Stop;"],
+        \ [[1, '2ns', 'Unit'], [1, '\r4', 'Flag'], [1, 'pulse', 'Name'], [1, '#', 'Substitution'],
+        \  [1, 'D/', 'Event'], [1, 'U;', 'Event'], [2, 'compare', 'BlockComment'],
+        \  [3, 'l;', 'Event'], [4, 'mark', 'Label'], [4, 'e;', 'Event'], [4, 'Stop', 'Statement']])
 endfor
 
 " Inside a SubWaveforms definition, indices still select events.

@@ -48,6 +48,43 @@ The vocabulary check found a specialized group for all 115 entries in
 The legacy setting retains the spaced IDDQ example and CompareZ forms.
 Both settings recognize CompareOff and CompareOffWindow.
 
+### Context checks against 0cccfee
+
+The 2026-12-26 audit checked syntax groups at 115 reserved words in 1999
+Table 1 (p. 56) and 125 in 2023 Table 19 (p. 63). All matched their
+expected roles. The Siemens example on pp. 14–15 matched at 168 token
+positions per edition, including names, comments and vector data. The
+12 pragma kinds listed in the syntax file also passed checks for marker,
+kind, option, quoted value, annotation introducer and following statement
+in each mode. These counts come from local probes, separate from the
+committed regression suite.
+
+| Source | Rule | Result |
+|---|---|---|
+| 1999 §§6.3, 6.8, 18.1, pp. 55–56, 59, 84–86. 2023 §§6.4, 6.9, 18.2, pp. 62–63, 65–66, 92–95 | A repeat or dotted reference selects a subwaveform name | Fixed 1999 references beginning with D, h, l, t, v or x. Table 19 reserves those spellings in 2023. Bare and numerically indexed codes still favor events when the role is ambiguous. |
+| 1999 §§21–22, pp. 100–108. 2023 §§21–22, pp. 108–117 | Vector boundaries after long assignments | Fixed later lines, including timed events, multi-bit data and macro or procedure arguments. Tested at column limits 48 and 0. |
+| Tessent compatibility fixtures and 1999 §13, p. 74, 2023 §13, p. 81 | Leading annotations in ScanCellType | Fixed recognition of CellIn and CellOut after a mixture of Ann and vendor ANN. The combination is a plugin regression case. Vendor acceptance is unverified. |
+
+### Replay measurements
+
+Vim 9.2, patches 1–1514, using the [handoff workloads](codex-handoff.md#benchmark-reference)
+in rotating order. Each cell gives median syntax time in milliseconds,
+process wall time in seconds and peak RSS in KiB. Plain vectors and jumps
+used seven runs each, other rows five. The 9da19c3 syntax file matches
+0cccfee. The capture test replaces V with Cap and checks column 12.
+
+| Workload | d2e5610 | 9da19c3 | Audited version |
+|---|---:|---:|---:|
+| 20,000 vectors | 75.90 / 0.08 / 13648 | 86.02 / 0.09 / 13652 | 53.11 / 0.06 / 13688 |
+| 20,000 wrapped vectors | 105.71 / 0.12 / 15212 | 119.43 / 0.13 / 15396 | 83.18 / 0.10 / 15364 |
+| 3,000 waveform rows | 100.90 / 0.11 / 12348 | 116.39 / 0.13 / 12400 | 32.81 / 0.04 / 12304 |
+| 100 jumps | 6.91 / 0.01 / 13740 | 7.56 / 0.02 / 13624 | 8.16 / 0.02 / 13660 |
+| 20,000 captures | unsupported | 184.05 / 0.19 / 13840 | 183.72 / 0.19 / 13728 |
+
+Batching improves sequential replay but adds lookahead on jumps. These
+measurements cover syntax replay on synthetic buffers. Actual redraw time
+also depends on visible text, editor settings and machine load.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
@@ -182,17 +219,21 @@ was unavailable.
   [gonsp STIL.g](https://github.com/gonsp/STIL_Interpreter/blob/master/grammar/STIL.g)
   provides a second example for mapping and joining.
 
-When replaying syntax off screen, Vim skips individual assignments on
-complete, flat vector rows. The check accepts quoted and indexed pins,
+When replaying syntax off screen, Vim groups up to 16 complete simple
+vectors and skips individual assignments. A hidden closing brace ends
+the batch. Complete waveform rows with up to 32 simple time clauses also
+defer token searches until display. The flat vector check accepts quoted and indexed pins,
 flags and substitutions. For two-line vectors, the first line can exceed
 128 characters. A continuation such as `LH;` supplies data, while `clk=P;`
 starts another assignment. Complete unquoted rows can include arithmetic
 and raw events. Wrapped readbacks and raw events use the full assignment
 rules to preserve operand boundaries. These checks leave `synmaxcol` unchanged.
 Reload with `:setlocal syntax=stil` after changing that limit so the
-wrapped expression rule uses the new column.
-Nested blocks, comments, timed data and longer continuations use the full
-vector rules. More complex splits can still hide delimiters from Vim.
+recovery rule uses the new column. For longer continuations Vim checks
+the preceding line for a hidden closing brace, optionally followed by a
+second brace or a line comment. A following assignment can keep the outer
+vector open. Complex splits, such as a hidden brace followed by another
+statement on the same line, can still hide delimiters from Vim.
 
 The plugin uses local context. A jump beyond the synchronization window may
 lose a containing block. Use `:syntax sync fromstart` when needed. No

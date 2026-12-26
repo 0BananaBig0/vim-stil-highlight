@@ -542,9 +542,15 @@ syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=
 " SubWaveforms defines event sequences. Only Waveforms can invoke them.
 syntax region stilSubwaveEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=@stilNames,stilExpression,stilEvent,stilLabel
-syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
+syntax cluster stilWaveItems contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
       \stilSubstitution,stilCharInherit,stilSubwaveRef,stilSubwaveRepeat
+syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
+      \ contains=@stilWaveItems,stilWaveRow
+" A complete row of numeric times and simple events carries no state.
+" Skip the individual searches until Vim displays the row.
+syntax match stilWaveRow contained transparent keepend +\%#=1^\%(\s*'[0-9a-zA-Z.]*'[][a-zA-Z0-9_ \t.\\#?/]*;\)\{1,32}\s*$+
+      \ contains=stilWaveFields
+syntax match stilWaveFields contained display transparent /^.*$/ contains=@stilWaveItems
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
@@ -554,9 +560,23 @@ unlet s:notes s:extension
 syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skipnl skipempty
 execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
       \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
-syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,stilIntegerAssignment,
-      \stilMultiData,stilTimed,@stilTrivia
+" A missed closing brace leaves a region open at the next line. Inspect
+" only the preceding line, ignoring braces in names, comments and notes.
+let s:recover = ''
+let s:vectorEnd = ''
+if &l:synmaxcol
+  let s:text = '\%([^{}"/]*\)\@>'
+  let s:part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!\|\%<' . &l:synmaxcol . 'c}\)'
+  let s:prefix = '\%(\s*\*/\)\=' . s:text . s:RepeatBatches(s:part . s:text)
+  let s:closed = '\%(^' . s:prefix . '\%>' . &l:synmaxcol . 'c}\%(\s*}\)\=\s*\%(//.*\)\=\n\)\@<=~'
+  let s:recover = ' end=~\%#=1^' . s:closed
+  " A following assignment means only the inner data block ended.
+  let s:vectorEnd = ' end=~\%#=1^\%(\s*\%(@\|\%(\h\w*\|"[^"]*"\)\s*\%([.=[]\|:=\)\)\)\@!' . s:closed
+  unlet s:text s:part s:prefix s:closed
+endif
+execute 'syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:vectorEnd
+      \ . ' contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,stilIntegerAssignment,'
+      \ . 'stilMultiData,stilTimed,@stilTrivia'
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -575,22 +595,19 @@ let s:row = s:run . s:RepeatBatches('\%(\\[wmjrlhd]\|"[^"]*"\%(\s*\%(\n\s*\)\=[.
 " Try ordinary vectors first. Integer operations and raw events are
 " also safe when the entire unquoted vector fits on one line.
 let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'
-" A hidden closing brace still needs a bound for wrapped readbacks.
-" Leave visible braces to the full rules so Vim can end nested regions
-" independently on row two. Simple rows take priority below.
-if &l:synmaxcol
-  let s:extended = s:inline . s:RepeatBatches('"[^"]*"' . s:inline)
-  execute 'syntax match stilFlatVector contained transparent keepend /\%#=1{'
-        \ . s:extended . '\%(\n' . s:extended . '\)\=\%>' . &l:synmaxcol . 'c}/ contains=stilVector'
-  unlet s:extended
-endif
+" Batch up to 16 vectors on replay. A hidden brace must end the batch
+" so keepend resets the visible assignment before the next statement.
+let s:visible = &l:synmaxcol ? '\%<' . &l:synmaxcol . 'c' : ''
+let s:next = s:visible . '}\s*\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:run . '\%(\n}\@!' . s:run . '\)\='
 execute 'syntax match stilFlatVector contained transparent keepend /\%#=1{\%('
-      \ . s:row . '\%(\n}\@!' . s:row . '\)\=\|' . s:inline . '\)}/'
-      \ . ' contains=stilFlatContents,stilFlatHead'
+      \ . s:row . '\%(\n}\@!' . s:row . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}}/'
+      \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart'
+unlet s:next s:visible
 syntax region stilFlatContents contained display transparent start=/^\ze[^{;]/
       \ matchgroup=stilOperator start=/^;/
       \ matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail
+syntax match stilVectorStart contained display transparent /^\s*\%([VC]\|Vector\|Condition\)\ze\s*{/ contains=stilStatement
 " End the first row's visible state even if Vim skipped an assignment
 " operator or semicolon. The next row can begin with data or a new pin.
 execute 'syntax match stilFlatHead contained display transparent keepend ~\%#=1{'
@@ -603,14 +620,14 @@ syntax cluster stilPayload contains=stilData,stilFlag,stilSubstitution,stilLineC
 syntax cluster stilFormulaTokens contains=@stilNames,stilOperator,stilFormula,stilSubstitution,
       \stilReadback,stilRawEvents,stilWFCLiteral,stilUnit,stilFunction,stilExpression
 syntax match stilWFCLiteral contained transparent /\\w\s*[A-Za-z0-9]\+/ contains=stilFlag,stilData
-syntax region stilFormula contained transparent matchgroup=stilOperator start=/(/ end=/)/ end=/\ze[;{}]/
-      \ contains=@stilFormulaTokens
-syntax region stilIntegerAssignment contained transparent matchgroup=stilOperator start=/:=/ end=/\ze[;}]/
-      \ contains=@stilFormulaTokens
-syntax region stilTail contained transparent containedin=stilVector start=/\%#=1^\ze\%([ \tA-Za-z0-9\\%#]\+\)\@>;/
-      \ matchgroup=stilOperator end=/;/ contains=@stilPayload
-syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilPayload,stilAnnotation
+execute 'syntax region stilFormula contained transparent matchgroup=stilOperator start=/(/ end=/)/ end=/\ze[;{}]/'
+      \ . s:vectorEnd . ' contains=@stilFormulaTokens'
+execute 'syntax region stilIntegerAssignment contained transparent matchgroup=stilOperator start=/:=/ end=/\ze[;}]/'
+      \ . s:vectorEnd . ' contains=@stilFormulaTokens'
+execute 'syntax region stilTail contained transparent containedin=stilVector start=/\%#=1^\ze\%([ \tA-Za-z0-9\\%#]\+\)\@>;/'
+      \ . ' matchgroup=stilOperator end=/;/' . s:vectorEnd . ' contains=@stilPayload'
+execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:recover
+      \ . ' contains=@stilPayload,stilAnnotation'
 " A new assignment, Ann or Include cannot be part of the preceding data.
 " Check the punctuation after the name, skipping comments. Consume long
 " alphanumeric data once when the previous semicolon was beyond synmaxcol.
@@ -619,7 +636,7 @@ let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
 execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
       \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
       \ . ' end=~\%#=1^\ze' . s:padding . '\%(["''@]\|\h\%(\w*\)\@>'
-      \ . s:padding . '[.=[{"]\)~ contains=@stilPayload'
+      \ . s:padding . '[.=[{"]\)~' . s:vectorEnd . ' contains=@stilPayload'
 unlet s:padding
 " Only the visible lines need individual data and substitution matches.
 syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
@@ -661,10 +678,12 @@ execute 'syntax match stilStatement #\<ANN\>\ze' . s:gap . '{\*#'
 " whitespace. The next = or { selects a single event list or a timed block.
 syntax region stilTimed contained transparent matchgroup=stilOperator start=/@/ matchgroup=NONE end=/\ze[={};]/
       \ contains=@stilNames,stilExpression nextgroup=stilTimedBlock,stilTimedValue
-syntax region stilTimedBlock contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilExpression,stilTimedValue
-syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze}/
-      \ contains=stilEvent,stilEventSlash,@stilTrivia
+execute 'syntax region stilTimedBlock contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:recover
+      \ . ' contains=@stilNames,stilExpression,stilTimedValue'
+execute 'syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze}/' . s:recover
+      \ . ' contains=stilEvent,stilEventSlash,@stilTrivia'
+
+unlet s:recover s:vectorEnd
 
 " Clause 10 allows Include at statement positions inside other blocks.
 " Require a filename so Include can still be literal waveform characters.
