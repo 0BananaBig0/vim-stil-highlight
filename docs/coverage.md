@@ -85,6 +85,37 @@ Batching improves sequential replay but adds lookahead on jumps. These
 measurements cover syntax replay on synthetic buffers. Actual redraw time
 also depends on visible text, editor settings and machine load.
 
+### Follow-up checks against 2a33d88
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Optional waveform name after a signal expression | 1999 §18.1, pp. 84–85 and 2023 §18.2, pp. 92–94 | Fixed. In `'bus[0..3]' DATA { ... }` the name DATA was colored as packed events. Signal expressions now return to the waveform header. Timed vector assignments still accept packed events. |
+| Short and long waveform events | 1999 §18.2, Tables 9–12, pp. 87–89 and 2023 §18.3, Tables 28–31, pp. 96–98 | Both modes check 23 code and name pairs on both sides of a slash. The two CompareUnknown codes are X and x. |
+| Include before CellIn or CellOut | 1999 §§6.7 and 10, pp. 58, 71–72 and 2023 §§6.8 and 10, pp. 65, 78–79, combined with the Tessent scan fixtures | Fixed. The cell check skips complete Include statements, segmented quoted filenames, optional IfNeed and mixed Ann and ANN prefixes. This combination tests plugin behavior. Neither base edition defines ScanCellType. |
+
+The greedy replay rule now includes quoted pins on subsequent vector
+rows. It handles runs of up to 16 simple STARC Cap statements separately
+(SSTAG 6.20, PDF p. 118). Comments and nested data still use the full
+rules. Replay remains linear in the input examined with a fixed lookahead
+of 16 statements and no additional file access.
+
+The same Vim build, run counts and units as above apply. Alternate each
+workload between 2a33d88 and the new rules. For quoted rows, enclose each
+pin name in double quotes and check the data at column 12 for V and 14 for
+Cap. For the comment case repeat `V { a=1; /* note */ b=H; }` and check
+column 7. The small differences on plain rows varied between runs.
+
+| Workload | 2a33d88 | Follow-up |
+|---|---:|---:|
+| 20,000 vectors | 56.39 / 0.07 / 13660 | 58.27 / 0.07 / 13756 |
+| 20,000 wrapped vectors | 94.78 / 0.11 / 15376 | 91.24 / 0.10 / 15372 |
+| 3,000 waveform rows | 35.82 / 0.04 / 12316 | 34.67 / 0.04 / 12436 |
+| 100 jumps | 8.82 / 0.02 / 13732 | 8.59 / 0.02 / 13708 |
+| 20,000 captures | 191.84 / 0.20 / 13836 | 56.68 / 0.07 / 13760 |
+| 20,000 quoted vectors | 116.76 / 0.13 / 13884 | 76.92 / 0.09 / 13772 |
+| 20,000 quoted captures | 573.64 / 0.58 / 14316 | 79.25 / 0.09 / 14468 |
+| 10,000 vectors with comments | 272.08 / 0.28 / 12612 | 261.80 / 0.27 / 12692 |
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with

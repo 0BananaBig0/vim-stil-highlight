@@ -33,10 +33,10 @@ base edition. Tessent's IddqTestPoint and the IEEE spelling IDDQTestPoint
 share the statement group.
 
 ScanCellType introduces a scan cell definition when its body begins with
-CellIn or CellOut, optionally after comments, Ann or Tessent ANN. Labels such
-as CellIn: do not count as fields. In a signal declaration or a procedure
-name, ScanCellType remains an identifier. Likewise, Goto IddqTestPoint;
-keeps the label name distinct from the measurement statement.
+CellIn or CellOut, optionally after comments, Ann, Tessent ANN or Include
+statements. Labels such as CellIn: do not count as fields. In a signal
+declaration or a procedure name, ScanCellType remains an identifier.
+In Goto IddqTestPoint; the target is a label reference.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
 separate colors. Both editions recognize annotation, bit_annotation,
@@ -116,7 +116,8 @@ In a vector, both @30 and @ 30 introduce a time offset. A single
 assignment such as @30 clk=U; and a block such as @ 30 { clk=U; }
 use waveform events. The next ordinary assignment uses vector data.
 
-In a waveform definition, D/U is an event list. A name such as DATA[#]
+In a Waveforms header such as 'bus[0..3]' DATA { ... }, DATA is the
+waveform name. Inside the definition, D/U is an event list. DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
 In 1999 mode, a repeat or a dot distinguishes names such as \r2 x and
 h.pulse from events. A bare x or x[0] keeps its event color. In 2023 mode,
