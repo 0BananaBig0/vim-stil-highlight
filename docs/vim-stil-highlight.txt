@@ -146,25 +146,30 @@ color of a tool keyword.
 
 On jumps Vim searches back up to 1,024 lines for context. ScanLength and
 rows of quoted signal declarations help Vim resume in large files. For
-Tessent scan lists, Vim looks for a CT-prefixed type after a quoted cell
-name or a row beginning with three escaped names, the first two indexed.
-Plain quoted names can be pattern entries or subwaveform references.
-Jumps through long lists of these names may take longer.
+Tessent scan lists, Vim looks for two consecutive rows beginning with a
+quoted cell name and a CT-prefixed type. Inversion marks, additional
+records and trailing comments are allowed. Vim also recognizes a row
+beginning with three escaped names, the first two indexed. Plain quoted
+names can be pattern entries or subwaveform references. A jump can lose
+the enclosing block and give a cell type the color of a statement.
 
 Vim can miss a distant opening delimiter or mistake similar text in another
 block or comment for a scan row. To replay syntax from the start of the
 buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
-Very long lines respect 'synmaxcol'. On a wrapped vector, Vim checks the
-preceding line for a closing brace beyond this limit, including after
-timed or multi-bit data. That brace can be followed by a table selection,
-Stop, IDDQTestPoint or IddqTestPoint. Vim can distinguish continued data
-(LH) from a new assignment (clk=P) after a multiline comment even when the
+Very long lines respect 'synmaxcol'. In ScanCells, ScanMasterClock and
+ScanSlaveClock, Vim checks the preceding line for a hidden semicolon.
+It also checks for the closing brace of a Tessent ScanCells block.
+On a wrapped vector, Vim checks the preceding line for a closing brace
+beyond this limit, including after timed or multi-bit data. That brace
+can be followed by a table selection, Stop, IDDQTestPoint or
+IddqTestPoint. Vim can distinguish continued data (LH) from a new
+assignment (clk=P) after a multiline comment even when the
 previous semicolon was hidden. Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.
-The rules for recovering vector boundaries read 'synmaxcol' when syntax
+The rules for recovering hidden boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 
 In more complex vectors Vim may miss delimiters beyond the limit. To

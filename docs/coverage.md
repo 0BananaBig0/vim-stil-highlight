@@ -152,6 +152,59 @@ cases. Replay time fell 89% with block comments and 74% with line comments.
 | 10,000 vectors with block comments | 293.95 / 0.30 / 12620 | 32.83 / 0.04 / 12620 |
 | 10,000 vectors with trailing comments | 115.83 / 0.13 / 12512 | 29.58 / 0.04 / 12708 |
 
+### Scan lists against 8f59796
+
+| Rule | Evidence | Result in both editions |
+|---|---|---|
+| Terminate ScanCells, ScanMasterClock and ScanSlaveClock at a semicolon | 1999 §§20.1–2, pp. 98–99 and 2023 §§20.2–3, pp. 106–107 | Fixed the following property when the semicolon is past the column limit. Quoted semicolons, inversion marks and comments retain their roles. |
+| End a braced list at its closing brace | Tessent compatibility fixtures and STARC SSTAG PDF p. 143 | Fixed the property after a long record line. Braces inside quoted names, comments, Ann and ANN do not end the tested lists. STARC illustrates the Design 2005 extension. Neither base edition requires a braced list. |
+| Recover a cell type on a cold jump | Tessent CT-prefixed fixtures, with comment forms from 1999 §6.5, p. 58 and 2023 §6.6, p. 65 | Fixed jumps into 1,200-row lists with inversions, multiple records or trailing comments. Plain quoted pairs alone remain ambiguous beyond the synchronization window. |
+
+Greedy replay groups up to 32 complete scan lines. A semicolon ends
+an IEEE list. In a braced list the shortcut accepts up to 32 quoted
+records per line. Visible text still uses the existing token groups.
+Incomplete records, annotations and block comments use the full rules.
+The CT restart requires two consecutive typed rows. A single apparent
+record could be two names at the end of an IEEE list. Repeated lookalikes
+in distant comments can still mislead Vim until it reaches the comment
+end or the next vector block.
+The recovery check inspects the preceding line and adds no file access.
+A comparison of 206,452 visible character positions across both modes
+and column limits 0, 26, 48 and 3000 matched unlimited replay at 8f59796.
+
+Use the same pinned Vim setup as above, with 21 pairs for plain vectors
+and both jump cases and 15 otherwise. For each scan workload, repeat
+20,000 rows between `ScanCells {` and `} ScanOut so;` and check column 3
+of the last line for a property. Use `"a" CTSIQ;`, `"a" CT1; "b" CT2; "c" CT3;`,
+`"a" "FD1"; "b" "FD2";` and `"a" CT1; // note`, respectively. For IEEE
+lists use `ScanCells` and `; ScanOut so;` around `"a" "b" ! "c"` or
+`foo bar ! baz`. For scan jumps use the commented records and check CT1
+at column 5 of row `2 + (n * 7919) % 19999` for n from 0 to 99 with
+default synchronization. Cells show median syntax ms / wall s / peak KiB.
+
+| Workload | 8f59796 | Scan fixes |
+|---|---:|---:|
+| 20,000 vectors | 58.80 / 0.07 / 13692 | 59.46 / 0.07 / 13616 |
+| 20,000 wrapped vectors | 88.96 / 0.10 / 15340 | 90.47 / 0.10 / 15360 |
+| 3,000 waveform rows | 35.74 / 0.05 / 12612 | 36.17 / 0.04 / 12476 |
+| 100 vector jumps | 8.78 / 0.02 / 13744 | 8.64 / 0.02 / 13652 |
+| 20,000 captures | 55.92 / 0.07 / 13756 | 56.15 / 0.07 / 13852 |
+| 20,000 quoted vectors | 77.88 / 0.09 / 13880 | 77.36 / 0.09 / 13860 |
+| 20,000 quoted captures | 74.38 / 0.09 / 14352 | 75.09 / 0.09 / 14436 |
+| 10,000 vectors with block comments | 30.03 / 0.04 / 12604 | 30.43 / 0.04 / 12600 |
+| 10,000 vectors with trailing comments | 26.93 / 0.04 / 12616 | 27.03 / 0.04 / 12676 |
+| Typed cells | 99.99 / 0.11 / 13352 | 44.44 / 0.06 / 13424 |
+| Three records | 218.98 / 0.23 / 14044 | 63.19 / 0.07 / 14068 |
+| Quoted pairs | 276.89 / 0.29 / 13388 | 55.77 / 0.07 / 13312 |
+| Commented records | 143.10 / 0.16 / 13452 | 48.51 / 0.06 / 13452 |
+| Quoted IEEE cells | 189.29 / 0.20 / 13344 | 53.65 / 0.06 / 13392 |
+| Bare IEEE cells | 45.02 / 0.06 / 13508 | 44.41 / 0.06 / 13428 |
+| 100 scan jumps | 305.40 / 0.32 / 13348 | 7.26 / 0.02 / 13400 |
+
+Quoted scan rows took 56–80% less replay time and the scan jumps took
+98% less. The small differences for bare cells and ordinary vectors
+varied across runs. Wrapped vectors took 1.7% longer in this run.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
