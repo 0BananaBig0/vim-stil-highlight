@@ -851,6 +851,23 @@ endfor
 call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
       \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
 
+" A hidden quote must end the expression before the next statement.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let delay = "'1ns / 2" . repeat(' + 2ns', 10) . "'"
+    call s:Example(['Period ' . delay . ';', 'Waveforms { pin { 01 {',
+          \ delay . " D/U;", "'0ns' D/U;", '} } }', 'Stop;'],
+          \ [[0, '1ns', 'Unit'], [1, 'Waveforms', 'Block'], [2, '1ns', 'Unit'],
+          \  [3, '0ns', 'Unit'], [3, 'D/U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(["Period 'delta /* ' */ +", "  \"a'b\" + 1ns';", 'Stop;'],
+          \ [[0, "' */", 'BlockComment'], [1, "a'b", 'String'],
+          \  [1, '1ns', 'Unit'], [2, 'Stop', 'Statement']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A hidden end on a later line must close the vector and any nested data.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
@@ -899,6 +916,38 @@ for g:stil_version in [1999, 2023]
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
     call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* end } */',
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
+    for tail in ['W fast;', 'WaveformTable lib."a}b"; // end', 'IddqTestPoint;', 'Stop;']
+      setlocal syntax=stil
+      call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* } */ ' . tail,
+            \ 'Stop;', 'V { next=H; }'], [[3, 'Stop', 'Statement'], [4, 'V', 'Statement'],
+            \ [4, 'next', 'Name'], [4, 'H;', 'Data']])
+    endfor
+    call s:Example(['V {', 'clk=P;', 'si=' . repeat('0', 80) . '; /* } W fast; */',
+          \ ' ANN=H; } Stop;'], [[3, 'ANN', 'Name'], [3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V { a=' . repeat('1', 60) . '; /* open', ' still */ pin=H; }',
+          \ 'V { a=' . repeat('1', 60) . ' /* open', ' still */ pin; }'],
+          \ [[1, 'still', 'BlockComment'], [1, 'pin', 'Name'], [1, '=', 'Operator'],
+          \  [1, 'H;', 'Data'], [3, 'pin', 'Data']])
+    call s:Example(repeat(['V { a=1; /* } // */ ANN=H; }'], 17) + [
+          \ 'C { "/* pin */"=L /* ; } */ H; /* x */ b=U; }',
+          \ 'V { a=1; /* first */ b=H; /* open }',
+          \ ' still */ c=P; } // }', 'ANN {* Pattern:0 *} Stop;'],
+          \ [[0, '//', 'BlockComment'], [1, 'ANN', 'Name'], [15, 'H;', 'Data'],
+          \  [16, 'V', 'Statement'], [17, 'pin', 'String'], [17, 'H;', 'Data'],
+          \  [17, 'b=', 'Name'], [18, 'b=', 'Name'], [19, 'still', 'BlockComment'],
+          \  [19, 'P;', 'Data'], [19, '//', 'LineComment'], [20, 'ANN', 'Statement'],
+          \  [20, 'Stop', 'Statement']])
+    call s:Example(['V { a=H; } // V { b=0; } /*', 'C { "a//b"=L; }// TODO }',
+          \ 'Vector { ANN=1; } // ' . repeat('x', 80), 'V { last=P; }', 'Stop;'],
+          \ [[0, 'b=', 'LineComment'], [1, 'a//', 'String'], [1, 'TODO', 'Todo'],
+          \  [2, 'ANN', 'Name'], [3, 'V', 'Statement'], [3, 'P;', 'Data'],
+          \  [4, 'Stop', 'Statement']])
+    for verb in ['V', 'Cap']
+      setlocal syntax=stil
+      call s:Example([verb . ' { a=' . repeat('1', 60) . '; } // /*',
+            \ 'V { next=H; }', 'Stop;', '/* reset */'],
+            \ [[1, 'V', 'Statement'], [1, 'H;', 'Data'], [2, 'Stop', 'Statement']])
+    endfor
     for next_pin in [' /* note */ next=H;', ' next /* note */ =H;', ' next { H; }']
       setlocal syntax=stil
       call s:Example(['V {', ' bus { ' . repeat('0', 80) . '; }', next_pin . ' } Stop;'],

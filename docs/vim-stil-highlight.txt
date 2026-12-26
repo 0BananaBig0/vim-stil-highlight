@@ -158,9 +158,12 @@ buffer at the cost of slower jumps, use >
 <
 Very long lines respect 'synmaxcol'. On a wrapped vector, Vim checks the
 preceding line for a closing brace beyond this limit, including after
-timed or multi-bit data. If an assignment operator or semicolon is beyond
-the limit, Vim can still distinguish
-continued data (LH) from a new assignment (clk=P) on the next line.
+timed or multi-bit data. That brace can be followed by a table selection,
+Stop, IDDQTestPoint or IddqTestPoint. Vim can distinguish continued data
+(LH) from a new assignment (clk=P) after a multiline comment even when the
+previous semicolon was hidden. Simple single-line timing expressions can
+also end beyond the limit. Embedded strings, comments or additional
+statements beyond the limit can still interfere with recovery.
 The rules for recovering vector boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 
