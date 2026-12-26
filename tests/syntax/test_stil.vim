@@ -851,6 +851,55 @@ endfor
 call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
       \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
 
+" A hidden end of Signals or PatList must release the next block.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    for [head, tail] in [['Signals { ', '" In; }'], ['PatternBurst burst { PatList { ', '"; } }']]
+      setlocal syntax=stil
+      call s:Example([head . '"Timing' . repeat('x', 64) . tail, 'Timing fast {', '}', 'Stop;'],
+            \ [[0, 'Timing', 'String'], [1, 'Timing', 'Block'], [3, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['Signals {', ' "Timing" In;', ' ANN {* note', 'Timing t { } *}',
+          \ ' ScanCellType Out;', '}', 'ScanStructures scan { }'],
+          \ [[1, 'Timing', 'String'], [2, 'ANN', 'Statement'], [3, 'Timing', 'Annotation'],
+          \  [4, 'ScanCellType', 'Name'], [4, 'Out', 'Type'], [6, 'ScanStructures', 'Block']])
+    call s:Example(['SignalGroups global {', " bus = 'a[0..7]' { Base Hex 01; " . repeat(' ', 48) . ' }',
+          \ ' IddqTestPoint = pin;', ' alias = "' . repeat('q', 64) . '"; }',
+          \ 'Timing /* domain */', ' fast { }', 'Stop;'],
+          \ [[1, '01', 'WaveformChar'], [2, 'IddqTestPoint', 'Name'], [2, '=', 'Operator'],
+          \  [4, 'Timing', 'Block'], [6, 'Stop', 'Statement']])
+    call s:Example(['PatternBurst suite { PatList { run {', ' SignalGroups group;',
+          \ ' Procedures procs;', ' Start first;', '} IddqTestPoint; } }'],
+          \ [[1, 'SignalGroups', 'Block'], [2, 'Procedures', 'Block'],
+          \  [3, 'Start', 'Statement'], [4, 'IddqTestPoint', 'Name']])
+    " Check both sides of a batch boundary and fallback to nested syntax.
+    call s:Example(['Signals {'] + repeat([' pin In; "a;}" Out;'], 31)
+          \ + [' IddqTestPoint[7..0] InOut; // note', ' "x//y" Supply; dummy Pseudo;',
+          \    ' split', ' In { DefaultState U; }', ' Include "extra.stil" IfNeed Signals;',
+          \    ' last Out;', '}', 'Timing { }'],
+          \ [[31, 'pin', 'Name'], [31, 'a;', 'String'], [31, 'Out', 'Type'],
+          \  [32, 'Iddq', 'Name'], [32, '..', 'Operator'], [32, '7', 'Number'],
+          \  [32, 'InOut', 'Type'], [32, 'note', 'LineComment'], [33, 'x//', 'String'],
+          \  [33, 'Supply', 'Type'], [33, 'Pseudo', 'Type'], [34, 'split', 'Name'],
+          \  [35, 'DefaultState', 'Property'], [35, 'U;', 'Event'], [36, 'IfNeed', 'Include'],
+          \  [37, 'Out', 'Type'], [39, 'Timing', 'Block']])
+    if g:stil_version == 2023
+      setlocal syntax=stil
+      call s:Example(['Signals { clk In { FreeRunningClock {', " Period '10ns';" . repeat(' ', 48) . '}',
+            \ ' DefaultState D;', '} }', 'Timing { FreeRunningClock { clk {',
+            \ " Period '10ns';" . repeat(' ', 48) . '} }', ' WaveformTable fast {', " Period '20ns'; } }"],
+            \ [[2, 'DefaultState', 'Property'], [2, 'D;', 'Event'], [6, 'WaveformTable', 'Block'],
+            \  [7, '20ns', 'Unit']])
+      call s:Example(['Signals { clk In { FreeRunningClock {', " Period '10ns'; OffState D; "
+            \ . repeat(' ', 48) . 'Gated; } } }', 'SignalGroups {', " clocks = 'clk' { ScanClock; }",
+            \ '}', 'Timing { }'], [[0, 'FreeRunningClock', 'Property'], [1, 'D;', 'Event'],
+            \ [2, 'SignalGroups', 'Block'], [3, 'ScanClock', 'Property'], [5, 'Timing', 'Block']])
+    endif
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A scan or clock list can extend past the syntax column limit.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

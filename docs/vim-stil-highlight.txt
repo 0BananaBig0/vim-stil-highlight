@@ -169,6 +169,9 @@ assignment (clk=P) after a multiline comment even when the
 previous semicolon was hidden. Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.
+Signals and PatList rows that fit on complete lines are replayed in greedy
+runs of up to 32 rows. Rows with attributes, comments that span lines or
+incomplete names use the contextual matches.
 The rules for recovering hidden boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 

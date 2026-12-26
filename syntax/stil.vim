@@ -49,8 +49,6 @@ if get(g:, 'stil_version', 2023) !=# '1999'
   " Signal attributes contain clock fields directly. Timing adds one level
   " for signal references, including names shared with vendor statements.
   syntax keyword stilProperty FreeRunningClock nextgroup=@stilClockList skipwhite skipnl skipempty
-  syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-        \ contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList
   syntax keyword stilProperty Gated containedin=stilClockList
   syntax keyword stilProperty LeadingEdge TrailingEdge containedin=stilClockList
         \ nextgroup=stilExpression skipwhite skipnl skipempty
@@ -112,15 +110,47 @@ syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start
 " Both lists contain names with optional attribute blocks. Skip label and
 " timing searches on each pin or pattern name.
 syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
-syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,stilAttributes,@stilTrivia
+let s:entry = '\%(\h\w*\|"[^"]*"\)\s*\%(\[[0-9. -]*]\s*\)\='
+let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
+" If synmaxcol hid a closing brace, a new block header can restore context.
+" Require the opening brace so references in PatList attributes stay local.
+let s:declarationEnd = ''
+let s:nextDeclaration = ''
+if &l:synmaxcol
+  let s:declarationEnd = ' end=~^\ze\s*\%(Signals\|SignalGroups\|Timing\|Spec\|Selector'
+        \ . '\|PatternExec\|PatternBurst\|PatList\|ScanStructures\|Procedures\|MacroDefs\|Pattern\)\>'
+        \ . s:gap . '\%(' . s:name . s:gap . '\)\={~'
+  " A new group assignment or pin direction can also end an attribute list.
+  let s:nextDeclaration = ' end=~\%#=1^\ze\s*' . s:entry . '\%(==\@!\|' . s:direction . '[;{]\)~'
+endif
+syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
+execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+      \ . s:declarationEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
+" A pin has a direction and a pattern entry has only a name. Batch up to
+" 32 complete lines and leave attributes and split entries to the region.
+let s:line = '\s*\%(' . s:entry . '\%(' . s:direction . '\)\=;\s*\)\{1,32}\%(//.*\)\='
+execute 'syntax match stilDeclarationRows contained transparent keepend ~\%#=1^'
+      \ . s:line . '\%(\n' . s:line . '\)\{0,31}$~ contains=stilDeclarationFields'
+syntax match stilDeclarationFields contained display transparent /^.*$/ contains=@stilDeclarationTokens
+unlet s:line s:entry s:direction
 " A named domain may also be referenced by a simple SignalGroups statement.
-syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/
-      \ matchgroup=NONE end=/[;}]/ contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia
-syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
-      \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia
+execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
+      \ . ' matchgroup=NONE end=/[;}]/' . s:declarationEnd . ' contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia'
+execute 'syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/'
+      \ . s:declarationEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia'
 " FreeRunningClock can introduce another block inside signal attributes.
-syntax region stilAttributes contained transparent start=/{/ end=/}/ contains=TOP containedin=stilAttributes
+execute 'syntax region stilAttributes contained transparent start=/{/ end=/}/'
+      \ . s:declarationEnd . s:nextDeclaration . ' contains=TOP containedin=stilAttributes'
+if get(g:, 'stil_version', 2023) !=# '1999'
+  " Clock fields can give way to a sibling attribute or a timing table.
+  let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(Termination\|DefaultState\|Base\|Alignment'
+        \ . '\|ScanIn\|ScanOut\|ScanClock\|DataBitCount\|WaveformTable\)\>~' : ''
+  execute 'syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+        \ . s:declarationEnd . s:nextDeclaration . s:clockEnd
+        \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList'
+  unlet s:clockEnd
+endif
+unlet s:declarationEnd s:nextDeclaration
 " TestMAX accepts both one mapping per statement and a table of mappings.
 syntax region stilMap contained transparent containedin=stilAttributes matchgroup=stilProperty
       \ start=/\<WFCMap\>/ matchgroup=NONE end=/[;}]/ contains=stilMapTable,stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia

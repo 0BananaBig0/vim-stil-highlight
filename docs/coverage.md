@@ -26,7 +26,7 @@ The vocabulary check found a specialized group for all 115 entries in
 | 11–12 | 73–74 | 79–81 | UserKeywords and UserFunctions lists, calls in expressions | Kept. Arbitrary custom statement names remain identifiers |
 | 13 | 74 | 81 | Ann in declarations, lists and vectors | Kept |
 | 10, 13 | 71–72, 74 | 78–79, 81 | Include, IfNeed and Ann inside ScanChainGroups, Variables, ClockingProcedure and WFCMap | Fixed nested statements. Mapping data keeps its character color |
-| 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept |
+| 14–15 | 74–80 | 81–88 | Directions, Termination, DefaultState, Base, Alignment, scan attributes, DataBitCount and group expressions | Kept. Long signal and group rows are replayed in greedy batches, with nested attributes left to the full rules |
 | 14–15, 18 | — | 81–88, 91–102 | ScanClock, FreeRunningClock, edges, OffState and Gated | Kept in 2023 |
 | 14, 18 | — | 82, 92 | FreeRunningClock on a signal and in Timing with clocks named `Fixed`, `Variables` or `ClockStructures` | Fixed. Clock names retain their identifier color and the fields inside stay visible |
 | 16–17 | 80–83 | 88–91 | PatternExec, PatternBurst, domain names, PatList, Start, Stop | Kept |
@@ -80,6 +80,14 @@ used seven runs each, other rows five. The 9da19c3 syntax file matches
 | 3,000 waveform rows | 101.14 / 0.11 / 12368 | 114.85 / 0.12 / 12380 | 34.56 / 0.04 / 12360 |
 | 100 jumps | 6.65 / 0.02 / 13724 | 7.79 / 0.02 / 13676 | 8.08 / 0.02 / 13628 |
 | 20,000 captures | unsupported | 185.17 / 0.19 / 13848 | 181.53 / 0.19 / 13916 |
+
+The declaration pass adds a greedy run for up to 32 complete signal or
+pattern-list rows. On the pinned synthetic declaration workload, median
+syntax replay was 80.79 ms in the previous revision and 42.83 ms after the
+pass for 20,000 simple signal rows. Quoted rows fell from 146.48 ms to
+46.30 ms. Mixed rows fell from 239.82 ms to 72.03 ms. Nested attribute rows
+remain on the ordinary path because their braces and DefaultState fields
+need context. The benchmark measures Vim syntax replay only.
 
 Batching improves sequential replay but adds lookahead on jumps. These
 measurements cover syntax replay on synthetic buffers. Actual redraw time
