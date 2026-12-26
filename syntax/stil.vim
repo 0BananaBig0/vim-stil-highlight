@@ -78,7 +78,8 @@ let s:groupedInteger = '\%(0[xX]\x\+\%(_\x\+\)*\|\d\+\%(_\d\+\)\+\)'
 execute 'syntax match stilNumber contained display /\%#=1\<' . s:groupedInteger . '\>/'
 syntax match stilUnit display /\%#=1\<\d\+\%(\.\d\+\)\?\%([eE][+-]\?\d\+\)\?[EPTGMkmunpfa]\?\%(Hz\|Ohm\|Cel\|[AFHmsWV]\)\>/
 " A backslash is literal in a quoted STIL name (IEEE 1450-2023 §6.9).
-syntax region stilString start=/"/ end=/"/
+" A name continued from another line may end beyond synmaxcol.
+syntax region stilString start=/"/ end=/"/ end=/^[^"]*"/
 " Prefer a closed name in lists and vectors even if its last quote lies
 " beyond 'synmaxcol'. The region still handles names spanning lines.
 syntax match stilString contained /"[^"]*"/
@@ -175,17 +176,24 @@ let s:listEnd = ''
 let s:cellEnd = ''
 if &l:synmaxcol
   let s:hiddenBrace = s:HiddenTerminator('}')
-  let s:lineEnd = '.*\n\)\@<=~'
+  " A stray */ or *} after a candidate means it may still be inside
+  " a comment or annotation that started on a previous line.
+  let s:plain = '\%([^*/"]*\)\@>'
+  let s:lineEnd = s:plain . s:RepeatBatches('\%("[^"]*"\|/\*.\{-}\*/\)' . s:plain)
+        \ . '\%(//.*\)\=\n\)\@<=~'
   let s:listEnd = ' end=~\%#=1^' . s:HiddenTerminator(';') . s:lineEnd
   let s:cellEnd = ' end=~\%#=1^' . s:hiddenBrace . s:lineEnd
-  unlet s:lineEnd
+  unlet s:lineEnd s:plain
 endif
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<User\%(Keywords\|Functions\)\>/'
       \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
       \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:listEnd . ' contains=@stilNames'
 execute 'syntax region stilCells transparent matchgroup=stilProperty start=/\<ScanCells\>/'
       \ . ' matchgroup=NONE end=/[;}]/' . s:listEnd . s:cellEnd . ' contains=stilCellList,stilScanNames,@stilNames'
+" A restart inside a distant comment or incomplete pattern has no parent
+" list. Release it at a stray comment end or a new block such as V {.
 execute 'syntax region stilCellList contained transparent start=/{/ end=/\ze}/'
+      \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
       \ . s:cellEnd . ' contains=stilScanRecords,@stilNames'
 unlet s:listEnd s:cellEnd
 
@@ -806,11 +814,12 @@ syntax sync match stilRestart grouphere NONE /^\s*ScanLength\s\+\d\+\s*;\s*$/
 " instead be pattern entries or subwaveform references.
 syntax sync match stilRestart grouphere stilDeclarations /^\s*"[^"]*"\s\+\%(In\|Out\|InOut\|Supply\|Pseudo\)\s*;[^{}]*;\s*$/
 " Tessent emits CT-prefixed types and dense runs of escaped indexed cells.
-" Only consume complete records so a closing brace outside a name or
-" trailing comment prevents a restart in the list.
-execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^\s*\%(!\s*\)\="[^"]*"\s\+CT\w\+\s*;'
-      \ . s:RepeatBatches('\s*' . s:record) . s:padding . '\%(//.*\)\=$~'
-unlet s:padding s:record
+" One apparent record may be the last two names in an IEEE list. Require
+" another typed row, and never restart across an actual closing brace.
+let s:typed = '\s*\%(!\s*\)\="[^"]*"\s\+CT\w\+\s*;'
+execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^' . s:typed
+      \ . s:RepeatBatches('\s*' . s:record) . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@=~'
+unlet s:padding s:record s:typed
 syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*\%("\\[^"]*\] "\s*;\s*\)\{2}"\\[^{}]*;\s*$/
 
 highlight default link stilBlock Structure

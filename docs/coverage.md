@@ -164,6 +164,10 @@ Greedy replay groups up to 32 complete scan lines. A semicolon ends
 an IEEE list. In a braced list the shortcut accepts up to 32 quoted
 records per line. Visible text still uses the existing token groups.
 Incomplete records, annotations and block comments use the full rules.
+The CT restart requires two consecutive typed rows. A single apparent
+record could be two names at the end of an IEEE list. Repeated lookalikes
+in distant comments can still mislead Vim until it reaches the comment
+end or the next vector block.
 The recovery check inspects the preceding line and adds no file access.
 A comparison of 206,452 visible character positions across both modes
 and column limits 0, 26, 48 and 3000 matched unlimited replay at 8f59796.
@@ -180,26 +184,26 @@ default synchronization. Cells show median syntax ms / wall s / peak KiB.
 
 | Workload | 8f59796 | Scan fixes |
 |---|---:|---:|
-| 20,000 vectors | 65.22 / 0.08 / 13724 | 64.62 / 0.08 / 13736 |
-| 20,000 wrapped vectors | 97.94 / 0.11 / 15396 | 97.51 / 0.11 / 15364 |
-| 3,000 waveform rows | 39.27 / 0.05 / 12492 | 41.20 / 0.05 / 12536 |
-| 100 vector jumps | 9.77 / 0.02 / 13660 | 9.96 / 0.02 / 13644 |
-| 20,000 captures | 62.46 / 0.08 / 13792 | 59.80 / 0.07 / 13868 |
-| 20,000 quoted vectors | 87.96 / 0.10 / 13864 | 87.48 / 0.10 / 13840 |
-| 20,000 quoted captures | 84.72 / 0.10 / 14260 | 83.50 / 0.10 / 14336 |
-| 10,000 vectors with block comments | 32.68 / 0.05 / 12620 | 33.74 / 0.05 / 12732 |
-| 10,000 vectors with trailing comments | 29.77 / 0.04 / 12636 | 30.31 / 0.04 / 12592 |
-| Typed cells | 113.65 / 0.13 / 13344 | 48.08 / 0.06 / 13364 |
-| Three records | 246.19 / 0.26 / 14092 | 71.99 / 0.08 / 13996 |
-| Quoted pairs | 314.45 / 0.33 / 13504 | 60.84 / 0.08 / 13292 |
-| Commented records | 156.47 / 0.17 / 13400 | 53.74 / 0.07 / 13280 |
-| Quoted IEEE cells | 210.36 / 0.23 / 13464 | 57.48 / 0.07 / 13416 |
-| Bare IEEE cells | 48.01 / 0.06 / 13428 | 47.69 / 0.06 / 13424 |
-| 100 scan jumps | 336.26 / 0.35 / 13348 | 8.05 / 0.02 / 13460 |
+| 20,000 vectors | 58.80 / 0.07 / 13692 | 59.46 / 0.07 / 13616 |
+| 20,000 wrapped vectors | 88.96 / 0.10 / 15340 | 90.47 / 0.10 / 15360 |
+| 3,000 waveform rows | 35.74 / 0.05 / 12612 | 36.17 / 0.04 / 12476 |
+| 100 vector jumps | 8.78 / 0.02 / 13744 | 8.64 / 0.02 / 13652 |
+| 20,000 captures | 55.92 / 0.07 / 13756 | 56.15 / 0.07 / 13852 |
+| 20,000 quoted vectors | 77.88 / 0.09 / 13880 | 77.36 / 0.09 / 13860 |
+| 20,000 quoted captures | 74.38 / 0.09 / 14352 | 75.09 / 0.09 / 14436 |
+| 10,000 vectors with block comments | 30.03 / 0.04 / 12604 | 30.43 / 0.04 / 12600 |
+| 10,000 vectors with trailing comments | 26.93 / 0.04 / 12616 | 27.03 / 0.04 / 12676 |
+| Typed cells | 99.99 / 0.11 / 13352 | 44.44 / 0.06 / 13424 |
+| Three records | 218.98 / 0.23 / 14044 | 63.19 / 0.07 / 14068 |
+| Quoted pairs | 276.89 / 0.29 / 13388 | 55.77 / 0.07 / 13312 |
+| Commented records | 143.10 / 0.16 / 13452 | 48.51 / 0.06 / 13452 |
+| Quoted IEEE cells | 189.29 / 0.20 / 13344 | 53.65 / 0.06 / 13392 |
+| Bare IEEE cells | 45.02 / 0.06 / 13508 | 44.41 / 0.06 / 13428 |
+| 100 scan jumps | 305.40 / 0.32 / 13348 | 7.26 / 0.02 / 13400 |
 
-Quoted scan rows took 58–81% less replay time and the scan jumps took
+Quoted scan rows took 56–80% less replay time and the scan jumps took
 98% less. The small differences for bare cells and ordinary vectors
-varied across runs. Waveform replay took 4.9% longer in this run.
+varied across runs. Wrapped vectors took 1.7% longer in this run.
 
 ### Examples from the local guides
 

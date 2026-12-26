@@ -882,9 +882,21 @@ for g:stil_version in [1999, 2023]
     call s:Example(['ScanCells {', ' ANN {* note', repeat('x', 70) . ' *}',
           \ ' "last" IddqTestPoint;', '} ScanOut so;'],
           \ [[2, 'xx', 'Annotation'], [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
+    for [start, finish, role] in [['/* note', '*/', 'BlockComment'], ['ANN {* note', '*}', 'Annotation']]
+      call s:Example(['ScanCells {', start, repeat('x', 70) . ' } ' . finish,
+            \ ' "last" IddqTestPoint;', '} ScanOut so;'],
+            \ [[2, 'xx', role], [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
+    endfor
+    call s:Example(['ScanCells /* note', repeat('x', 70) . ' ; */', 'IddqTestPoint;', 'ScanOut so;'],
+          \ [[1, 'xx', 'BlockComment'], [2, 'IddqTestPoint', 'Name'], [3, 'ScanOut', 'Property']])
     call s:Example(['ScanCells {', repeat('"ff" CT1; ', 8) . '} ScanOut so;',
           \ 'ScanIn si;', 'ScanInversion 0;', '}'],
           \ [[2, 'ScanIn', 'Property'], [3, 'ScanInversion', 'Property']])
+    call s:Example(['ScanCells {', repeat('"ff" CT1; ', 8) . '} ScanOut "a*/b";',
+          \ 'ScanIn si;', '}'], [[2, 'ScanIn', 'Property']])
+    call s:Example(['ScanCells {', ' "first', repeat('x', 70) . '}" CT1;',
+          \ ' "last" IddqTestPoint;', '} ScanOut so;'],
+          \ [[2, 'xx', 'String'], [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
     call s:Example(['ScanCells {'] + repeat([' ! "a//}" CT1; "b" "FD1"; // TODO'], 33)
           \ + [' ANN {* marker *}', ' Include "cells";', ' "chip', ' part" CT2;', '} ScanOut so;'],
           \ [[1, '!', 'Operator'], [2, '//}', 'String'], [31, 'CT1', 'Name'],
@@ -1794,6 +1806,24 @@ for row in [' "a" CTSIQ;', ' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\
   call s:Check(line('$') - 11, 'ScanOut', 'Property')
   setlocal syntax=stil
   call s:Check(line('$'), 'LH', 'Data')
+endfor
+" A single typed-looking row can end an ordinary list of two names.
+for keyword in ['ScanCells', 'ScanMasterClock']
+  call append('$', ['ScanStructures { ScanChain chain {', 'ScanLength 2;', keyword,
+        \ '"a" CT1; // tail'] + repeat(['// gap'], 10) + ['ScanSlaveClock c;', 'ScanInversion 0;', '} }'])
+  setlocal syntax=stil
+  call s:Check(line('$') - 2, 'ScanSlaveClock', 'Property')
+  call s:Check(line('$') - 1, 'ScanInversion', 'Property')
+endfor
+" A cold restart can mistake distant comment text or an incomplete
+" pattern for cell records. Resume normal syntax at the next boundary.
+for [start, finish] in [['/*', '*/'], ['Pattern p {', '']]
+  call append('$', [start] + repeat([' "a" CT1; // tail'], 1200)
+        \ + [finish, 'V { pin=LH; }', 'Stop;'])
+  setlocal syntax=stil
+  call synID(line('$') - 3, 3, 1)
+  call s:Check(line('$') - 1, 'V', 'Statement')
+  call s:Check(line('$') - 1, 'LH', 'Data')
 endfor
 " Two quoted names can be pattern entries or subwaveform references.
 for g:stil_version in [1999, 2023]
