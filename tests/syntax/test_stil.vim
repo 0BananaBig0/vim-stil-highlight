@@ -1219,6 +1219,31 @@ for g:stil_version in [1999, 2023]
         \  [4, 's;', 'Event'], [4, 'Stop', 'Statement']])
 endfor
 
+" A leading Tessent annotation must not hide the cell definition.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanCellType ff { Ann {* pin *} ANN /* tag */ {* Pattern:0 *}',
+        \ '  CellIn si; CellOut so; } Stop;',
+        \ 'Signals { ANN In; ScanCellType Out; CellIn In; }'],
+        \ [[0, 'ScanCellType', 'Block'], [0, 'ANN', 'Statement'], [0, 'Pattern', 'Annotation'],
+        \  [1, 'CellIn', 'Property'], [1, 'CellOut', 'Property'], [1, 'Stop', 'Statement'],
+        \  [2, 'ANN', 'Name'], [2, 'ScanCellType', 'Name'], [2, 'CellIn', 'Name']])
+endfor
+
+" The 1999 reserved-word table omits D and the lower-case event codes.
+let g:stil_version = 1999
+setlocal syntax=stil
+for code in split('D h l t v x')
+  call s:Example(['Waveforms { pin { 01 { ''0ns'' \r2 /* repeat */ ' . code . '[#];',
+        \ '  ''1ns'' ' . code . '.pulse; ''2ns'' ' . code . '/U[0];',
+        \ '  ''3ns'' \r2 ' . code . '; ''4ns'' ' . code . '[0]; } } }',
+        \ 'SubWaveforms { pulse: Duration ''1ns'' { ''0ns'' ' . code . '[0]; } }',
+        \ 'V { pin=\r2 ' . code . '; }'],
+        \ [[0, code . '[#]', 'Name'], [1, code . '.', 'Name'], [1, code . '/', 'Event'],
+        \  [2, code . ';', 'Name'], [2, code . '[0]', 'Event'],
+        \  [3, code . '[0]', 'Event'], [4, code . ';', 'Data']])
+endfor
+
 " Inside a SubWaveforms definition, indices still select events.
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil

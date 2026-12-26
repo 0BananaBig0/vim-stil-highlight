@@ -163,7 +163,7 @@ syntax region stilCellList contained transparent start=/{/ end=/\ze}/ contains=@
 
 " A jump may resume at a vector in an earlier procedure, losing the list
 " opener. A pattern statement inside the next block identifies a routine.
-let s:notes = '\%(Ann\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
+let s:notes = '\%(A\%(nn\|NN\)\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 let s:extension = s:gap . '{\%(' . s:gap . s:notes
       \ . '\%([VCW]\|Vector\|Condition\|WaveformTable\|Call\|Macro\|Shift\|ShiftMultiple\|Loop\|MatchLoop\|Goto\|Stop\|BreakPoint\)\>\)\@!'
 let s:domain = '\%(' . s:gap . s:name . '\)\=' . s:extension
@@ -488,6 +488,15 @@ unlet s:event
 let s:substitute = '\<\%([SsEe]\|CompareSubstitute\%(Window\)\=\)\>'
 execute 'syntax match stilSubwaveRef contained transparent ~\%#=1' . s:substitute . '\ze'
       \ . s:boundedGap . '[[.]~ contains=stilName'
+" Only 1999 allows these unquoted names. A repeat or dot disambiguates
+" them, but a lone numeric index can still select an event.
+if get(g:, 'stil_version', 2023) ==# '1999'
+  let s:legacy = '\<[Dhltvx]\>'
+  execute 'syntax match stilSubwaveRef contained transparent ~\%#=1' . s:legacy . '\ze'
+        \ . s:boundedGap . '\.~ contains=stilName'
+  let s:substitute = '\%(' . s:substitute . '\|' . s:legacy . '\)'
+  unlet s:legacy
+endif
 " Labels such as DATA: take precedence over a sequence of event characters.
 execute 'syntax match stilLabel ~\%#=1' . s:boundedName . '\ze' . s:boundedGap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
