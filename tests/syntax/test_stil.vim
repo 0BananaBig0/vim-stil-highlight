@@ -851,6 +851,52 @@ endfor
 call s:Example(['V { data=', 'Ann; clk=P; }', 'V { data=', 'Include; }'],
       \ [[1, 'Ann', 'Data'], [1, 'clk', 'Name'], [3, 'Include', 'Data']])
 
+" A scan or clock list can extend past the syntax column limit.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    for keyword in ['ScanCells', 'ScanMasterClock', 'ScanSlaveClock']
+      call s:Example([keyword . ' ' . repeat('"p;q" ', 12) . 'last; // done', 'ScanIn si;',
+            \ keyword, '  ' . repeat('clk ', 20) . '; /* ; */', 'ScanOut so;'],
+            \ [[0, 'p;q', 'String'], [1, 'ScanIn', 'Property'], [3, 'clk', 'Name'],
+            \  [4, 'ScanOut', 'Property']])
+      call s:Example([keyword . ' ' . repeat('clk ', 18) . '"p;" /* ; */ // ;',
+            \ 'IddqTestPoint;', 'ScanInversion 1;'],
+            \ [[1, 'IddqTestPoint', 'Name'], [2, 'ScanInversion', 'Property']])
+    endfor
+    call s:Example(['ScanLength 20; ScanCells ! ' . repeat('ff ', 20) . ';',
+          \ 'ScanIn si;'], [[0, '!', 'Operator'], [1, 'ScanIn', 'Property']])
+    for head in [['ScanCells { '], ['ScanCells {', ' "first" CT1;', ' ']]
+      setlocal syntax=stil
+      let records = repeat('"a;}" CTSIQ; ', 8)
+      call s:Example(head[:-2] + [head[-1] . records . '} // end', 'ScanOut so;', '}'],
+            \ [[len(head) - 1, 'a;}', 'String'], [len(head), 'ScanOut', 'Property']])
+      call s:Example(head[:-2] + [head[-1] . records . '/* } */ // }',
+            \ ' "last" IddqTestPoint;', '} ScanOut so;'],
+            \ [[len(head), 'IddqTestPoint', 'Name'], [len(head) + 1, 'ScanOut', 'Property']])
+    endfor
+    call s:Example(['ScanCells {', ' "a" CT1; ANN {* ' . repeat('x', 70) . ' *}',
+          \ ' "last" IddqTestPoint;', '} ScanOut so;'],
+          \ [[1, 'ANN', 'Statement'], [2, 'IddqTestPoint', 'Name'], [3, 'ScanOut', 'Property']])
+    call s:Example(['ScanCells {', ' ANN {* note', repeat('x', 70) . ' *}',
+          \ ' "last" IddqTestPoint;', '} ScanOut so;'],
+          \ [[2, 'xx', 'Annotation'], [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
+    call s:Example(['ScanCells {', repeat('"ff" CT1; ', 8) . '} ScanOut so;',
+          \ 'ScanIn si;', 'ScanInversion 0;', '}'],
+          \ [[2, 'ScanIn', 'Property'], [3, 'ScanInversion', 'Property']])
+    call s:Example(['ScanCells {'] + repeat([' ! "a//}" CT1; "b" "FD1"; // TODO'], 33)
+          \ + [' ANN {* marker *}', ' Include "cells";', ' "chip', ' part" CT2;', '} ScanOut so;'],
+          \ [[1, '!', 'Operator'], [2, '//}', 'String'], [31, 'CT1', 'Name'],
+          \  [32, 'FD1', 'String'], [33, 'TODO', 'Todo'], [34, 'ANN', 'Statement'],
+          \  [35, 'Include', 'Include'], [37, 'part', 'String'], [38, 'ScanOut', 'Property']])
+    call s:Example(['ScanCells'] + repeat([' a ! "b;" c'], 33) + [' ! last;', 'ScanOut so;'],
+          \ [[1, '!', 'Operator'], [32, 'b;', 'String'], [33, 'c', 'Name'],
+          \  [34, 'last', 'Name'], [35, 'ScanOut', 'Property']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A hidden quote must end the expression before the next statement.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
@@ -1736,13 +1782,16 @@ setlocal syntax=stil
 call s:Check(line('$') - 1, 'Out', 'Type')
 call assert_true(index(map(synstack(line('$') - 1, 3), 'synIDattr(v:val, "name")'), 'stilDeclarations') >= 0)
 
-for row in [' "a" CTSIQ;', ' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\ff[0] " ;']
+for row in [' "a" CTSIQ;', ' "a" CTSIQ; "b"; "c";', ' "\ff[2] " ; "\ff[1] " ; "\ff[0] " ;',
+      \ ' "a" CTSIQ; // cell }', ' "a" CTSIQ; /* cell } */', ' ! "a" CTSIQ;',
+      \ ' "a" CTSIQ; ! "b}" CT2; // tail']
   call append('$', ['ScanCells {'] + repeat([row], 1200)
-        \ + [' "last" IddqTestPoint;', row . ' } ScanOut so;']
+        \ + [' "last" IddqTestPoint;', substitute(row, '//.*$', '', '') . ' } ScanOut so;']
         \ + repeat(['// gap'], 10) + ['V { pin=LH; }'])
   setlocal syntax=stil
   call s:Check(line('$') - 12, 'last', 'String')
   call s:Check(line('$') - 12, 'Iddq', 'Name')
+  call s:Check(line('$') - 11, 'ScanOut', 'Property')
   setlocal syntax=stil
   call s:Check(line('$'), 'LH', 'Data')
 endfor

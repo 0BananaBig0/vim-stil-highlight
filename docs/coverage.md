@@ -152,6 +152,55 @@ cases. Replay time fell 89% with block comments and 74% with line comments.
 | 10,000 vectors with block comments | 293.95 / 0.30 / 12620 | 32.83 / 0.04 / 12620 |
 | 10,000 vectors with trailing comments | 115.83 / 0.13 / 12512 | 29.58 / 0.04 / 12708 |
 
+### Scan lists against 8f59796
+
+| Rule | Evidence | Result in both editions |
+|---|---|---|
+| Terminate ScanCells, ScanMasterClock and ScanSlaveClock at a semicolon | 1999 §§20.1–2, pp. 98–99 and 2023 §§20.2–3, pp. 106–107 | Fixed the following property when the semicolon is past the column limit. Quoted semicolons, inversion marks and comments retain their roles. |
+| End a braced list at its closing brace | Tessent compatibility fixtures and STARC SSTAG PDF p. 143 | Fixed the property after a long record line. Braces inside quoted names, comments, Ann and ANN do not end the tested lists. STARC illustrates the Design 2005 extension. Neither base edition requires a braced list. |
+| Recover a cell type on a cold jump | Tessent CT-prefixed fixtures, with comment forms from 1999 §6.5, p. 58 and 2023 §6.6, p. 65 | Fixed jumps into 1,200-row lists with inversions, multiple records or trailing comments. Plain quoted pairs alone remain ambiguous beyond the synchronization window. |
+
+Greedy replay groups up to 32 complete scan lines. A semicolon ends
+an IEEE list. In a braced list the shortcut accepts up to 32 quoted
+records per line. Visible text still uses the existing token groups.
+Incomplete records, annotations and block comments use the full rules.
+The recovery check inspects the preceding line and adds no file access.
+A comparison of 206,452 visible character positions across both modes
+and column limits 0, 26, 48 and 3000 matched unlimited replay at 8f59796.
+
+Use the same pinned Vim setup as above, with 21 pairs for plain vectors
+and both jump cases and 15 otherwise. For each scan workload, repeat
+20,000 rows between `ScanCells {` and `} ScanOut so;` and check column 3
+of the last line for a property. Use `"a" CTSIQ;`, `"a" CT1; "b" CT2; "c" CT3;`,
+`"a" "FD1"; "b" "FD2";` and `"a" CT1; // note`, respectively. For IEEE
+lists use `ScanCells` and `; ScanOut so;` around `"a" "b" ! "c"` or
+`foo bar ! baz`. For scan jumps use the commented records and check CT1
+at column 5 of row `2 + (n * 7919) % 19999` for n from 0 to 99 with
+default synchronization. Cells show median syntax ms / wall s / peak KiB.
+
+| Workload | 8f59796 | Scan fixes |
+|---|---:|---:|
+| 20,000 vectors | 65.22 / 0.08 / 13724 | 64.62 / 0.08 / 13736 |
+| 20,000 wrapped vectors | 97.94 / 0.11 / 15396 | 97.51 / 0.11 / 15364 |
+| 3,000 waveform rows | 39.27 / 0.05 / 12492 | 41.20 / 0.05 / 12536 |
+| 100 vector jumps | 9.77 / 0.02 / 13660 | 9.96 / 0.02 / 13644 |
+| 20,000 captures | 62.46 / 0.08 / 13792 | 59.80 / 0.07 / 13868 |
+| 20,000 quoted vectors | 87.96 / 0.10 / 13864 | 87.48 / 0.10 / 13840 |
+| 20,000 quoted captures | 84.72 / 0.10 / 14260 | 83.50 / 0.10 / 14336 |
+| 10,000 vectors with block comments | 32.68 / 0.05 / 12620 | 33.74 / 0.05 / 12732 |
+| 10,000 vectors with trailing comments | 29.77 / 0.04 / 12636 | 30.31 / 0.04 / 12592 |
+| Typed cells | 113.65 / 0.13 / 13344 | 48.08 / 0.06 / 13364 |
+| Three records | 246.19 / 0.26 / 14092 | 71.99 / 0.08 / 13996 |
+| Quoted pairs | 314.45 / 0.33 / 13504 | 60.84 / 0.08 / 13292 |
+| Commented records | 156.47 / 0.17 / 13400 | 53.74 / 0.07 / 13280 |
+| Quoted IEEE cells | 210.36 / 0.23 / 13464 | 57.48 / 0.07 / 13416 |
+| Bare IEEE cells | 48.01 / 0.06 / 13428 | 47.69 / 0.06 / 13424 |
+| 100 scan jumps | 336.26 / 0.35 / 13348 | 8.05 / 0.02 / 13460 |
+
+Quoted scan rows took 58–81% less replay time and the scan jumps took
+98% less. The small differences for bare cells and ordinary vectors
+varied across runs. Waveform replay took 4.9% longer in this run.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
