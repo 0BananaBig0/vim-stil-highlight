@@ -548,7 +548,7 @@ syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{
       \ contains=@stilWaveItems,stilWaveRow
 " A complete row of numeric times and simple events carries no state.
 " Skip the individual searches until Vim displays the row.
-syntax match stilWaveRow contained transparent keepend +\%#=1^\%(\s*'[0-9a-zA-Z.]*'[][a-zA-Z0-9_ \t.\\#?/]*;\)\{1,32}\s*$+
+syntax match stilWaveRow contained transparent keepend +\%#=1^\%(.*//\)\@!\%(\s*'[0-9a-zA-Z.]*'[][a-zA-Z0-9_ \t.\\#?/]*;\)\{1,32}\s*$+
       \ contains=stilWaveFields
 syntax match stilWaveFields contained display transparent /^.*$/ contains=@stilWaveItems
 
@@ -564,15 +564,21 @@ execute 'syntax match stilCallTarget contained transparent #' . s:name . '#'
 " only the preceding line, ignoring braces in names, comments and notes.
 let s:recover = ''
 let s:vectorEnd = ''
+let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
 if &l:synmaxcol
   let s:text = '\%([^{}"/]*\)\@>'
   let s:part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!\|\%<' . &l:synmaxcol . 'c}\)'
   let s:prefix = '\%(\s*\*/\)\=' . s:text . s:RepeatBatches(s:part . s:text)
-  let s:closed = '\%(^' . s:prefix . '\%>' . &l:synmaxcol . 'c}\%(\s*}\)\=\s*\%(//.*\)\=\n\)\@<=~'
+  let s:closed = '\%(^' . s:prefix . '\%>' . &l:synmaxcol . 'c}\%(\s*}\)\='
+        \ . s:padding . '\%(//.*\)\=\n\)\@<=~'
   let s:recover = ' end=~\%#=1^' . s:closed
-  " A following assignment means only the inner data block ended.
-  let s:vectorEnd = ' end=~\%#=1^\%(\s*\%(@\|\%(\h\w*\|"[^"]*"\)\s*\%([.=[]\|:=\)\)\)\@!' . s:closed
-  unlet s:text s:part s:prefix s:closed
+  " A following pin keeps the vector open. Exclude statement openers
+  " before treating a brace as the start of another multi-bit value.
+  let s:statement = '\%([VCF]\|Vector\|Condition\|Fixed\|Cap\|ObserveValue\|Shift\|ShiftMultiple\|BreakPoint\|LoopData\)\>'
+  let s:pin = '\%(' . s:statement . s:padding . '{\)\@!\%(\h\%(\w*\)\@>\|"[^"]*"\)'
+        \ . s:padding . '\%([.=[]\|:=\|{\*\@!\)'
+  let s:vectorEnd = ' end=~\%#=1^\%(' . s:padding . '\%(@\|' . s:pin . '\)\)\@!' . s:closed
+  unlet s:text s:part s:prefix s:closed s:statement s:pin
 endif
 execute 'syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:vectorEnd
       \ . ' contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,stilIntegerAssignment,'
@@ -632,7 +638,6 @@ execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimi
 " Check the punctuation after the name, skipping comments. Consume long
 " alphanumeric data once when the previous semicolon was beyond synmaxcol.
 " Keep the check on this line and skip each complete comment once.
-let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
 execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
       \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
       \ . ' end=~\%#=1^\ze' . s:padding . '\%(["''@]\|\h\%(\w*\)\@>'

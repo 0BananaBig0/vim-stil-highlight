@@ -897,6 +897,17 @@ for g:stil_version in [1999, 2023]
           \ ' next=H; } Stop;'], [[3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
     call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } // end',
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
+    call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* end } */',
+          \ 'Stop;'], [[3, 'Stop', 'Statement']])
+    for next_pin in [' /* note */ next=H;', ' next /* note */ =H;', ' next { H; }']
+      setlocal syntax=stil
+      call s:Example(['V {', ' bus { ' . repeat('0', 80) . '; }', next_pin . ' } Stop;'],
+            \ [[2, 'next', 'Name'], [2, 'H;', 'Data'], [2, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; }',
+          \ 'V { pin=H; } Stop;'], [[3, 'V', 'Statement'], [3, 'H;', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V {', ' bus { ' . repeat('0', 80) . '; }', ' Fixed=H; } Stop;'],
+          \ [[2, 'Fixed', 'Name'], [2, 'H;', 'Data'], [2, 'Stop', 'Statement']])
     for [head, body, tail] in [['Call load {', ' i := (', '); }'],
           \ ['Macro send {', ' count := ', '; }'], ['V { pin=', ' ', '; }']]
       setlocal syntax=stil
@@ -1293,6 +1304,8 @@ endfor
 " The 1999 reserved-word table omits D and the lower-case event codes.
 let g:stil_version = 1999
 setlocal syntax=stil
+call s:Example(['Waveforms { pin { 01 {', '''1ns'' \r2 // name;', 'x[0];', '} } }'],
+      \ [[1, 'name', 'LineComment'], [2, 'x[', 'Name']])
 for code in split('D h l t v x')
   call s:Example(['Waveforms { pin { 01 { ''0ns'' \r2 /* repeat */ ' . code . '[#];',
         \ '  ''1ns'' ' . code . '.pulse; ''2ns'' ' . code . '/U[0];',
@@ -1307,6 +1320,11 @@ endfor
 " Replay simple timing rows next to a split event list and a label.
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil
+  " A semicolon inside a line comment cannot finish the event list.
+  call s:Example(['Waveforms { pin { 01 {', "  '1ns' D / // compare;", '  S[0];',
+        \ '  ''2ns'' \r2 // name;', '  s[0];', '} } } Stop;'],
+        \ [[1, 'compare', 'LineComment'], [2, 'S[', 'Event'], [3, 'name', 'LineComment'],
+        \  [4, 's[', 'Name'], [5, 'Stop', 'Statement']])
   call s:Example(['Waveforms { pin { 01 {', '  ''2ns'' \r4 pulse[#]; ''5ns'' D/U;',
         \ "  '6ns' h/ /* compare */", '  l;', "  mark: '7ns' E/e; } } } Stop;"],
         \ [[1, '2ns', 'Unit'], [1, '\r4', 'Flag'], [1, 'pulse', 'Name'], [1, '#', 'Substitution'],

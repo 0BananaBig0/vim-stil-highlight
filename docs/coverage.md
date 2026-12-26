@@ -75,11 +75,11 @@ used seven runs each, other rows five. The 9da19c3 syntax file matches
 
 | Workload | d2e5610 | 9da19c3 | Audited version |
 |---|---:|---:|---:|
-| 20,000 vectors | 75.90 / 0.08 / 13648 | 86.02 / 0.09 / 13652 | 53.11 / 0.06 / 13688 |
-| 20,000 wrapped vectors | 105.71 / 0.12 / 15212 | 119.43 / 0.13 / 15396 | 83.18 / 0.10 / 15364 |
-| 3,000 waveform rows | 100.90 / 0.11 / 12348 | 116.39 / 0.13 / 12400 | 32.81 / 0.04 / 12304 |
-| 100 jumps | 6.91 / 0.01 / 13740 | 7.56 / 0.02 / 13624 | 8.16 / 0.02 / 13660 |
-| 20,000 captures | unsupported | 184.05 / 0.19 / 13840 | 183.72 / 0.19 / 13728 |
+| 20,000 vectors | 78.49 / 0.09 / 13648 | 89.50 / 0.10 / 13724 | 53.66 / 0.06 / 13612 |
+| 20,000 wrapped vectors | 107.96 / 0.12 / 15328 | 120.14 / 0.13 / 15316 | 83.37 / 0.09 / 15356 |
+| 3,000 waveform rows | 101.14 / 0.11 / 12368 | 114.85 / 0.12 / 12380 | 34.56 / 0.04 / 12360 |
+| 100 jumps | 6.65 / 0.02 / 13724 | 7.79 / 0.02 / 13676 | 8.08 / 0.02 / 13628 |
+| 20,000 captures | unsupported | 185.17 / 0.19 / 13848 | 181.53 / 0.19 / 13916 |
 
 Batching improves sequential replay but adds lookahead on jumps. These
 measurements cover syntax replay on synthetic buffers. Actual redraw time
@@ -231,7 +231,7 @@ rules to preserve operand boundaries. These checks leave `synmaxcol` unchanged.
 Reload with `:setlocal syntax=stil` after changing that limit so the
 recovery rule uses the new column. For longer continuations Vim checks
 the preceding line for a hidden closing brace, optionally followed by a
-second brace or a line comment. A following assignment can keep the outer
+second brace or trailing comments. A following assignment can keep the outer
 vector open. Complex splits, such as a hidden brace followed by another
 statement on the same line, can still hide delimiters from Vim.
 
