@@ -445,12 +445,17 @@ syntax region stilRelationList contained transparent start=/["A-Za-z_]/ end=/;/ 
       \ contains=@stilNames
 
 " ScanCellType is also a legal base-language name. Look for the cell fields
-" after any leading annotations before treating the block as an extension.
+" after any leading annotations and Include statements (clause 10).
+let s:cellInclude = 'Include\>' . s:gap . '"\_[^"]*"' . s:gap
+      \ . '\%(\.' . s:gap . '"\_[^"]*"' . s:gap . '\)*'
+      \ . '\%(IfNeed\>' . s:gap . '\h\w*' . s:gap . '\)\=;'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
+      \ . '\%(' . s:cellInclude . s:gap . s:notes . '\)*'
       \ . '\%(\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!\|[Ii]f\>' . s:gap . '(\)'
       \ . '# matchgroup=NONE end=#}#'
       \ . ' contains=stilName,stilNumber,stilString,stilOperator,@stilTrivia'
+unlet s:cellInclude
 execute 'syntax match stilStatement contained containedin=stilCell #\<[Ii]f\>\ze' . s:gap . '(#'
       \ . ' nextgroup=@stilFormula skipwhite skipnl skipempty'
 syntax keyword stilProperty contained containedin=stilCell CellIn CellOut
@@ -504,7 +509,8 @@ syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipw
 syntax cluster stilExprTokens contains=@stilNames,stilUnit,stilOperator,stilFunction,stilQualifier
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
       \ contains=@stilExprTokens nextgroup=@stilEvent skipwhite skipnl skipempty
-" A Waveforms time can introduce either an event or a subwaveform reference.
+" Let the Waveforms parent choose what follows the expression. A signal
+" can have a waveform name, while a time can have an event or reference.
 syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/ contains=@stilExprTokens
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
@@ -524,7 +530,7 @@ endfor
 unlet s:body
 syntax cluster stilCount add=stilReference,stilFormula,stilNumber
 syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilMapping,@stilTrivia
+      \ contains=stilName,stilString,stilNumber,stilOperator,stilWaveTime,stilMapping,@stilTrivia
 syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilWaveformChar,stilWaveInherit,stilEvents,@stilTrivia
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
@@ -590,11 +596,6 @@ syntax cluster stilVector add=stilFlatVector
 " Consume each run once, including on unfinished vectors. Braces and
 " comment markers inside a quoted signal name are ordinary characters.
 let s:run = '\%([][A-Za-z0-9_=; \t.#%-]*\)\@>'
-" Consecutive simple DAC captures bypass the full statement search.
-" Other Cap forms use the regular vector rules, including wrapped rows.
-syntax keyword stilStatement contained Cap
-execute 'syntax match stilCapture transparent keepend ~\%#=1\<Cap\>\s*{' . s:run . '}~'
-      \ . ' contains=stilStatement,stilFlatContents nextgroup=stilCapture skipwhite skipnl skipempty'
 " Only accept quotes introducing a pin so Include keeps its IfNeed context.
 " Readbacks and event overrides need the complete assignment on both rows.
 let s:row = s:run . s:RepeatBatches('\%(\\[wmjrlhd]\|"[^"]*"\%(\s*\%(\n\s*\)\=[.=[]\)\@=\)' . s:run)
@@ -604,16 +605,22 @@ let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'
 " Batch up to 16 vectors on replay. A hidden brace must end the batch
 " so keepend resets the visible assignment before the next statement.
 let s:visible = &l:synmaxcol ? '\%<' . &l:synmaxcol . 'c' : ''
-let s:next = s:visible . '}\s*\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:run . '\%(\n}\@!' . s:run . '\)\='
+let s:next = s:visible . '}\s*\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:row . '\%(\n}\@!' . s:run . '\)\='
 execute 'syntax match stilFlatVector contained transparent keepend /\%#=1{\%('
       \ . s:row . '\%(\n}\@!' . s:row . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}}/'
       \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart'
+" Keep DAC captures separate so ordinary vectors do not search for Cap.
+syntax keyword stilStatement contained Cap
+let s:next = s:visible . '}\s*\n\s*Cap\>\s*{' . s:row
+execute 'syntax match stilCapture transparent keepend ~\%#=1\<Cap\>\s*{' . s:row . '\%(' . s:next . '\)\{0,15}}~'
+      \ . ' contains=stilCaptureStart,stilFlatContents nextgroup=stilCapture skipwhite skipnl skipempty'
 unlet s:next s:visible
 syntax region stilFlatContents contained display transparent start=/^\ze[^{;]/
       \ matchgroup=stilOperator start=/^;/
       \ matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail
 syntax match stilVectorStart contained display transparent /^\s*\%([VC]\|Vector\|Condition\)\ze\s*{/ contains=stilStatement
+syntax match stilCaptureStart contained display transparent /\s*\<Cap\>\ze\s*{/ contains=stilStatement
 " End the first row's visible state even if Vim skipped an assignment
 " operator or semicolon. The next row can begin with data or a new pin.
 execute 'syntax match stilFlatHead contained display transparent keepend ~\%#=1{'

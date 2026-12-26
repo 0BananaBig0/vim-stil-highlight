@@ -1275,6 +1275,37 @@ for g:stil_version in [1999, 2023]
         \  [6, 'CompareSubstitute', 'Data'], [6, 'Stop', 'Statement']])
 endfor
 
+" IEEE 1450-1999 Tables 9–12 and 2023 Tables 28–31, including both
+" CompareUnknown spellings. Check each side of an event separator.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  for [code, event] in items({
+        \ 'D': 'ForceDown', 'U': 'ForceUp', 'Z': 'ForceOff', 'P': 'ForcePrior',
+        \ 'L': 'CompareLow', 'H': 'CompareHigh', 'X': 'CompareUnknown', 'x': 'CompareUnknown',
+        \ 'T': 'CompareOff', 'V': 'CompareValid', 'l': 'CompareLowWindow',
+        \ 'h': 'CompareHighWindow', 't': 'CompareOffWindow', 'v': 'CompareValidWindow',
+        \ 'R': 'ExpectLow', 'G': 'ExpectHigh', 'Q': 'ExpectOff', 'M': 'Marker',
+        \ 'N': 'ForceUnknown', 'A': 'LogicLow', 'B': 'LogicHigh', 'F': 'LogicZ', '?': 'Unknown'})
+    call s:Example(['Waveforms { pin { 01 {', "  '0ns' " . code . '/' . event . ';',
+          \ "  '1ns' " . event . '/' . code . '; } } }'],
+          \ [[1, code . '/', 'Event'], [1, event, 'Event'], [2, event, 'Event'],
+          \  [2, code . ';', 'Event']])
+  endfor
+endfor
+
+" Clause 18 permits a waveform name after a signal expression.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(["Waveforms { 'bus[0..3]' DATA { 01 { '0ns' D/U; } }",
+        \ "  'clk + en' /* name */", "  e { LH { '1ns' e/E; } }",
+        \ "  'pins' S { 01 { '2ns' S/s; } } }",
+        \ "V { @0 pins=DATA; } Stop;"],
+        \ [[0, '..', 'Operator'], [0, 'DATA', 'Name'], [0, 'D/U', 'Event'],
+        \  [1, '+', 'Operator'], [1, 'name', 'BlockComment'], [2, 'e {', 'Name'],
+        \  [2, 'e/', 'Event'], [3, 'S {', 'Name'], [3, 'S/', 'Event'],
+        \  [4, 'DATA', 'Event'], [4, 'Stop', 'Statement']])
+endfor
+
 " A qualified subwaveform can contain event-like names in any position.
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil
@@ -1288,6 +1319,23 @@ for g:stil_version in [1999, 2023]
         \  [3, 'CompareSubstituteWindow', 'Name'], [3, 'note', 'BlockComment'],
         \  [3, 'scope', 'LineComment'], [4, 'S[', 'Name'], [4, 'S/', 'Event'],
         \  [4, 's;', 'Event'], [4, 'Stop', 'Statement']])
+endfor
+
+" Include can precede cell fields, even when the filename contains punctuation.
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanCellType ff { Include /* path */ "pins;}1.stil";',
+        \ '  ANN {* Pattern:1 *} Include "types.stil" IfNeed ScanStructures;',
+        \ '  CellIn si; CellOut ! so; } Stop;',
+        \ 'Procedures { ScanCellType { Include "part.stil"; CellIn: V { pin=1; } } }'],
+        \ [[0, 'ScanCellType', 'Block'], [0, 'Include', 'Include'], [0, 'pins;', 'String'],
+        \  [1, 'ANN', 'Statement'], [1, 'IfNeed', 'Include'], [1, 'ScanStructures', 'Block'],
+        \  [2, 'CellIn', 'Property'], [2, 'CellOut', 'Property'], [2, 'Stop', 'Statement'],
+        \  [3, 'ScanCellType', 'Name'], [3, 'CellIn', 'Label'], [3, '1;', 'Data']])
+  call s:Example(['ScanCellType ff { Include "dir/" . /* join */ "pins.stil";',
+        \ '  CellIn si; CellOut so; } Stop;'],
+        \ [[0, 'ScanCellType', 'Block'], [0, 'join', 'BlockComment'], [0, 'pins', 'String'],
+        \  [1, 'CellIn', 'Property'], [1, 'CellOut', 'Property'], [1, 'Stop', 'Statement']])
 endfor
 
 " A leading Tessent annotation must not hide the cell definition.
@@ -1500,6 +1548,15 @@ endfor
 " Repeated simple captures, general vectors and labels can be adjacent.
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil
+  call s:Example(['DACMeasPattern { Cap { "pin"=H; }', '  Cap { "a}b"=01; Cap=LH; }',
+        \ 'Cap { "si"=\r2 01; }', 'Cap { /* gap */ "pin"=H; }',
+        \ 'V { "a"=H; }', '  Vector { "b"=L; }', 'Cap: Cap { pin=1; } } Stop;'],
+        \ [[0, 'Cap', 'Statement'], [0, 'pin', 'String'], [1, 'Cap {', 'Statement'],
+        \  [1, 'a}b', 'String'], [1, '01', 'Data'], [1, 'Cap=', 'Name'], [1, 'LH', 'Data'],
+        \  [2, 'Cap', 'Statement'], [2, '\r2', 'Flag'], [2, '01', 'Data'],
+        \  [3, 'gap', 'BlockComment'], [3, 'H;', 'Data'], [4, 'a"', 'String'],
+        \  [5, 'Vector', 'Statement'], [5, 'L;', 'Data'], [6, 'Cap:', 'Label'],
+        \  [6, 'Cap {', 'Statement'], [6, 'Stop', 'Statement']])
   call s:Example(['DACMeasPattern {', ' Cap { clk=01; }', ' Cap { Cap=LH; a[0]=#; }',
         \ ' Cap: Cap /* gap */ { "pin"=\r2', '  X; } V { pin=0; } } Stop;',
         \ 'ClockRelations rel /* next */ StartAnalogVoltage; V { Cap=H; }',
