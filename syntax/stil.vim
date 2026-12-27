@@ -772,7 +772,7 @@ let s:vectorEnd = ''
 let s:gapOnLine = '\s*\%(' . s:comment . '\)\='
 let s:note = 'A\%(nn\|NN\)\>' . s:gapOnLine . '\%({\*.\{-}\*}\)\@>'
 if &l:synmaxcol
-  " Accept one complete trailing statement. A pin assignment after a
+  " Consume complete trailing statements in batches. A pin assignment after a
   " multi-bit block must leave the enclosing vector open.
   let s:verbs = 'W\%(aveformTable\)\=\|Call\|Macro\|Goto\|ScanChain'
   let s:standalone = 'Stop\|BreakPoint\|IddqTestPoint'
@@ -785,10 +785,9 @@ if &l:synmaxcol
     let s:operand = '\%(' . s:destination . '\%(\[[0-9. -]*]\)\=\|' . s:expression . '\)'
   endif
   let s:named = '\<\%(' . s:verbs . '\)\>' . s:padding . '\%(' . s:operand . '\)\@>'
-  let s:trailer = '\%(\%(\%(' . s:named . '\|' . s:standalone . '\)'
-        \ . s:padding . ';\|' . s:note . '\)' . s:padding . '\)\='
-  let s:closed = s:hiddenBrace . '\%(\s*}\)\='
-        \ . s:padding . s:trailer . '\%(//.*\)\=\n\)\@<='
+  let s:trailer = s:RepeatBatches('\%(' . s:named . '\|' . s:standalone . '\)'
+        \ . s:padding . ';\s*\|' . s:note . '\s*\|' . s:comment)
+  let s:closed = s:hiddenBrace . '\%(\s*}\)\=\s*' . s:trailer . '\%(//.*\)\=\n\)\@<='
   unlet s:verbs s:standalone s:operand s:named s:trailer
   let s:recover = ' end=~\%#=1^' . s:closed . '~'
   " A pin or signal expression can follow comments and line breaks.
@@ -823,19 +822,24 @@ syntax cluster stilVector add=stilFlatVector
 " comment markers inside a quoted signal name are ordinary characters.
 let s:run = '\%([][A-Za-z0-9_=; \t.#%-]*\)\@>'
 " Only accept quotes introducing a pin so Include keeps its IfNeed context.
-" Readbacks and event overrides need the complete assignment on both rows.
+" Readbacks and event overrides need the complete assignment across rows.
 let s:row = s:run . s:RepeatBatches('\%(\\[wmjrlhd]\|"[^"]*"\%(\s*\%(\n\s*\)\=[.=[]\)\@=\)' . s:run)
-" Only complete single-line rows can skip block comments. Commit to the
-" first */ so a failed row cannot swallow assignments between comments.
-let s:comments = '\%(\%(/\*.\{-}\*/\)\@>' . s:row . '\)\{1,16}'
-" The first keyword was already matched. Continue through complete calls
-" only, keeping each displayed argument list on its own line.
+" Match the same separators in a complete vector and a data continuation.
+" Calls grouped by line can only cross inline block comments.
+function! s:Wrapped(run, separator) abort
+  return a:run . '\%(' . a:separator . a:run . '\)\{0,16}'
+endfunction
+let s:separator = '\%(\%(//.*\)\=\n}\@!\|' . s:comment . '\)'
+" Stop at the first complete call even if another statement follows.
+" Requiring $ made each target search the remainder of a dense line.
 syntax cluster stilCallTarget add=stilCallRows
-let s:args = '\%(' . s:row . '\%(' . s:comments . '\)\=\|[][A-Za-z0-9_=; \t.#%@-]*\)'
-let s:call = '\%(' . s:callName . '\%(;\|\%(\n\s*\)\={' . s:args . '}\)\s*\%(//.*\)\=$\)\@>'
+let s:args = '\%(' . s:Wrapped(s:row, s:comment) . '\|[][A-Za-z0-9_=; \t.#%@-]*\)'
+let s:call = '\%(' . s:callName . '\%(;\|\%(\n\s*\)\={' . s:args . '}\)\s*\%(//.*\)\=\)\@>'
 execute 'syntax match stilCallRows contained transparent keepend ~\%#=1' . s:first . s:call
       \ . '\%(\n\s*\%(Call\|Macro\)\>\s*' . s:call . '\)\{0,15}~ contains=stilCallFields'
-syntax match stilCallFields contained display transparent keepend /.\+$/ contains=stilCallTarget,stilCallHead,stilLineComment,stilDelimiter,stilVector
+" A standalone target also ends the displayed fields at its semicolon.
+execute 'syntax match stilCallFields contained display transparent keepend ~\%#=1'
+      \ . s:rowName . ';\s*\|.\+$~ contains=stilCallTarget,stilCallHead,stilLineComment,stilDelimiter,stilVector'
 syntax match stilCallHead contained display transparent /^\s*\%(Call\|Macro\)\>/ contains=stilStatement
 unlet s:call s:first s:callName s:args
 " Match complete references, vectors and scan shifts inside routine bodies.
@@ -871,13 +875,14 @@ let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'
 let s:visible = &l:synmaxcol ? '\%<' . &l:synmaxcol . 'c' : ''
 " Keep /* inside a trailing line comment inert even beyond synmaxcol.
 let s:rowEnd = '}\s*\%(//.*\)\='
-let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:row
-      \ . '\%(\n}\@!' . s:run . '\|' . s:comments . '\)\='
+" Leave a line-leading semicolon to the full assignment region. A
+" display-only parent can lose that end when replay skips an earlier line.
+let s:rows = s:Wrapped(s:row, s:separator . '\%(\s*;\)\@!')
+let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:rows
 execute 'syntax match stilFlatVector contained transparent keepend `\%#=1{\%('
-      \ . s:row . '\%(\n}\@!' . s:row . '\|' . s:comments . '\)\=\|' . s:inline . '\)\%('
-      \ . s:next . '\)\{0,15}' . s:rowEnd . '`'
+      \ . s:rows . '\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}' . s:rowEnd . '`'
       \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart,stilFlatComment'
-unlet s:comments
+unlet s:rows
 " Keep DAC captures separate so ordinary vectors do not search for Cap.
 syntax keyword stilStatement contained Cap
 let s:next = s:visible . s:rowEnd . '\n\s*Cap\>\s*{' . s:row
@@ -886,10 +891,9 @@ execute 'syntax match stilCapture transparent keepend ~\%#=1\<Cap\>\s*{' . s:row
       \ . ' contains=stilCaptureStart,stilFlatContents,stilFlatComment nextgroup=stilCapture skipwhite skipnl skipempty'
 unlet s:next s:visible s:rowEnd
 syntax match stilFlatComment contained display transparent +//.*+ contains=stilLineComment
-syntax region stilFlatContents contained display transparent start=/^\ze[^{;]/
-      \ matchgroup=stilOperator start=/^;/
+syntax region stilFlatContents contained display transparent start=/^\ze[^{]/
       \ matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail,stilBlockComment
+      \ contains=stilName,stilString,stilNumber,stilDelimiter,stilAssignment,stilIntegerAssignment,stilTail,stilBlockComment,stilLineComment
 syntax match stilVectorStart contained display transparent /^\s*\%([VC]\|Vector\|Condition\)\ze\s*{/ contains=stilStatement
 syntax match stilCaptureStart contained display transparent /\s*\<Cap\>\ze\s*{/ contains=stilStatement
 " End the first row's visible state even if Vim skipped an assignment
@@ -908,8 +912,6 @@ execute 'syntax region stilFormula contained transparent matchgroup=stilOperator
       \ . s:vectorEnd . ' contains=@stilFormulaTokens'
 execute 'syntax region stilIntegerAssignment contained transparent matchgroup=stilOperator start=/:=/ end=/\ze[;}]/'
       \ . s:vectorEnd . ' contains=@stilFormulaTokens'
-execute 'syntax region stilTail contained transparent containedin=@stilVectorBodies start=/\%#=1^\ze\%([ \tA-Za-z0-9\\%#]\+\)\@>;/'
-      \ . ' matchgroup=stilOperator end=/;/' . s:vectorEnd . ' contains=@stilPayload'
 execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:recover
       \ . ' contains=@stilPayload,stilAnnotation'
 " A new assignment, Ann or Include cannot be part of the preceding data.
@@ -989,6 +991,13 @@ if &l:synmaxcol
 endif
 syntax match stilLineComment +//.*+ contains=stilTodo,@Spell
 syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
+" Define after comments so a continuation can begin with /* at column one.
+" Match through the semicolon once, even when it starts the next line.
+let s:dataRun = '\%([ \tA-Za-z0-9\\%#]*\)\@>'
+execute 'syntax match stilTail contained transparent keepend containedin=@stilVectorBodies ~\%#=1^'
+      \ . s:Wrapped(s:dataRun, s:separator) . ';~ contains=@stilPayload,stilTailEnd'
+syntax region stilTailEnd contained display transparent matchgroup=stilOperator start=/;/ end=/\ze.\|$/
+unlet s:dataRun s:separator
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
       \ contains=stilPragma,stilPragmaOption,stilPragmaString

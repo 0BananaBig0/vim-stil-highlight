@@ -69,15 +69,27 @@ the general vector rules. A change affecting both paths needs examples
 for each, including the token after the vector.
 
 `stilCallRows` starts at the target after Call or Macro. It groups up
-to 16 complete calls. The first dot and opening brace can each start
+to 16 complete calls across lines. On a dense line, stop at the first
+complete call so the next statement can match independently. For a
+standalone target, `stilCallFields` also stops at its semicolon.
+The first dot and opening brace can each start
 a new line. `stilCallFields` restores the visible target and argument
 roles one line at a time. Leave split argument lists to the vector
 regions. `stilCallBody` starts at a visible target when the opening
 brace is hidden. It shares `@stilVectorTokens` with `stilVector` so
 ordinary vectors never search for procedure names.
 
-The hidden closing brace check accepts one trailing statement or
-annotation. Keep the next-pin guard separate so closing a multi-bit
+`s:Wrapped` greedily checks up to 16 separators. Each can be a line
+break with an optional line comment or an inline block comment.
+Only inline block comments apply inside a call grouped by line.
+Keep a line-leading semicolon out of `stilFlatVector`. When a display
+region starts midway through an assignment, it can lose the end and
+color the next pin as data. Test by querying only visible bytes in order.
+`stilTail` checks for a complete payload through its semicolon. Define it
+after the comment rules so a comment at column one can begin the match.
+
+The hidden closing brace check groups complete statements, annotations
+and comments with `s:RepeatBatches`. Keep the next-pin guard separate so closing a multi-bit
 value does not end its parent. Force the hidden brace check before
 looking through comments for a pin. Otherwise replay scans a run of
 comments once per line. Check both editions after changing the pattern.

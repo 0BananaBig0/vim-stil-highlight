@@ -170,16 +170,19 @@ Vim recognizes a braced ScanCells list even when its opening brace is
 beyond the limit and the keyword is visible.
 On a wrapped vector, Vim checks the preceding line for a closing brace
 beyond this limit, including after timed or multi-bit data. The same
-check applies to Call and Macro arguments. One table selection, Goto,
-ScanChain activation, standalone Call, Macro, BreakPoint, Stop, test
-point or complete Ann or ANN annotation may follow the brace. In 2023
+check applies to Call and Macro arguments. A sequence of table selections,
+Goto, ScanChain activations, standalone Call, Macro, BreakPoint, Stop,
+test points and complete Ann or ANN annotations can follow the brace on
+the same line. Block comments can separate these statements. In 2023
 mode this also covers simple FreeRunningClockStart and FreeRunningClockStop
 statements. A visible call target can introduce arguments even when the
 opening brace is hidden. After a multi-bit value, Vim checks for a pin
 or signal expression past comments and annotations on the following
-lines. It can distinguish continued data (LH) from a new assignment
-(clk=P) after a multiline comment even when the
-previous semicolon was hidden. Simple single-line timing expressions can
+lines. After a hidden equal sign, Vim looks for the end of the data
+across up to 16 line breaks or inline block comments. A new assignment
+such as clk=P ends that search. A longer continuation can lose its data
+color when the assignment starts outside the visible columns.
+Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.
 
