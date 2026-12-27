@@ -806,6 +806,18 @@ let &l:synmaxcol = saved_limit
 setlocal syntax=stil
 
 " Starting a continuation with a delimiter must not consume it.
+for opening in [['V { p='], ['V { "p}"', '='], ['V {', ' io=P; pins=']]
+  for ending in ['; q=L; }', '  ; q=L; }']
+    let row = line('$') + 1
+    call append('$', opening + [' HL', ending, 'Stop;'])
+    " Query only visible bytes in order. Looking past EOL can hide a lost end.
+    for n in range(row, row + len(opening) + 1)
+      let roles = map(range(1, strlen(getline(n))), 'synIDattr(synID(n, v:val, 1), "name")')
+    endfor
+    call assert_equal(['stilOperator', '', 'stilName', 'stilOperator', 'stilData'],
+          \ roles[-8:-4], string([opening, ending]))
+  endfor
+endfor
 call s:Example(['V { si=H', '; clk=P; }', 'V { a=01;', '}', 'W t;'],
       \ [[0, 'H', 'Data'], [1, ';', 'Operator'], [1, 'clk', 'Name'], [1, '}', 'Delimiter'],
       \  [2, '01', 'Data'], [3, '}', 'Delimiter'], [4, 'W', 'Statement']])
@@ -1400,6 +1412,15 @@ for g:stil_version in [1999, 2023]
     call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* end } */',
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
     " Clause 22 statements can follow the hidden end of argument data.
+    call s:Example(['Call lib."setup"; Macro lib."load"; Call reset; Stop;',
+          \ 'Call init { x=H; } /* } */ Macro bar { y=LH; } Stop;',
+          \ 'Call "one;two"; ANN {* Pattern:0 *} IddqTestPoint;',
+          \ 'Call lib."setup"; /* label */ done: V { sig=1; }'],
+          \ [[0, 'setup', 'String'], [0, 'Macro', 'Statement'], [0, 'load', 'String'],
+          \  [0, 'reset', 'Name'], [1, 'H;', 'Data'], [1, '/*', 'BlockComment'],
+          \  [1, 'bar', 'Name'], [1, 'LH', 'Data'], [2, 'one;', 'String'],
+          \  [2, 'ANN', 'Statement'], [2, 'Iddq', 'Statement'], [3, 'done', 'Label'],
+          \  [3, 'V {', 'Statement'], [3, '1;', 'Data']])
     call s:Example(repeat(['Call setup;', ' Macro lib."load" { si=01HX; }'], 8)
           \ + ['Call lib', ' .Fixed { si=LH; }', 'Macro lib /* target */ .load { clk=P; }',
           \    'Call reset', ' { si=HL; }', 'Macro do_reset; // done', 'Stop;'],
@@ -1439,12 +1460,17 @@ for g:stil_version in [1999, 2023]
           \  [2, 'LL', 'Data'], [4, 'Goto', 'Statement'], [5, 'done', 'Label']])
     let trailers = ['Goto done;', 'Call setup;', 'Macro lib."reset}"; // note',
           \ 'W lib /* table */ . /* group */ fast;', 'Call lib /* path */ .foo;', 'BreakPoint;',
-          \ 'ScanChain /* chain */ scan;', 'Ann {* note } *}', 'ANN /* note */ {* Pattern:0 *}']
+          \ 'ScanChain /* chain */ scan;', 'Ann {* note } *}', 'ANN /* note */ {* Pattern:0 *}',
+          \ 'W slow; Stop;', 'Call setup; /* } */ Macro lib."reset}"; Goto done;',
+          \ 'ANN {* Pattern:1 *} W fast;', 'W fast; Ann {* } *} IddqTestPoint;',
+          \ repeat('W tp; ', 129) . 'Stop; // end']
     if g:stil_version == 1999
-      call extend(trailers, ['IDDQ TestPoint;', 'IDDQ /* measurement */ TestPoint;'])
+      call extend(trailers, ['IDDQ TestPoint;', 'IDDQ /* measurement */ TestPoint;',
+            \ 'W slow; IDDQ TestPoint;'])
     else
       call extend(trailers, ['FreeRunningClockStart clk;', 'FreeRunningClockStop lib.clk;',
-            \ 'FreeRunningClockStart clk[0];', "FreeRunningClockStop 'clk1 + clk2';"])
+            \ 'FreeRunningClockStart clk[0];', "FreeRunningClockStop 'clk1 + clk2';",
+            \ 'FreeRunningClockStart clk[0]; FreeRunningClockStop clk[0];'])
     endif
     for tail in trailers
       setlocal syntax=stil
@@ -1517,6 +1543,25 @@ for g:stil_version in [1999, 2023]
     setlocal syntax=stil
     call s:Example(['V {', repeat('p', 80) . '=', repeat('H', 80) . '; }', 'Stop;'],
           \ [[2, 'HH', 'Data'], [3, 'Stop', 'Statement']])
+    " Clause 21 data may continue across several lines after a hidden =.
+    for head in ['V {', 'Condition {', 'Call load {', 'Macro lib.shift_one {']
+      let pin = repeat('p', 64)
+      call s:Example([head, ' clk=P;', pin . '=', ' LH', ' \r2 HL // data',
+            \ ' LL; next=H; }', 'Stop;'],
+            \ [[2, 'pp', 'Name'], [3, 'LH', 'Data'], [4, '\r2', 'Flag'],
+            \  [4, 'HL', 'Data'], [4, 'data', 'LineComment'], [5, 'LL', 'Data'],
+            \  [5, 'next', 'Name'], [5, 'H;', 'Data'], [6, 'Stop', 'Statement']])
+      call s:Example([head . ' ' . pin . '=', ' #10', ' %', ' LH; }', 'Stop;'],
+            \ [[1, '#', 'Substitution'], [1, '10', 'Data'], [2, '%', 'Substitution'],
+            \  [3, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+      call s:Example([head . ' ' . pin . '=', ' LH /* } */', '', '// more', ' HL; }',
+            \ 'Stop;'], [[1, 'LH', 'Data'], [1, '}', 'BlockComment'], [3, 'more', 'LineComment'],
+            \  [4, 'HL', 'Data'], [5, 'Stop', 'Statement']])
+      call s:Example([head, ' clk=P;', pin . '=HL;', ' next', ' =LL;', ' ANN {* Pattern:0 *}',
+            \ ' final=H; }', 'Stop;'],
+            \ [[3, 'next', 'Name'], [4, 'LL', 'Data'], [5, 'ANN', 'Statement'],
+            \  [5, 'Pattern:0', 'Annotation'], [6, 'final', 'Name'], [7, 'Stop', 'Statement']])
+    endfor
   endfor
 endfor
 let &l:synmaxcol = saved_limit

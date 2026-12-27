@@ -609,6 +609,65 @@ routines. Plain vectors took 4–6% less time and wrapped vectors took
 5–10% more. Event and jump results varied in direction. Median peak
 RSS increased by at most 196 KiB. The matcher reads no extra files.
 
+### Wrapped vector data and adjacent calls
+
+| Rule | IEEE 1450-1999 | IEEE 1450-2023 | Result |
+|---|---|---|---|
+| Comments and annotations | §6.5 p. 58, §13 p. 74 | §6.6 p. 65, §13 p. 81 | Preserved data across line comments, inline block comments and blank lines. Checked IEEE Ann and the Tessent ANN spelling on the same line as a hidden brace and a second statement. |
+| Timing events and subwaveforms | §18.1 pp. 84–86 | §18.2 pp. 92–95 | Kept dotted, indexed and repeated references and slash-separated events. Bare e and E retain the event interpretation from STARC PDF 79. A user-defined name with the same spelling remains ambiguous. |
+| Cyclized data, repeats and substitutions | §§21.1–2 pp. 100–101, §24.5 pp. 112–113 | §§21.2–3 pp. 108–109, §24.6 pp. 121–122 | Fixed middle lines after a hidden equal sign. Checked waveform characters, repeat flags, # and % and the next pin. |
+| Vector, Condition and timed data | §21.3 p. 102, §§22.1–3 pp. 103–104 | §21.4 p. 110, §§22.1–3 pp. 111–112 | Kept semicolons and split pin names separate from data. A timed argument still uses event colors when several statements follow its hidden closing braces. |
+| Call and Macro | §§22.4–5 p. 105 | §§22.4–5 p. 113 | Fixed wrapped arguments and stopped scanning at a complete call. Tested adjacent calls, quoted semicolons, labels and annotations. |
+| Trailing pattern statements | §§22.2, 22.8–12 pp. 104, 107–108 | §§22.2, 22.8–14 pp. 112, 115–117 | Replaced the one-statement limit with greedy batches. Checked both IDDQ spellings, Tessent IddqTestPoint and 2023 clock controls. |
+
+The vector and payload checks accept up to 16 separators, each a line
+break or an inline block comment. A semicolon starting a line with
+optional indentation uses the general assignment rule. Longer payloads
+can still lose their color if Vim skipped the operator. The trailing
+statement check consumes up to 128 complete items at a time on one line.
+It does not try to balance arbitrary nested blocks.
+
+Vim and gVim each matched unlimited replay at `31c8488` at 826,654
+visible positions across both editions and column limits 0, 26, 48 and
+3000. This includes 217,168 positions in delimiter and split-name probes.
+The vocabulary, Siemens examples and 12 Tessent pragma kinds passed.
+Both editors reached the next statement after 8,192 adjacent calls at a
+256 KiB regex budget and identified the final quoted target with no
+column limit.
+
+Vim 9.2 patches 1–1514 on CPU 4 with [alternating runs](codex-handoff.md#benchmark-reference).
+Repeat each example 3,000 times unless specified, then query a separate
+`Stop;`. A slash between code spans marks a line break. Cells show
+median replay ms / process wall s / peak KiB. The first 12 rows use
+seven pairs. The last four use a separate run of 15 pairs, 17 for plain
+vectors and jumps.
+
+| Workload | 31c8488 | Updated |
+|---|---:|---:|
+| 128 copies of `Call lib."setup";` after one vector, unlimited | 173.28 / 0.18 / 12124 | 1.30 / 0.01 / 11900 |
+| `V { pins=` / `0101` / `11; }` | 80.00 / 0.10 / 12524 | 24.37 / 0.04 / 12496 |
+| `V { pins=` / `0101` / `1100` / `11; }` | 121.23 / 0.14 / 12576 | 40.27 / 0.05 / 12596 |
+| 500 vectors with 14 intervening `0101` lines | 66.09 / 0.09 / 12668 | 31.20 / 0.05 / 12568 |
+| `Condition { pins=` / `\r2 HL` / `LL; }` | 137.69 / 0.16 / 12604 | 41.23 / 0.06 / 12644 |
+| `V { pins=` / `111 // note` / `11; }` | 133.60 / 0.15 / 12508 | 32.10 / 0.05 / 12552 |
+| `Vector { pins=L;` / `sig=HL;` / `clk=P; }` | 158.25 / 0.17 / 12672 | 31.10 / 0.05 / 12708 |
+| `V {` / `io=H;` / `clk=L;` / `}` | 133.90 / 0.15 / 12652 | 124.40 / 0.14 / 12584 |
+| Three lines with a 64-byte pin, limit 48 | 160.94 / 0.18 / 12620 | 47.14 / 0.07 / 12792 |
+| Timed block with 42 `DU` pairs followed by `W tp;`, limit 48 | 370.25 / 0.39 / 13000 | 359.62 / 0.38 / 13096 |
+| `Call setup {` / `pins=HL;` / `clk=P; }` | 188.71 / 0.20 / 12468 | 104.12 / 0.12 / 12680 |
+| 80 digits followed by `; } W tp;`, limit 48 | 205.35 / 0.23 / 12924 | 90.72 / 0.11 / 12832 |
+| 20,000 vectors | 99.34 / 0.12 / 13488 | 102.36 / 0.12 / 13716 |
+| 20,000 two-line vectors | 139.77 / 0.16 / 15276 | 146.55 / 0.17 / 15404 |
+| 3,000 event rows | 14.43 / 0.03 / 12688 | 13.04 / 0.03 / 12740 |
+| 100 vector jumps | 17.46 / 0.04 / 13660 | 17.43 / 0.04 / 13656 |
+
+The dense call case took 99% less replay time. Three- and four-line
+vectors took 67–70% less and the mixed assignments took 80% less.
+Plain and two-line vectors took 3% and 5% longer. Event timings varied
+from 30% slower during concurrent tests to 10% faster in the separate
+run. Jump times changed by less than 1% in that run. Median peak RSS
+rose by at most 228 KiB. The matcher reads no additional files.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
@@ -747,7 +806,7 @@ When replaying syntax off screen, Vim groups up to 16 complete simple
 vectors and skips individual assignments. A hidden closing brace ends
 the batch. Complete waveform rows with up to 32 simple time clauses also
 defer token searches until display. The flat vector check accepts quoted and indexed pins,
-flags and substitutions. For two-line vectors, the first line can exceed
+flags and substitutions. For wrapped vectors, the first line can exceed
 128 characters. A continuation such as `LH;` supplies data, while `clk=P;`
 starts another assignment. Complete unquoted rows can include arithmetic
 and raw events. Wrapped readbacks and raw events use the full assignment
@@ -755,9 +814,9 @@ rules to preserve operand boundaries. These checks leave `synmaxcol` unchanged.
 Reload with `:setlocal syntax=stil` after changing that limit so the
 recovery rule uses the new column. For longer continuations Vim checks
 the preceding line for a hidden closing brace, optionally followed by a
-second brace or trailing comments. A following assignment can keep the outer
-vector open. More complex splits, such as several statements after a
-hidden brace on the same line, can still hide delimiters from Vim.
+second brace and a sequence of comments, annotations or simple statements.
+A following assignment can keep the outer vector open. A nested block or
+a split trailing statement can still hide delimiters from Vim.
 
 The plugin uses local context. A jump beyond the synchronization window may
 lose a containing block. Use `:syntax sync fromstart` when needed. No
