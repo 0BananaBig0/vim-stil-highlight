@@ -717,13 +717,13 @@ unlet s:mapping s:chars s:times s:entry
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
 execute 'syntax match stilStatement ~\%#=1\<\%(F\|Fixed\|ObserveValue\)\>\ze' . s:extension
       \ . '~ nextgroup=@stilVector skipwhite skipnl skipempty'
-unlet s:notes s:extension
+unlet s:extension
 syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skipnl skipempty
 let s:target = s:segment . s:suffix
-" Reject nearby dotted suffixes before trying a complete row or hidden
-" brace. Bound the lookbehind so each word in a comment costs at most
-" a short backward search. Longer gaps still use the full target rules.
-let s:first = '\%(\%(\.\s*\%(' . s:comment . '\)*\)\@64<!\%(\<\h\|"\)\)\@='
+" Exclude dotted suffixes before trying a complete row or hidden brace.
+" Search further back only when the entire window is whitespace.
+let s:first = '\%(\%(\.\s*\%(' . s:comment . '\)*'
+      \ . '\|\%(\.\s*\)\@<=\s\{64}\)\@64<!\%(\<\h\|"\)\)\@='
 execute 'syntax match stilCallTarget contained transparent ~\%#=1' . s:target . '~'
       \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
 " A missed closing brace leaves a region open at the next line. Inspect
@@ -751,15 +751,18 @@ if &l:synmaxcol
   let s:trailer = '\%(\%(\%(' . s:named . '\|' . s:standalone . '\)'
         \ . s:padding . ';\|' . s:note . '\)' . s:padding . '\)\='
   let s:closed = s:hiddenBrace . '\%(\s*}\)\='
-        \ . s:padding . s:trailer . '\%(//.*\)\=\n\)\@<=~'
+        \ . s:padding . s:trailer . '\%(//.*\)\=\n\)\@<='
   unlet s:verbs s:standalone s:gapOnLine s:operand s:named s:note s:trailer
-  let s:recover = ' end=~\%#=1^' . s:closed
-  " A following pin keeps the vector open. Exclude statement openers
-  " before treating a brace as the start of another multi-bit value.
+  let s:recover = ' end=~\%#=1^' . s:closed . '~'
+  " A pin or signal expression can follow comments and line breaks.
+  " Exclude statement openers before accepting another multi-bit value.
   let s:statement = '\%([VCF]\|Vector\|Condition\|Fixed\|Cap\|ObserveValue\|Shift\|ShiftMultiple\|BreakPoint\|LoopData\)\>'
-  let s:pin = '\%(' . s:statement . s:padding . '{\)\@!\%(\h\%(\w*\)\@>\|"[^"]*"\)'
-        \ . s:padding . '\%([.=[]\|:=\|{\*\@!\)'
-  let s:vectorEnd = ' end=~\%#=1^\%(' . s:padding . '\%(@\|' . s:pin . '\)\)\@!' . s:closed
+  let s:pin = '\%(' . s:statement . s:boundedGap . '{\)\@!\%(\h\%(\w*\)\@>\|"[^"]*"\)'
+        \ . s:boundedGap . '\%([.=[]\|:=\|{\*\@!\)'
+  " Force the lookbehind first. Otherwise each line in a run of comments
+  " looks ahead through all remaining comments before checking the brace.
+  let s:vectorEnd = ' end=~\%#=1^\%(' . s:closed . '\)\@='
+        \ . '\%(' . s:boundedGap . s:notes . '\%([@'']\|' . s:pin . '\)\)\@!~'
   unlet s:hiddenBrace s:closed s:statement s:pin
 endif
 syntax cluster stilVectorTokens contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,
@@ -774,7 +777,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
-unlet s:target s:suffix s:destination s:comment s:expression
+unlet s:target s:suffix s:destination s:comment s:expression s:notes
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -792,8 +795,8 @@ let s:comments = '\%(\%(/\*.\{-}\*/\)\@>' . s:row . '\)\{1,16}'
 " only, keeping each displayed argument list on its own line.
 syntax cluster stilCallTarget add=stilCallRows
 let s:args = '\%(' . s:row . '\%(' . s:comments . '\)\=\|[][A-Za-z0-9_=; \t.#%@-]*\)'
-let s:call = '\%(' . s:first . s:callName . '\%(;\|\%(\n\s*\)\={' . s:args . '}\)\s*\%(//.*\)\=$\)\@>'
-execute 'syntax match stilCallRows contained transparent keepend ~\%#=1' . s:call
+let s:call = '\%(' . s:callName . '\%(;\|\%(\n\s*\)\={' . s:args . '}\)\s*\%(//.*\)\=$\)\@>'
+execute 'syntax match stilCallRows contained transparent keepend ~\%#=1' . s:first . s:call
       \ . '\%(\n\s*\%(Call\|Macro\)\>\s*' . s:call . '\)\{0,15}~ contains=stilCallFields'
 syntax match stilCallFields contained display transparent keepend /.\+$/ contains=stilCallTarget,stilCallHead,stilLineComment,stilDelimiter,stilVector
 syntax match stilCallHead contained display transparent /^\s*\%(Call\|Macro\)\>/ contains=stilStatement
@@ -855,7 +858,7 @@ execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimi
 " Check the punctuation after the name, skipping comments. Consume long
 " alphanumeric data once when the previous semicolon was beyond synmaxcol.
 " lc=2 also checks just after the */ of a multiline comment.
-let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:padding . '\%([.=[{"]\|:=\)\)~'
+let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:boundedGap . '\%([.=[{"]\|:=\)\)~'
 let s:afterComment = &l:synmaxcol ? ' end=~\%#=1\*/\ze\s*' . s:restart . 'lc=2' : ''
 execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
       \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'

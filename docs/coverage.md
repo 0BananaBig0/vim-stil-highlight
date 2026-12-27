@@ -448,7 +448,8 @@ files are read during highlighting.
 
 | Rule | Printed pages in 1999 / 2023 | Highlighting result |
 |---|---|---|
-| §§22.1–3 Vector, WaveformTable, Condition | 103–104 / 111–112 | Kept data, timed events, short forms and dotted table selections. A new pin after a multi-bit value keeps the vector open. |
+| §§21.1–2 / §§21.2–3 Cyclized and multi-bit data | 100–101 / 108–109 | A signal expression, split assignment or pin after comments keeps the vector open after a multi-bit value and annotation. Checked the pin, operator and payload separately. |
+| §§22.1–3 Vector, WaveformTable, Condition | 103–104 / 111–112 | Kept data, timed events, short forms and dotted table selections. |
 | §22.4 Call | 105 / 113 | Fixed argument colors when a visible target precedes an opening brace beyond `synmaxcol`. Checked standalone, substituted and scan arguments. |
 | §22.5 Macro | 105 / 113 | Applied the same fix to macros. Checked quoted targets, comments around dots, split names, repeat flags and timed assignments. |
 | §§22.6–7 Loop and MatchLoop | 106–107 / 113–114 | Kept labels, counts, nested vectors and BreakPoint blocks. |
@@ -465,7 +466,12 @@ replay at `3f5c3c8` at 68,032 positions in calls and control statements
 and 197,372 positions in the earlier regression workloads. Tests include
 a hidden call with 10,000 dotted segments that previously exhausted Vim's
 regex memory. A bounded lookbehind avoids repeatedly checking each suffix
-of a dotted name with short gaps. Longer gaps can cost more.
+of a dotted name. Only a full 64-byte window of whitespace triggers a
+longer search for a dot. Very long comments between a dot and a segment
+can still incur repeated searches. Another 336 checks per
+editor covered delimiters around the column limit. With a 256 KiB regex
+budget, both editors reached the final statement after 33 calls with
+60,000-character targets at column limits 0, 48 and 3000.
 
 Vim 9.2 patches 1–1514 on CPU 4 with the [handoff setup](codex-handoff.md#benchmark-reference).
 Repeat each call workload 3,000 times inside a Pattern, close it and query
@@ -475,24 +481,24 @@ pairs, 13 for plain vectors and jumps.
 
 | Workload | 3f5c3c8 | Updated |
 |---|---:|---:|
-| `Call setup;` | 27.67 / 0.04 / 12312 | 9.17 / 0.02 / 12436 |
-| `Macro lib.load { si=01HX; clk=P; }` | 43.01 / 0.05 / 12464 | 16.84 / 0.03 / 12372 |
-| `Call "lib"."load" { si=01HX; }` | 59.92 / 0.07 / 12504 | 16.74 / 0.03 / 12396 |
-| `Call load { si=1; }` / `Macro reset;` | 80.20 / 0.09 / 12568 | 23.84 / 0.04 / 12484 |
-| 500 calls with 40 copies of `a.` before `load` in `Call lib.load;` | 10.04 / 0.02 / 12200 | 8.98 / 0.02 / 12256 |
-| `Call lib /* target */ .load { si=1; }` | 56.37 / 0.07 / 12412 | 17.31 / 0.03 / 12476 |
-| `Call lib` / ` .load { si=LH; }` | 49.02 / 0.06 / 12356 | 17.36 / 0.03 / 12336 |
-| `Call lib.load { si=1; /* note */ clk=P; }` | 45.43 / 0.05 / 12444 | 19.99 / 0.03 / 12348 |
-| `Macro lib.reset { @10 pin=DU; }` | 99.83 / 0.11 / 12452 | 15.11 / 0.02 / 12380 |
-| 100 calls with 400 copies of `a . ` before `load` in `Call load` / ` { si=1; }` | 18.03 / 0.03 / 12336 | 12.78 / 0.02 / 12464 |
-| 20,000 vectors | 63.83 / 0.08 / 13596 | 67.66 / 0.08 / 13756 |
-| 20,000 wrapped vectors | 94.62 / 0.11 / 15260 | 93.94 / 0.11 / 15428 |
-| 3,000 event rows | 10.14 / 0.02 / 12672 | 10.05 / 0.02 / 12716 |
-| 100 vector jumps | 9.13 / 0.02 / 13648 | 9.57 / 0.02 / 13636 |
+| `Call setup;` | 26.53 / 0.03 / 12344 | 7.76 / 0.02 / 12364 |
+| `Macro lib.load { si=01HX; clk=P; }` | 43.38 / 0.05 / 12356 | 15.45 / 0.02 / 12488 |
+| `Call "lib"."load" { si=01HX; }` | 56.93 / 0.07 / 12476 | 14.74 / 0.02 / 12428 |
+| `Call load { si=1; }` / `Macro reset;` | 68.36 / 0.08 / 12508 | 18.41 / 0.03 / 12424 |
+| 500 calls with 40 copies of `a.` before `load` in `Call lib.load;` | 9.19 / 0.02 / 12292 | 6.79 / 0.02 / 12328 |
+| `Call lib /* target */ .load { si=1; }` | 56.88 / 0.07 / 12428 | 14.71 / 0.02 / 12352 |
+| `Call lib` / ` .load { si=LH; }` | 49.40 / 0.06 / 12396 | 15.15 / 0.03 / 12400 |
+| `Call lib.load { si=1; /* note */ clk=P; }` | 44.81 / 0.05 / 12364 | 17.75 / 0.03 / 12504 |
+| `Macro lib.reset { @10 pin=DU; }` | 100.86 / 0.11 / 12484 | 13.75 / 0.02 / 12420 |
+| 100 calls with 400 copies of `a . ` before `load` in `Call load` / ` { si=1; }` | 16.74 / 0.03 / 12372 | 13.25 / 0.02 / 12636 |
+| 20,000 vectors | 61.56 / 0.07 / 13532 | 60.17 / 0.07 / 13780 |
+| 20,000 wrapped vectors | 93.25 / 0.11 / 15300 | 91.34 / 0.11 / 15340 |
+| 3,000 event rows | 12.96 / 0.02 / 12656 | 10.51 / 0.02 / 12620 |
+| 100 vector jumps | 9.37 / 0.02 / 13572 | 10.32 / 0.02 / 13708 |
 
-Greedy batches of up to 16 calls reduced replay time by 11–85% across
-these cases. Plain vectors took 6% longer and jumps took 5% longer.
-Median peak RSS increased by at most 168 KiB with no new file reads.
+Greedy batches of up to 16 calls reduced replay time by 21–86% across
+these cases. Plain vectors took 2% less time and jumps took 10% longer.
+Median peak RSS increased by at most 264 KiB with no new file reads.
 
 ### Examples from the local guides
 

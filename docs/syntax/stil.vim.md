@@ -78,8 +78,10 @@ ordinary vectors never search for procedure names.
 
 The hidden closing brace check accepts one trailing statement or
 annotation. Keep the next-pin guard separate so closing a multi-bit
-value does not end its parent. Check both editions after changing the
-pattern. Vim limits the number of counted groups in each regex.
+value does not end its parent. Force the hidden brace check before
+looking through comments for a pin. Otherwise replay scans a run of
+comments once per line. Check both editions after changing the pattern.
+Vim limits the number of counted groups in each regex.
 
 `s:BatchRows` matches up to 32 complete lines in declarations, Spec,
 Selector, termination overrides, scan lists, waveform mappings, event

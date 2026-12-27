@@ -175,8 +175,10 @@ ScanChain activation, standalone Call, Macro, BreakPoint, Stop, test
 point or complete Ann or ANN annotation may follow the brace. In 2023
 mode this also covers simple FreeRunningClockStart and FreeRunningClockStop
 statements. A visible call target can introduce arguments even when the
-opening brace is hidden. Vim can distinguish continued data (LH) from a new
-assignment (clk=P) after a multiline comment even when the
+opening brace is hidden. After a multi-bit value, Vim checks for a pin
+or signal expression past comments and annotations on the following
+lines. It can distinguish continued data (LH) from a new assignment
+(clk=P) after a multiline comment even when the
 previous semicolon was hidden. Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.

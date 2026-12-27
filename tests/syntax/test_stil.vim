@@ -1279,6 +1279,17 @@ for g:stil_version in [1999, 2023]
           \ [[0, 'note', 'BlockComment'], [0, 'P;', 'Data'], [1, 'Macro', 'Statement'],
           \  [2, '{', 'Delimiter'], [2, 'DU', 'Event'], [4, 'HH', 'Data'],
           \  [5, 'next', 'Name'], [5, 'HL', 'Data'], [6, 'Stop', 'Statement']])
+    for continuation in [[" 'p+q'=LH; }"], [' // next pin', ' next=LH; }'],
+          \ [' Ann {* another *}', ' next=LH; }'], [' ANN {* another *}', ' next=LH; }'],
+          \ [' next', ' =LH; }'], [' /* next', ' pin */ next=LH; }']]
+      setlocal syntax=stil
+      call s:Example(['Call load {', ' scan=' . repeat('H', 48) . '; bus { 00; } Ann {* note *}']
+            \ + continuation + ['Stop;'], [[1 + len(continuation), 'LH', 'Data'],
+            \ [1 + len(continuation), '=', 'Operator'], [2 + len(continuation), 'Stop', 'Statement']])
+      if continuation[0] ==# ' next'
+        call s:Check(line('$') - 2, 'next', 'Name')
+      endif
+    endfor
     call s:Example(['Call lib."' . repeat('x', 64) . '" {',
           \ ' si=01HX;', ' clk=P; }', 'Macro ' . repeat('a', 62) . ' {',
           \ ' @5 pin=DU;', ' other[-2..1]=HL; }', 'V { x=H; }'],
