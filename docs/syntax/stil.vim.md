@@ -83,6 +83,12 @@ looking through comments for a pin. Otherwise replay scans a run of
 comments once per line. Check both editions after changing the pattern.
 Vim limits the number of counted groups in each regex.
 
+`stilRoutineList` can start after a hidden domain brace. A complete
+`stilRoutineHead` selects `stilRoutineTail` after a hidden routine brace.
+Keep nested blocks separate from the outer body. The same three braces
+can end a vector and two loops or a vector, a shift and a routine. The
+outer end checks the previous opener before leaving the routine.
+
 `s:BatchRows` matches up to 32 complete lines in declarations, Spec,
 Selector, termination overrides, scan lists, waveform mappings, event
 lists and short routines. Each row must be safe to
@@ -90,7 +96,10 @@ skip during replay. Vim commits the match at each line end to avoid
 stacking backtracking choices across dense rows. Visible lines use the
 corresponding fields, such as `stilDeclarationFields`, with their normal
 token rules. Check both a complete row and an unfinished one when
-changing the patterns.
+changing the patterns. For table selections and shifts, its optional
+scope attaches `stilScanRows` to the routine regions that contain TOP.
+At column one, keywords take precedence over the row match. Test both
+indented and unindented shifts.
 
 `stilSpecBody` and `stilSpecFields` share the clause 19 token rules.
 The greedy match accepts up to 32 assignments, limit blocks or selections

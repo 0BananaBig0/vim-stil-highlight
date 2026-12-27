@@ -43,7 +43,7 @@ The vocabulary check found a specialized group for all 115 entries in
 | 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
 | 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | [Fixed hidden argument boundaries](#pattern-statements-and-call-arguments) |
 | 22.13–14 | — | 116–117 | FreeRunningClockStart and FreeRunningClockStop | Kept in 2023 |
-| 23–24 | 108–115 | 117–126 | Pattern, TimeUnit, Procedures, MacroDefs, Shift, # and % | Kept. ShiftMultiple remains specific to 2023 |
+| 23–24 | 108–115 | 117–126 | Pattern, TimeUnit, Procedures, MacroDefs, Shift, # and % | [Fixed routine boundaries](#pattern-and-scan-routines). ShiftMultiple remains specific to 2023 |
 
 The legacy setting retains the spaced IDDQ example and CompareZ forms.
 Both settings recognize CompareOff and CompareOffWindow.
@@ -499,6 +499,59 @@ pairs, 13 for plain vectors and jumps.
 Greedy batches of up to 16 calls reduced replay time by 21–86% across
 these cases. Plain vectors took 2% less time and jumps took 10% longer.
 Median peak RSS increased by at most 264 KiB with no new file reads.
+
+### Pattern and scan routines
+
+| Rule | 1999 clause and pages | 2023 clause and pages | Highlighting result |
+|---|---|---|---|
+| Pattern and TimeUnit | §§23.1–3 pp. 108–109 | §§23.1–4 pp. 117–118 | Restored the next Pattern header after a hidden routine or list end. Checked the pattern name, time unit and following vector. |
+| Procedures and domain names | §§24.1–2 pp. 110–111 | §§24.2–3 pp. 119–120 | Recovered the list after a long domain and the first statement after a long procedure name. Tested dotted names and comments. |
+| MacroDefs | §24.3 p. 111 | §24.4 p. 120 | Applied the same rules to macros. Tested routine names shared with Fixed and LoopData. |
+| Shift and nested loops | §24.4 pp. 111–112 and §22.6 p. 106 | §24.5 pp. 120–121 and §22.6 pp. 113–114 | Distinguished hidden closing braces after a scan from two nested loops followed by a vector or extension block. |
+| Substitution | §24.5 pp. 112–115 | §24.6 pp. 121–124 | Kept `#`, `###` and `%` distinct from neighboring data. Checked a labeled vector inside a shift. |
+| ShiftMultiple | Absent | §§24.7–8 pp. 125–126 | Kept the statement role and scan shortcut in 2023 only. Checked both vectors of the load/unload example. |
+| Tessent procedure annotations | Local fixtures | Local fixtures | Checked `ANN`, `TESSENT_PRAGMA procedure`, the option and a following substitution. This combination is a highlighting test. Vendor acceptance is unverified. |
+
+Vim and gVim each passed 145 visible token checks per edition on adapted
+examples and edition controls at column limits 0, 26, 48 and 3000. Each
+editor matched unlimited replay at `1dc62b7` at 42,380 visible positions
+in these workloads and 265,404 positions in earlier workloads. The
+vocabulary, Siemens and pragma checks passed. With a 256 KiB regex
+budget, matching 32 shifts of 32 vectors on one line initially triggered
+E363. Committing each complete shift bounds the regex stack. Another
+192 checks per edition and editor covered dense and over-limit rows and
+jumps within 2,500 routines at column limits 0, 48 and 3000.
+
+Vim 9.2 patches 1–1514 on CPU 4 using the [handoff setup](codex-handoff.md#benchmark-reference).
+Repeat each routine 3,000 times in `Procedures lib`, close the block and
+query a separate `Stop;`. Add one space at the beginning of each line.
+A slash between code spans marks a line break. Cells show median replay
+ms / process wall s / peak KiB for seven alternating pairs, nine for
+plain vectors and jumps.
+
+| Workload | 1dc62b7 | Updated |
+|---|---:|---:|
+| `load { V { si=#; en=%; } }` | 10.29 / 0.02 / 12472 | 10.43 / 0.02 / 12628 |
+| `load { W tp1; V { si=#; en=%; } }` | 148.32 / 0.16 / 12508 | 11.38 / 0.02 / 12816 |
+| `"load" { WaveformTable lib."tp"; V { si=H; } }` | 208.39 / 0.22 / 12616 | 15.99 / 0.03 / 12796 |
+| `load { W tp1; C { en=1; } Shift { v1: V { si=#; so=###; } V { clk=P; } } V { en=%; } }` | 455.08 / 0.46 / 12744 | 21.59 / 0.03 / 12784 |
+| `load { Shift { V { si=#; clk=P; } } }` | 151.95 / 0.17 / 12576 | 12.89 / 0.02 / 12544 |
+| `load { ShiftMultiple { V { si=#; so=#; } V { si=#; so=X; } } }` | 203.37 / 0.21 / 12604 | 14.38 / 0.02 / 12764 |
+| `load { W tp1; /* setup */ V { si=1; } }` | 162.96 / 0.17 / 12492 | 184.60 / 0.19 / 12700 |
+| `load {` / `W tp1;` / `Shift { V { si=#; } }` / `}` | 181.91 / 0.19 / 12888 | 105.50 / 0.12 / 12852 |
+| `load { Call setup; V { p=L; } }` | 247.72 / 0.26 / 12508 | 258.44 / 0.27 / 12660 |
+| 20,000 vectors | 63.28 / 0.07 / 13628 | 64.56 / 0.08 / 13680 |
+| 20,000 wrapped vectors | 94.47 / 0.11 / 15160 | 100.44 / 0.12 / 15448 |
+| 3,000 event rows | 11.37 / 0.02 / 12600 | 11.03 / 0.03 / 12860 |
+| 100 vector jumps | 9.83 / 0.02 / 13492 | 11.14 / 0.02 / 13776 |
+
+Complete routine rows with table selections or shifts took 91–95% less
+replay time. The four-line case took 42% less. The block comment and jump
+cases took 13% longer. Median peak RSS rose by at most 308 KiB. The
+matcher reads no extra files. If commented routines dominate a workload,
+profile them separately before extending the shortcut. Recovery checks
+the immediately preceding opener. With an intervening W or extra vector,
+the next routine named LoopData may still look like an extension block.
 
 ### Examples from the local guides
 
