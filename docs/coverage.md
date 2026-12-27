@@ -668,6 +668,494 @@ from 30% slower during concurrent tests to 10% faster in the separate
 run. Jump times changed by less than 1% in that run. Median peak RSS
 rose by at most 228 KiB. The matcher reads no additional files.
 
+### Rule checks against c74acd7
+
+The audit compared the selected syntax groups with the two reserved-word
+tables and the clause matrix above. Both editors recognized all 115 entries
+from IEEE 1450-1999 Table 1 (p. 56) and 125 from IEEE 1450-2023 Table 19
+(p. 63) in representative contexts. The checks also included both block
+and statement uses of WaveformTable, the nine vectors in the Siemens
+STILVerify example below and all 12 pragma kinds in the Vim reference.
+
+| Rule | IEEE 1450-1999 | IEEE 1450-2023 | Result |
+|---|---|---|---|
+| Comments, strings and names | §§6.5–8 pp. 58–59 | §§6.6–9 pp. 65–66 | Checked inline comments, segmented quotes and names shared with extension fields. A quoted label can contain spaces. |
+| Declaration, header and inclusion | §§8–12 pp. 70–74 | §§8–12 pp. 76–81 | Kept version selection, Header fields, Include and IfNeed, keyword lists and user function calls. |
+| Annotations | §13 p. 74 | §13 p. 81 | After Ann, try the annotation directly. Leave ordinary text opaque and scan pragma options only on display. The uppercase ANN fixture also uses this path. |
+| Signals, groups, execution and bursts | §§14–17 pp. 74–83 | §§14–17 pp. 81–91 | Kept signal types, base maps, termination values, PatList names and execution references. Checked the 2023 clock fields separately. |
+| Subwaveform index | §18.1 pp. 84–86 | §18.2 pp. 92–95 | In 1999 mode, D, h, l, t, v and x before [#] now have name color even in a fragment missing the repeat. A numeric event index retains event color. In 2023 these names require quotes. The iteration index is meaningful with a repeat. |
+| Spec, Selector and scan | §§19–20 pp. 94–99 | §§19–20 pp. 102–107 | Kept category and variable contexts, scan inversion, cell lists and endpoint references. Braced cell records remain an extension. |
+| Pattern data and labels | §§21.1–5 pp. 100–103 | §§21.2–6 pp. 108–111 | After a hidden timed assignment and closing braces, a labeled W, Macro or test point no longer changes the next call's argument to event data. |
+| Vector, Condition and routine boundaries | §§22–24 pp. 103–115 | §§22–24 pp. 111–126 | Fixed an indented closing brace that could hide the next vector. Greedily group complete vectors with a separate closing line. Keep the general rules for hidden separators except a newline immediately after an equals sign. |
+
+**Tessent checks.** The Shell Reference Manual v2023.4 topics
+STIL_2005_SCAN, STIL_STRUCTURAL, STIL_IDDQ_UPPERCASE,
+STIL_ANNOTATION_INTERVAL and STIL_WRAP_ANNOTATION distinguish output
+forms from parameter file settings. The structural example starts with
+`STIL 1.0;`. STARC SSTAG PDF p. 143 illustrates Design 2005 master and
+slave pin fields. CellIn and CellOut now retain name colors as cell types
+and pin operands, including after inversion and a colon. The collisions
+are plugin tests. Vendor acceptance of those spellings is unverified.
+
+The Tessent IJTAG User’s Manual v2023.4 topics “Comments and Annotations
+in Tessent IJTAG” and “Retargeted Symbolic Variables” (Figure 7) informed
+the variable, pin and relative cycle fixtures. The audit excludes directives
+specific to SVF and PDL. Neither Tessent nor STILVerify was run.
+
+**Recovery limits.** The hidden-label check accepts repeated comments
+before the colon and one inline comment immediately after a dot or colon.
+A split quoted pin can recover at a hidden semicolon when its closing
+line has no slash before the quote. A slash there makes a comment
+ambiguous. The 1,024-line synchronization window is unchanged.
+
+**Replay checks.** Each editor matched its unlimited-column result at
+353,100 visible byte positions in mixed vectors and continuations, using
+both editions and column limits 26, 48 and 3000. The permanent regression
+suite includes checks at 0 and 48. It exercises both sides of the
+16-vector batch boundary. A trial with 32 vectors gave no consistent
+benefit, so the limit remains 16.
+
+Vim 9.2 patches 1–1514, CPU 4, alternating baseline and updated syntax.
+Use the [benchmark commands](codex-handoff.md#benchmark-reference) with
+`taskset -c 4`. Cells show median replay ms / process wall s / peak KiB.
+Plain and split vectors combine two runs of 9 and 15 samples per version
+because of timing variation. The remaining rows use 9 samples per version.
+
+| Workload | c74acd7 | Updated |
+|---|---:|---:|
+| 20,000 plain vectors | 72.13 / 0.085 / 13792 | 70.84 / 0.09 / 13840 |
+| 20,000 split vectors | 112.78 / 0.13 / 15548 | 114.22 / 0.13 / 15516 |
+| 3,000 four-line vectors | 98.99 / 0.11 / 12672 | 31.06 / 0.05 / 12812 |
+| 3,000 three-line vectors with a 64-byte pin, limit 48 | 27.76 / 0.04 / 12860 | 28.18 / 0.04 / 12888 |
+| 3,000 waveform rows | 11.49 / 0.02 / 13028 | 10.98 / 0.02 / 12932 |
+| 100 jumps | 11.67 / 0.03 / 13856 | 12.19 / 0.03 / 13920 |
+| 3,000 uppercase ANN and vector pairs | 118.72 / 0.13 / 13068 | 117.20 / 0.13 / 13116 |
+| 3,000 pattern annotations, variable pragmas and vectors | 473.12 / 0.48 / 13748 | 107.33 / 0.12 / 13420 |
+| 3,000 ScanCellType definitions | 288.93 / 0.30 / 13004 | 290.03 / 0.30 / 13388 |
+| 3,000 timed blocks with W, limit 48 | 268.37 / 0.28 / 13188 | 270.05 / 0.29 / 13260 |
+
+The four-line case puts `V {`, `io=H;`, `clk=L;` and `}` on separate
+lines. The three-line and timed cases use the wrapped vector examples
+above. For the annotation workloads, precede each plain vector with
+a pattern, vector and tester cycle annotation. In the second workload,
+use Ann and insert a variable pragma with type, bit range, length, pin
+and relative cycles. Query the final vector data. For cell definitions,
+use one master and one slave pin per row and query a following Stop.
+
+Four-line replay fell by 69% and the two-annotation case by 77%.
+Split vectors and jumps took 1% and 5% longer respectively. The largest
+increase in median peak memory was 384 KiB for scan cell definitions.
+The plugin uses no additional files, buffer caches or external processes.
+
+### Comment boundaries and timing recovery
+
+These checks extend the preceding audit. Both editors again matched
+115 entries from the 1999 table and 125 from the 2023 table. The
+additional probes combined 45 token boundaries with 42 whitespace and
+comment sequences. Each checked a token and the following Pattern
+in both editions at `synmaxcol` 0 and 48, skipping hidden positions.
+Failures fell from 322 to zero across 14,476 checks per editor.
+
+| Rule | 1999 | 2023 | Result |
+|---|---|---|---|
+| Comments at whitespace boundaries | §6.5 p. 58 | §6.6 p. 65 | Close each block at the first terminator. Keep the expected token after a hidden line comment, including a line comment containing a block opener. |
+| Annotations | §13 p. 74 | §13 p. 81 | Exclude `{*` when looking for the next character list. Checked Ann, the uppercase ANN fixture and the Tessent variable pragma. |
+| SubWaveforms and WaveformTable | §18.1 pp. 84–86 | §18.2 pp. 92–95 | Recover at Waveforms after a hidden subwaveform end and at a new named table after hidden mapping braces. |
+| Inheritance and sibling mappings | §18.1 pp. 84–86 | §18.2 pp. 92–95 | A new character list can end an inheritance or event clause. Two hidden braces can release the next pin. A bare Spec can still be a character list. |
+| Timed assignments | §21.3 p. 102 | §21.4 p. 110 | Reuse the vector closing brace check when comments push the opener after a time offset beyond the limit. The next Pattern and Stop retain their roles. |
+
+The timing recovery checks an unnamed declaration only after two to
+five closing braces together beyond the limit on the preceding line.
+Split delimiters can remain ambiguous. The probes use a following
+Pattern block. A bare Stop outside a pattern does not establish a
+declaration boundary. The synchronization window remains 1,024 lines.
+
+The plugin has one load-time `try` with a `finally` clause to restore
+`'cpoptions'`. An invalid edition type still raises Vim error E691.
+The test checks the original error, the option value, the absence of
+the success marker and a subsequent clean reload. No per-token exception
+handling or silent error suppression was added.
+
+**Comment replay.** Vim 9.2 patches 1–1514, CPU 4, 2023 mode.
+The baseline includes the preceding audit's vector and annotation
+changes. Use the [benchmark commands](codex-handoff.md#benchmark-reference)
+with `taskset -c 4`. For the stress cases, insert adjacent `/**/` blocks
+after `ScanEnable a ` before a newline and ` & b; ScanLength 2;`, or
+between `V { pins=` and `1; } // TODO`. Query the first comment and
+a following IddqTestPoint for vectors. For ScanEnable check the operator,
+ScanLength and a label in the next waveform. The table gives median
+replay ms / wall s / peak KiB from seven alternating pairs per stress
+case and 21 per ordinary workload. The ordinary column limit was 3000.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| ScanEnable, 3,000 comments, unlimited | 445.53 / 0.45 / 12728 | 5.84 / 0.01 / 12876 |
+| Vector, 3,000 comments, unlimited | 463.04 / 0.47 / 12296 | 2.74 / 0.01 / 12396 |
+| ScanEnable, 30,000 comments, limit 3000 | 305.49 / 0.32 / 13132 | 130.62 / 0.14 / 13324 |
+| Vector, 30,000 comments, limit 3000 | 433.32 / 0.44 / 12744 | 205.76 / 0.22 / 12988 |
+| 20,000 plain vectors | 80.60 / 0.10 / 13840 | 81.48 / 0.10 / 13852 |
+| 20,000 vectors with trailing line comments | 83.95 / 0.10 / 14224 | 87.98 / 0.10 / 14216 |
+| 5,000 vectors with a line comment after V | 107.34 / 0.12 / 13124 | 105.17 / 0.12 / 13148 |
+| 5,000 vectors with preceding comment lines | 155.53 / 0.17 / 13180 | 167.47 / 0.18 / 13312 |
+| 3,000 waveform rows | 12.70 / 0.03 / 13020 | 13.69 / 0.03 / 13140 |
+| 3,000 pairs of annotations followed by vectors | 107.87 / 0.12 / 13436 | 115.14 / 0.13 / 13568 |
+| 100 jumps | 13.26 / 0.03 / 13804 | 13.37 / 0.03 / 13840 |
+
+Greedily matching up to 128 adjacent complete block comments avoids
+repeated searches for a line comment at each boundary. The two limited
+stress cases took 53–57% less time. The largest ordinary replay increase
+was 7.8% on waveform rows. Peak memory medians grew by at most 244 KiB.
+No extra file reads or caches are involved. A trial using only regions
+for line comments incorrectly consumed part of the next vector, so
+visible line comments retain a stateless match.
+
+### Nested includes and consecutive annotations
+
+| Rule | IEEE 1450-1999 | IEEE 1450-2023 | Result |
+|---|---|---|---|
+| Numbers, engineering units and expressions | §§6.12–14 pp. 60–63 | §§6.13–15 pp. 67–70 | Kept exponents, adjacent units, arithmetic, comparisons, conditional expressions and indexed signal ranges. |
+| Comments and segmented strings | §§6.5–8 pp. 58–59 | §§6.6–9 pp. 65–66 | Preserved quotes and semicolons within comments and comment markers inside quoted paths. |
+| Include and IfNeed | §10 pp. 71–72, Tables 7–8 | §10 pp. 78–79, Tables 26–27 | Fixed hidden semicolons in nested statements. The next pin, scan field, waveform character or vector value regains its own color. Checked all 17 block types. |
+| Ann | §13 p. 74 | §13 p. 81 | Checked consecutive statements, multiline payloads, internal asterisks and a vector immediately after the closing delimiter. |
+| Base and repeat flags | §§6.15, 21.1 pp. 64, 100–101 | §§6.16, 21.2 pp. 71, 108–109 | Kept local base maps distinct from data with repeated hex, decimal and direct waveform characters. |
+
+Vim and gVim each passed 14,674 checks across 23 contexts in both
+editions at column limits 0 and 48. The starting tree failed 672 of those
+checks. A separate stress check used 10,000 quoted segments or 10,000
+adjacent block comments. A trial that matched the entire Include with
+Vim's backtracking engine exhausted the regex memory budget. The chosen
+rule checks the previous line and reuses the existing bounded batches.
+A split filename whose continuation starts like a comment can still
+be ambiguous when the closing semicolon is hidden.
+
+The Tessent IJTAG User’s Manual v2023.4 topic “Retargeted Symbolic
+Variables” supplied 80 single-line Ann examples. After normalizing
+typographic spaces and hyphens, 361 checks per edition covered the
+introducers, markers, pragma kinds and options. The upper-case ANN
+tests use the separate Shell example. Each editor matched the previous
+annotation colors at 284,698 visible byte positions across both editions
+and both limits. These checks use the plugin without invoking Tessent.
+
+**Replay measurements.** The baseline includes the preceding comment
+and timing fixes. The [benchmark procedure](codex-handoff.md#benchmark-reference)
+used Vim 9.2 patches 1–1514, 2023 mode, limit 3000 and CPU 4. Each cell
+shows median replay ms / wall s / peak KiB over nine alternating pairs.
+For each annotated vector, precede a plain vector with a pattern record
+and the indicated number of identical variable pragmas from the earlier
+benchmark. The include workloads use Signals with either consecutive
+includes or an input pin after each include.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| 3,000 vectors with one pattern record | 44.73 / 0.06 / 13644 | 46.45 / 0.06 / 13660 |
+| 3,000 vectors with a pattern and one variable | 96.75 / 0.11 / 14820 | 82.16 / 0.10 / 14728 |
+| 3,000 vectors with a pattern and six variables | 366.14 / 0.38 / 19748 | 179.10 / 0.20 / 19756 |
+| 3,000 vectors with one uppercase ANN | 120.82 / 0.13 / 13868 | 118.26 / 0.13 / 13744 |
+| 3,000 includes paired with input pins | 136.72 / 0.15 / 13500 | 131.60 / 0.14 / 13460 |
+| 6,000 consecutive includes | 212.34 / 0.23 / 13488 | 217.36 / 0.23 / 13548 |
+| 3,000 includes with 256-byte stems and input pins | 239.81 / 0.25 / 15028 | 235.96 / 0.25 / 15064 |
+| 3,000 scan cell definitions | 197.34 / 0.21 / 13456 | 193.87 / 0.20 / 13460 |
+| 20,000 plain vectors | 67.74 / 0.08 / 15536 | 65.15 / 0.08 / 15468 |
+| 3,000 waveform rows | 10.85 / 0.02 / 13372 | 10.96 / 0.02 / 13260 |
+| 100 jumps | 10.42 / 0.02 / 15564 | 11.10 / 0.02 / 15636 |
+
+Greedily grouping 2–16 complete annotations reduced replay by 15% for
+pairs and 51% for seven records. Single pattern records took 3.8%
+longer. Jumps varied by less than 0.7 ms per 100 in this run. The
+largest increase in median peak memory was 72 KiB.
+
+### Timing expressions and inherited character lists
+
+| Source | Rule and check | Result |
+|---|---|---|
+| 1999 §§6.15, 18.1, 18.3, pp. 64, 84–86, 89–90. 2023 §§6.16, 18.2, 18.4, pp. 71, 92–95, 98–99 | Both editions show `ab { InheritWaveform wft1.bbus_aliases.lh; }` | Fixed `lh` and numeric lists such as `01`. At pin level the last name still denotes a waveform. |
+| Same timing clauses | A mapping can include a signal expression, a waveform name, a label such as `TMARK`, relative times such as `'@+tic5'` and slash-separated events | Fixed the next pin and its characters when Vim sees the event terminator but misses the outer brace. Also checked character blocks on separate lines. |
+| Tessent Shell v2023.4, `STIL_IDDQ_UPPERCASE` and `STIL_ANNOTATION_INTERVAL` | Use `IddqTestPoint` as a label, pin and statement. Place an uppercase `ANN` pattern record inside a long timing row. | Preserved all three roles. Fixed the following pin after the annotation. |
+| Tessent IJTAG User’s Manual v2023.4, “Retargeted Symbolic Variables”, Figure 7 | Place a variable pragma in a timing row | Preserved kind and option colors. Fixed the following pin. The placement tests editor recovery. |
+
+Inside a character block the final unquoted alphanumeric component
+gets character coloring. A name alone can be ambiguous when the
+character list is omitted. Vim does not resolve the referenced waveform
+or check list lengths.
+
+Compared with the preceding revision, mismatches against unlimited
+highlighting fell from 344 to zero in each editor. The 2,688 cases
+combined 14 timing forms, 12 layouts, both editions and column limits
+26, 36, 48, 56, 64, 80, 96 and 3000. Each editor checked 330,748
+visible positions. Another 186 cases per edition covered quotes,
+comments, annotations and incomplete rows. At limit 48, mismatches
+fell from 12 to zero per edition. Unlimited colors in that set stayed
+the same. A row of 32 blocks with 32 clauses each passed with
+`maxmempattern=256` at limits 48 and 0.
+
+**Replay measurements.** The [benchmark procedure](codex-handoff.md#benchmark-reference)
+used Vim 9.2 patches 1–1514, CPU 4, 2023 mode and limit 3000. Cells
+show median replay ms / wall s / peak KiB over nine alternating pairs.
+The baseline includes the preceding annotation and include changes.
+The labeled rows use `TMARK: 't_anchor' Z; '@+tic2' D/U; '@1+tic9+50ns' U;`
+at each of the three nesting depths.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| 3,000 labeled pin mappings | 558.81 / 0.57 / 13740 | 17.67 / 0.03 / 13708 |
+| 3,000 labeled character blocks | 492.38 / 0.51 / 13692 | 16.25 / 0.03 / 13744 |
+| 3,000 labeled event lines | 444.68 / 0.46 / 13528 | 15.21 / 0.03 / 13596 |
+| 3,000 pin mappings with an inline block comment | 389.37 / 0.40 / 13576 | 22.47 / 0.03 / 13540 |
+| 3,000 inherited character lists | 197.93 / 0.21 / 13548 | 16.51 / 0.03 / 13700 |
+| 3,000 simple pin mappings | 16.29 / 0.03 / 13548 | 16.92 / 0.03 / 13596 |
+| 3,000 simple event lines | 13.22 / 0.03 / 13508 | 13.84 / 0.03 / 13552 |
+| 3,000 pin mappings with two simple blocks | 15.90 / 0.03 / 13524 | 18.24 / 0.03 / 13604 |
+| 20,000 plain vectors | 74.95 / 0.09 / 15552 | 73.23 / 0.09 / 15408 |
+| 3,000 vectors with a pattern and one variable | 86.23 / 0.10 / 14724 | 85.45 / 0.10 / 14600 |
+| 100 jumps | 11.45 / 0.03 / 15672 | 11.09 / 0.02 / 15684 |
+
+Greedy grouping reduced replay by 92–97% on the five complex timing
+workloads. Simple rows cost an extra 0.62–2.34 ms per 3,000 rows.
+The largest increase in median peak memory was 152 KiB.
+
+### Signal groups, quoted bus bits and clock attributes
+
+| Rule | IEEE 1450-1999 | IEEE 1450-2023 | Result |
+|---|---|---|---|
+| Reserved vocabulary | Table 1, p. 56 | Table 19, p. 63 | Both editors matched all 115 entries for 1999 and 125 for 2023 in token probes, including single-letter events. |
+| Quoted base names, indexes and signal expressions | §§6.10, 6.14, pp. 60, 63–64 | §§6.11, 6.15, pp. 67, 70–71 | Kept range operators and indexes distinct from characters inside quoted strings. Fixed the next declaration when a list of quoted references hides its final apostrophe. |
+| Signal attributes | §14.1, p. 75 | §14.2, p. 82 | Recovered DefaultState, Base and other fields when the opening brace follows a long pin declaration. Checked comments before the brace and simple fields after it. |
+| Group attributes | §§15.1–2, pp. 77–78 | §§15.2–3, pp. 85–86 | Fixed ScanIn, ScanOut, Alignment and DataBitCount when the header wraps or its opening brace is hidden. Checked the subtraction and scan examples from both editions. |
+| Nested clocks | §14.1, p. 75, as a collision check | §§14.2, 18.2, pp. 82, 92–93 | A complete clock block with a hidden closing brace no longer consumes the signal's closing brace. FreeRunningClock and OffState remain names in 1999. |
+
+The Tessent Shell Reference Manual v2023.4 topic `STIL_MIN_QUOTE`
+shows 27 declarations in each of two forms. At column limits 48 and 0,
+each editor passed 752 checks across both editions for names, quotes,
+indexes and directions. The examples are fragments with no STIL header.
+`STIL_QUOTE_ALL` and `STIL_VERG_ESC` also informed the tests. In
+`"io_west"[3]` the 3 is an index. In `"io_west[3]"` it belongs to
+the scalar name. The parameter names are writer settings.
+
+Two local comparisons each covered 240 layouts in both editions at
+column limits 26, 36, 48, 56, 64, 80, 96 and 3000. Differences from
+unlimited highlighting fell from 588 to zero for group expressions
+and from 908 to zero for mixed declarations, comments, partial lines
+and nested fields. Each editor checked 1,036,210 visible positions.
+Unlimited colors were unchanged. With `maxmempattern=256`, both editors
+handled 10,000 quoted references, 10,000 inline comments and a batch of
+32 lines with 32 groups per line. Incomplete multiline tokens can still
+obscure a boundary. The Synopsys `FreeRunning` extension has separate
+rules and can still lose its closing brace beyond the column limit.
+
+**Replay measurements.** The [benchmark procedure](codex-handoff.md#benchmark-reference)
+used Vim 9.2 patches 1–1514 in 2023 mode on CPU 4 with limit 3000. The
+baseline includes the preceding timing changes. Cells show median
+replay ms / wall s / peak KiB over nine alternating pairs. Group tests
+repeat the indicated assignment inside SignalGroups and check a token
+in the final row and the following Pattern and IddqTestPoint. The quoted
+case adds individually quoted io_west bits from 7 down to 0.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| 3,000 aliases of a single pin | 41.04 / 0.06 / 13360 | 14.78 / 0.03 / 13292 |
+| 3,000 aliases of bus[7..0] | 45.40 / 0.06 / 13332 | 17.26 / 0.04 / 13332 |
+| 3,000 groups subtracting four bits | 169.97 / 0.19 / 13628 | 22.72 / 0.04 / 13732 |
+| 3,000 groups with ScanOut, Base and Alignment | 638.08 / 0.66 / 13788 | 44.91 / 0.07 / 13944 |
+| 3,000 groups of eight quoted bits | 561.15 / 0.58 / 14192 | 41.29 / 0.06 / 14296 |
+| Same groups with ScanOut and Base on the next line | 964.41 / 0.98 / 14612 | 576.14 / 0.60 / 14676 |
+| 3,000 lines of 17 aliases | 400.39 / 0.42 / 14264 | 72.78 / 0.09 / 14332 |
+| 3,000 indexed InOut pins | 16.84 / 0.04 / 13228 | 17.09 / 0.04 / 13184 |
+| 3,000 waveform rows | 19.02 / 0.04 / 13588 | 20.06 / 0.04 / 13648 |
+| 20,000 plain vectors | 124.35 / 0.15 / 15492 | 118.06 / 0.14 / 15508 |
+| 20,000 wrapped vectors | 179.98 / 0.21 / 17272 | 181.76 / 0.21 / 17104 |
+| 100 jumps | 20.06 / 0.04 / 15536 | 19.66 / 0.04 / 15600 |
+
+Greedily grouping complete assignments reduced replay by 40–93% on
+the group workloads. The largest increase in median peak memory was
+156 KiB. Wrapped vectors took about 1% longer and waveform rows about
+5% longer. Machine load varied between runs. Compare paired results
+within this table.
+
+### Scan clock lists and split cell names
+
+| Rule | Source | Result |
+|---|---|---|
+| Quoted names, whitespace and comments | 1999 §§6.5–8, pp. 58–59. 2023 §§6.6–9, pp. 65–66 | A quote or comment can start before the line with the list terminator. Fixed the following scan field. Checked punctuation and apparent field names inside quotes and comments. |
+| ScanCells and clock lists | 1999 §§20.1–2, pp. 98–99. 2023 §§20.2–3, pp. 106–107 | Kept cell inversion marks before, between and after names. ScanMasterClock and ScanSlaveClock now share the complete-line matcher. A reserved scan field can end a stale list after a hidden delimiter. |
+| Ann and Include | 1999 §§10, 13, pp. 71–72, 74. 2023 §§10, 13, pp. 78–79, 81 | Restored the next statement after a hidden semicolon. Preserved nested statements inside braced records. |
+| Omitted, artificial or shortened cell lists | Tessent Shell Reference Manual v2023.4, STIL_CHAIN_CELLS, STIL_CHANNEL_CELLS, STIL_FULL_CHAIN and STIL_SCAN_IN_OUT_USE_PSEUDO_PORT_NAME | Checked a chain without a cell list, artificial cell names and endpoint references. Highlighting does not compare the number of names with ScanLength. |
+| Braced records and uppercase ANN | Tessent Shell v2023.4, STIL_2005_SCAN and STIL_ANNOTATION_INTERVAL. STARC SSTAG PDF p. 143 | Kept the braced form separate from the base editions. Checked inline comments, quoted types and indexed cell fixtures. After a hidden list terminator, ANN can precede a comment or line break before the annotation opener. A bare ANN stays a name. |
+
+The two IEEE examples in 1999 Figure 34 and 2023 Figure 15 use the same
+chains. Each editor passed 398 visible token checks on those examples
+and the STIL_CHAIN_CELLS example at limits 0, 26, 48 and 3000. These are
+fragments without a STIL version header. The parameter names above are
+Tessent settings. The compatibility fixtures test highlighting only.
+
+At limits 26, 48, 64 and 3000, each editor compared 1,868,678 visible
+positions with unlimited highlighting across the two editions. Mismatches
+fell from 912 to zero in 8,256 list cases and from 1,152 to zero in
+2,304 following-statement cases. All 4,224 checks with apparent
+delimiters in strings and comments also passed. The unlimited colors
+matched the baseline. Another 108 assertions per editor exercised dense
+clock and cell lists with `maxmempattern=256`.
+
+Recovery relies on a recognizable following statement. It can still
+miss an arbitrary user statement after a hidden terminator. A braced
+list may legally contain Ann or Include, so neither alone establishes
+that the braced list ended.
+
+**Replay measurements.** The [benchmark procedure](codex-handoff.md#benchmark-reference)
+used Vim 9.2 patches 1–1514 on CPU 4, 2023 mode and column limit 3000.
+The baseline includes the preceding signal group fixes. Cells show
+median replay ms / wall s / peak KiB over nine alternating pairs.
+The scan tests use 10,000 rows between the list header and a terminator
+followed by ScanOut and ScanInversion. Check a token in the last row
+and both properties. For scan jumps, use the [typed record test](#scan-lists-against-8f59796)
+with row numbers modulo 9,999. Verification and timing ran separately.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| Four quoted master clocks per row | 201.41 / 0.22 / 14172 | 37.91 / 0.05 / 14372 |
+| Four bare slave clocks | 48.62 / 0.06 / 13888 | 29.56 / 0.04 / 14084 |
+| `clk[-3..0] /* edge */ "ref"` | 133.06 / 0.14 / 14204 | 36.91 / 0.05 / 14328 |
+| `"a" "b" ! "c"` | 32.10 / 0.04 / 13908 | 34.12 / 0.05 / 14000 |
+| `a b ! c` | 24.04 / 0.04 / 13892 | 25.75 / 0.04 / 13912 |
+| `"a" /* a; } */ ! "b"` | 179.22 / 0.19 / 14020 | 34.01 / 0.05 / 13948 |
+| Two quoted cells with bare types | 30.71 / 0.04 / 14076 | 33.57 / 0.04 / 14004 |
+| `! ff[1] CT1; chip.q[7] CT2;` | 67.02 / 0.08 / 14220 | 42.04 / 0.05 / 14328 |
+| Two typed records with one inline block comment | 218.99 / 0.23 / 14264 | 50.38 / 0.06 / 14412 |
+| Two quoted cells with quoted types | 33.82 / 0.05 / 14236 | 36.02 / 0.05 / 14056 |
+| 100 scan jumps | 9.57 / 0.02 / 14020 | 9.91 / 0.02 / 14072 |
+| 20,000 vectors | 74.48 / 0.09 / 15504 | 73.38 / 0.09 / 15528 |
+| 100 vector jumps | 11.69 / 0.02 / 15580 | 12.26 / 0.03 / 15628 |
+| 3,000 waveform rows | 12.69 / 0.02 / 13260 | 12.57 / 0.02 / 13316 |
+
+Clock lists used 39–81% less replay time. Indexed and commented cell
+workloads used 37–81% less. Simple cells and typed pairs took about
+6–9% longer, up to 2.86 ms more per 10,000 rows. Median peak memory
+increased by at most 200 KiB.
+
+### Pattern execution and per-entry overrides
+
+| Rule | Printed pages | Result in both editions |
+|---|---|---|
+| End a Selector binding in PatternExec | 1999 §§16.1–16.2 p. 81 and 2023 §§16.2–16.3 pp. 88–89 | Fixed the next Category, Selector, Timing or PatternBurst when a multiline name or comment hides the semicolon. |
+| Select SignalGroups, MacroDefs or Procedures | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Fixed recovery before a burst statement after a comment. Quoted keywords and comment text retain their own colors. |
+| End a pattern entry separately from PatList | 1999 §§17.1–17.2 pp. 82–83 and 2023 §§17.2–17.3 pp. 89–91 | Fixed hidden braces after domain overrides, Start, Stop and nested Termination. The first entry can share the opening line with PatList. |
+| Distinguish names from annotations and test points | IEEE 1999 §13 p. 74 and 2023 §13 p. 81 for Ann. See the Tessent examples below for ANN and IddqTestPoint. | A pattern named ANN or ANN.name keeps its identifier color. An uppercase ANN with an annotation opener retains annotation highlighting. IddqTestPoint can name a pattern in the list and act as a statement later. |
+
+The temporary comparison used 1,356 fragments in both editions. Each
+fragment ran with `synmaxcol` set to 26, 48, 64 and 3000 against the
+same editor with the limit disabled. The five groups covered domain
+references and entry layouts, comment placement, quoted keywords and
+continuations, collisions with ANN, and annotations before Termination.
+The preceding working tree had 2,762 mismatches in 10,848 comparisons.
+Vim and terminal-mode gVim each passed all 10,848 after the changes,
+covering 1,325,014 byte positions per editor. Unlimited highlighting
+also matched the baseline in both editions. Representative examples
+remain in the [syntax suite](../tests/syntax/test_stil.vim). The unlimited
+trace checks consistency across column limits. The explicit assertions
+check the intended roles independently.
+
+Greedy replay groups complete entries in batches of up to 32 lines.
+The entry scan can skip up to 32 quoted names, comments, annotations
+or nested blocks between runs of plain text. Split entries use the
+multiline rules. Hidden-brace recovery inspects one preceding line,
+so more deeply nested or incomplete constructs may still need
+`synmaxcol=0`.
+
+**Replay measurements.** Vim 9.2 patches 1–1514, CPU 4, 2023 mode and
+column limit 3000. The baseline includes the preceding scan changes.
+Cells show median replay ms / wall s / peak KiB over seven alternating
+pairs. The list tests use 3,000 entries and check a field in the final
+entry and the following Pattern and IddqTestPoint. The two-line test
+puts the opening brace on the first line. The vector and waveform
+controls use the [benchmark procedure](codex-handoff.md#benchmark-reference).
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| Start and Stop | 174.42 / 0.19 / 13560 | 12.65 / 0.02 / 13440 |
+| Dotted labels | 196.70 / 0.21 / 13440 | 13.59 / 0.02 / 13660 |
+| Four domains, Start and Stop | 465.39 / 0.48 / 13972 | 21.72 / 0.03 / 14264 |
+| Quoted labels | 197.93 / 0.21 / 13448 | 14.34 / 0.02 / 13404 |
+| Start and Stop on the line after the entry opens | 163.72 / 0.18 / 13816 | 184.11 / 0.19 / 13776 |
+| Nested Termination | 148.13 / 0.16 / 13232 | 15.52 / 0.03 / 13496 |
+| Inline annotation and Start | 173.82 / 0.18 / 13484 | 27.12 / 0.04 / 13600 |
+| Plain pattern name | 7.33 / 0.02 / 13180 | 8.02 / 0.02 / 13120 |
+| Signal with DefaultState | 11.04 / 0.02 / 13472 | 12.06 / 0.02 / 13636 |
+| Selector reference | 48.48 / 0.06 / 13276 | 51.40 / 0.06 / 13292 |
+| 20,000 ordinary vectors | 67.00 / 0.08 / 15496 | 65.95 / 0.08 / 15596 |
+| 100 jumps among 20,000 vectors | 10.83 / 0.02 / 15664 | 10.80 / 0.02 / 15564 |
+| 3,000 waveform rows | 11.88 / 0.02 / 13376 | 11.64 / 0.02 / 13468 |
+
+Single-line entries with overrides used 84–95% less replay time.
+Split entries took 12.5% longer, about 20 ms more per 3,000 entries.
+Plain names, signal attributes and Selector references took 0.7–2.9 ms
+longer per 3,000 rows. The largest increase in median peak memory was
+292 KiB. Ordinary vector, jump and waveform times stayed within 2%.
+
+### User declarations, function calls and labels
+
+| Rule | Printed pages or manual topics | Result in both editions |
+|---|---|---|
+| Quote reserved names and distinguish case | 1999 §§6.8, 11 pp. 59, 73 and 2023 §§6.9, 11 pp. 65–66, 79–80 | Kept quoted names as strings. The 2023 syntax and example spell the declaration UserKeywords. UserKeyWords can still be a name. |
+| End a UserKeywords declaration | 1999 §§7, 11 pp. 69–70, 73 and 2023 §§7, 11 pp. 75–76, 79–80 | Fixed the next declaration or block after a multiline name or comment hides the semicolon. Checked repeated declarations and the tchn and diepad example. |
+| End UserFunctions and recognize calls | 1999 §12 pp. 73–74 and 2023 §12 pp. 80–81 | Fixed the same list boundary. Checked abs_min and abs_max as names, a call in Period and quoted or dotted calls crossing the column limit. |
+| Contain quoted pattern labels | 1999 §21.5 p. 103 and 2023 §21.6 p. 111 | Fixed a quoted segment that could extend the label into the next Pattern. A colon followed by an equals sign remains an assignment in the supported extensions. |
+| End Period before the next field | 1999 §18.1 pp. 84–85 and 2023 §18.2 pp. 92–93 | Fixed InheritWaveformTable, SubWaveforms and Waveforms after a hidden quote, including after a continued block comment. A single complete mapping can close the event, pin and Waveforms on the same long line. |
+| Distinguish statements from names and event data | Tessent Shell Reference Manual v2023.4, STIL_QUOTE_ALL, STIL_ANNOTATION_INTERVAL and STIL_IDDQ_UPPERCASE | Checked ANN and IddqTestPoint in declarations and in statement positions. An annotation opener distinguishes ANN from packed event characters. |
+
+The comparison used 1,972 in-memory fragments, both IEEE settings and
+column limits 26, 48, 64 and 3000. It covered declaration boundaries,
+adjacent statements, scan lists, labels, functions, quoted keywords and
+timing rows. The working tree after the PatternBurst changes had 2,700
+mismatches in 15,776 comparisons with unlimited highlighting. Vim and
+terminal-mode gVim each finished with zero mismatches across 2,762,792
+byte positions. Unlimited traces matched the baseline. The [permanent
+tests](../tests/syntax/test_stil.vim) also assert specific token roles.
+These checks use fragments without a required version declaration.
+They do not register user-defined syntax or evaluate a function.
+
+**Stress checks.** With the column limit disabled, a 17-line workload
+with 10,000 quoted names per line exceeded a 25-second timeout during
+development. Vim's `:syntime` traced most of the cost to the label
+lookbehind. Only one byte can match the preceding dot. After limiting
+the search, each editor passed 48 stress cases with 127, 128, 129 and
+10,000 repeated items per line. Separate tests cover a function after
+1,000 spaces and a dotted name with 10,000 segments. The matcher
+commits the leading whitespace once and consumes dotted segments in
+bounded groups to avoid Vim error E363.
+
+**Replay measurements.** Vim 9.2 patches 1–1514, CPU 4, 2023 mode
+and column limit 3000. The [benchmark procedure](codex-handoff.md#benchmark-reference)
+used seven alternating pairs. Cells show median replay ms / wall s /
+peak KiB. Unless specified, repeat each input 3,000 times, check a
+token on the last row, then check Pattern and IddqTestPoint after it.
+The baseline includes the preceding PatternBurst changes.
+
+| Workload | Before | Updated |
+|---|---:|---:|
+| Period calling abs_min | 91.37 / 0.10 / 13388 | 97.16 / 0.11 / 13312 |
+| One time expression and D/U | 101.61 / 0.11 / 13352 | 107.05 / 0.12 / 13408 |
+| One complete Waveforms mapping | 238.75 / 0.25 / 13508 | 20.49 / 0.03 / 13392 |
+| Dotted label and vector | 100.53 / 0.11 / 13220 | 91.42 / 0.10 / 13432 |
+| UserKeywords with two names | 60.32 / 0.07 / 13148 | 11.74 / 0.02 / 13244 |
+| UserFunctions with two names | 67.38 / 0.08 / 13248 | 12.70 / 0.03 / 13244 |
+| Four names and a line comment | 137.76 / 0.15 / 13380 | 18.91 / 0.03 / 13384 |
+| Dotted function with comment and quoted suffix | 136.04 / 0.15 / 13320 | 16.71 / 0.03 / 13260 |
+| 32 quoted function names | 2579.68 / 2.59 / 14752 | 79.84 / 0.09 / 14752 |
+| 32 bare keyword names | 519.77 / 0.53 / 13812 | 35.07 / 0.05 / 14004 |
+| Two-line UserKeywords | 64.02 / 0.07 / 13568 | 66.86 / 0.08 / 13464 |
+| Four quoted names inside UserFunctions | 10.55 / 0.02 / 13316 | 10.94 / 0.02 / 13184 |
+| Three quoted scan cells | 9.51 / 0.02 / 13376 | 9.95 / 0.02 / 13372 |
+| Four bare scan clocks | 8.73 / 0.02 / 13272 | 9.46 / 0.02 / 13296 |
+| Pattern entry with Start and Stop | 12.63 / 0.02 / 13456 | 12.84 / 0.02 / 13504 |
+| 20,000 vectors | 65.59 / 0.08 / 15680 | 66.15 / 0.08 / 15640 |
+| 100 vector jumps | 11.47 / 0.02 / 15724 | 10.95 / 0.02 / 15668 |
+| 3,000 waveform rows | 12.37 / 0.02 / 13512 | 11.34 / 0.02 / 13316 |
+
+Complete single-line declarations used 81–97% less replay time.
+One-line Waveforms blocks with one mapping used 91% less. Individual
+Period calls and event expressions took 5–6% longer, up to 5.8 ms
+more per 3,000 statements. Split declarations took 2.8 ms more. The
+largest increase in median peak memory was 212 KiB.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
@@ -804,8 +1292,8 @@ was unavailable.
 
 When replaying syntax off screen, Vim groups up to 16 complete simple
 vectors and skips individual assignments. A hidden closing brace ends
-the batch. Complete waveform rows with up to 32 simple time clauses also
-defer token searches until display. The flat vector check accepts quoted and indexed pins,
+the batch. Complete waveform mappings, character blocks and event lines
+also defer token searches until display. The flat vector check accepts quoted and indexed pins,
 flags and substitutions. For wrapped vectors, the first line can exceed
 128 characters. A continuation such as `LH;` supplies data, while `clk=P;`
 starts another assignment. Complete unquoted rows can include arithmetic

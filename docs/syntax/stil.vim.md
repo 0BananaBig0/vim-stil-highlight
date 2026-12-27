@@ -6,7 +6,9 @@ Edit this file to change which group Vim assigns to a token. The script
 guards against duplicate loading with `b:current_syntax`, saves and restores
 `'cpoptions'`, and sets case-sensitive matching. Its syntax-local word
 characters are ASCII letters, digits and underscore. The user's
-`'iskeyword'` still controls word motions.
+`'iskeyword'` still controls word motions. One load-time `try`/`finally`
+restores `'cpoptions'` even on errors. It lets Vim report the original
+failure and sets `b:current_syntax` only after all rules load successfully.
 
 ## Follow a token
 
@@ -64,8 +66,13 @@ it a default link and describe it in the [Vim reference](../vim-stil-highlight.t
 ## Check long patterns
 
 Vim can skip individual assignments while replaying complete flat rows
-off screen. `stilFlatContents` handles visible tokens. Complex rows use
-the general vector rules. A change affecting both paths needs examples
+off screen. `stilFlatContents` handles visible tokens. End this region
+before a closing brace on its own line. At column one `stilRoutineBrace`
+colors the brace. If a line runs past the column limit, `s:wrapLimit`
+allows the batch to continue at a newline immediately after an equals
+sign. Other hidden separators use the general vector rules so a missed
+semicolon cannot carry an assignment across the next brace.
+A change affecting both paths needs examples
 for each, including the token after the vector.
 
 `stilCallRows` starts at the target after Call or Macro. It groups up
@@ -89,7 +96,9 @@ color the next pin as data. Test by querying only visible bytes in order.
 after the comment rules so a comment at column one can begin the match.
 
 The hidden closing brace check groups complete statements, annotations
-and comments with `s:RepeatBatches`. Keep the next-pin guard separate so closing a multi-bit
+and comments with `s:RepeatBatches`. A label can prefix a statement.
+Its segments and intervening comments share one counted group to fit
+Vim's regex limit. Keep the next-pin guard separate so closing a multi-bit
 value does not end its parent. Force the hidden brace check before
 looking through comments for a pin. Otherwise replay scans a run of
 comments once per line. Check both editions after changing the pattern.
@@ -125,6 +134,22 @@ scope attaches `stilScanRows` to the routine regions that contain TOP.
 At column one, keywords take precedence over the row match. Test both
 indented and unindented shifts.
 
+`stilGroupRows` groups complete SignalGroups assignments. A quoted
+expression can contain many quoted pins. `s:terms` skips each closed
+name or block comment before looking for the next apostrophe. Keep
+`stilGroupValue` after `stilExpression` so a complete expression wins
+when the rest of the assignment extends onto another line. Its display
+match reuses the ordinary expression colors. A split expression still
+uses the multiline region.
+
+At a nonzero column limit, `s:attributeStart` checks the preceding line
+for an opening brace beyond the limit. It accepts comments and simple
+completed fields after that brace. Flat nested blocks can contain up to
+five fields. A 2023 clock uses `stilClockList` so the same field names
+can stay ordinary identifiers in 1999. Keep `stilClockRow` and
+`stilTail` in their parents' token lists. Extra `containedin` checks
+for these matches slowed replay even on plain vectors.
+
 `stilSpecBody` and `stilSpecFields` share the clause 19 token rules.
 The greedy match accepts up to 32 assignments, limit blocks or selections
 per line. Inside each expression it can skip two strings, annotations,
@@ -134,19 +159,105 @@ match per operator. More complex rows use the nested
 regions. A new declaration header can end a stale header or body when
 Vim misses a brace beyond `synmaxcol`.
 
-Base mappings, scan lists and burst domain references share a check for
-hidden semicolons. Termination, ScanCellType and braced ScanCells share
+In timing definitions, `s:eventEnd` recognizes a new character list
+after an unfinished event or inheritance clause. Exclude the annotation
+opener `{*`. Two adjacent hidden braces can end both an event list and
+its pin mapping. Only `s:mapEnd` releases the pin at the next name.
+The outer `s:waveEnd` waits for a declaration header. This keeps a
+following pin in Waveforms. SubWaveforms can also end at Waveforms.
+
+Timing replay can start at a pin mapping, a character block or an event
+line. Try up to 32 simple time clauses first, including labels and
+relative times. Reject comment openers on this path. For more complex
+character blocks, skip complete expressions, strings, annotations and
+block comments before looking for a closing brace. Commit each complete
+block before trying the next one. Unfinished blocks use the multiline
+regions. `@stilCharItems` supplies the same visible tokens in both paths
+without including the row match itself.
+
+Use literal comment openers in the `nextgroup` clusters. Even when Vim
+misses a full line match past the column limit, it can still find the
+opener. In `/**//**/` the two middle slashes belong to different block
+comments. Commit each closing delimiter before matching the next block
+and keep the single-comment region for multiline text.
+
+Base mappings, scan lists, nested includes and burst domain references
+share a check for hidden semicolons. For a multiline filename,
+`s:includeEnd` also checks the remaining quoted segments and optional
+IfNeed clause after a closing quote. Ignore apparent terminators inside
+comments after Include, a dot or IfNeed. A line starting with a comment
+opener takes the comment interpretation even in an ambiguous path.
+
+After Ann or ANN, `stilAnnotationRun` greedily groups 2–16 complete
+records on successive lines. `stilAnnotationLine` applies the existing
+statement and pragma rules on display. The enclosing match stops at
+the last closing delimiter so a vector on the same line remains visible.
+Use the regular regions for embedded asterisks and multiline records.
+
+Termination, ScanCellType and braced ScanCells share
 the closing brace check. The braced list starts at the ScanCells keyword
 so a hidden opening brace cannot leave the list in IEEE mode. Check both
 the second record and the property after the list when changing this rule.
+
+If a scan name or comment spans lines, the line containing a hidden
+terminator can lack an opening quote or comment marker. At nonzero
+`synmaxcol`, a reserved scan field can end the preceding list.
+Ann and Include also end the unbraced form. In a braced list they
+remain statements inside the list. Check for the annotation opener
+before treating uppercase ANN as a statement.
+
+`stilScanNameRows` groups names in clock lists, cell lists and the
+shared UserKeywords and UserFunctions region. Avoid batching a leading
+comment or possible statement because its operand can start on another
+line. Use the same reserved words to end a stale unbraced list and
+to exclude statement headers from the row matcher. Keep braced
+ScanCells on the narrower scan-field check.
+
+`stilUserDecl` groups up to 16 declarations. Each must finish on its
+own line. The matcher reuses the name-list tokens so quotes and block
+comments can hide a semicolon. Only the gap between declarations can
+include a trailing line comment. `stilUserFields` applies the token
+colors on display. Keep the match bounded by the final semicolon so
+the next statement on that line can start immediately.
+
+`stilScanRecordRows` tries quoted records first, then complete
+records with indexes or inline comments. Commit each record at its
+semicolon. Keep the narrower `s:record` for synchronization so a bare
+identifier and a semicolon cannot restart a braced list on a jump.
 
 Keep `stilTerminationRows` after `stilExpression` so a signal expression
 in column one can use the complete row. A closing brace on the same
 line or extra entries can prevent batching. In that case
 `stilTerminationValue` confines a complete expression to its own span.
-For split domain references, `s:burstEnd` also recognizes the next
-burst statement at the start of a line. Label matching commits the
-first segment before scanning dotted suffixes in bounded groups.
+For split domain references, `s:execEnd` and `s:burstEnd` recognize
+the next statement even after a comment. Keep the lists separate.
+A Selector can precede Timing in PatternExec, while Procedures can
+precede Start in PatternBurst. Uppercase ANN needs an annotation opener.
+Label matching checks only the immediately preceding byte for an
+ASCII dot, then commits the first segment before scanning dotted
+suffixes. An unlimited lookbehind at every possible name can make
+long declaration lines take quadratic time.
+
+The label and function matches use `keepend` to contain quoted
+segments. A function can start matching on the preceding whitespace
+and use `\zs` to leave the whitespace out of its color. After a hidden
+Period terminator, `s:exprEnd` recognizes the next table field or
+annotation. A complete single-mapping Waveforms block can use
+`stilWaveRow` to confine all three closing braces to the same line.
+
+The Signals and PatList rules share `stilDeclarationRows`. A direction
+introduces pin attributes. A brace after a pattern name introduces
+overrides. For the latter, `s:patBody` greedily scans runs of plain
+text separated by up to 32 strings, comments, inline annotations
+or nested blocks. Only the nested level needs signal expressions
+for Termination. Keep the alternatives disjoint so a malformed row
+can fall back without retrying different ways to split a name.
+
+When the closing brace is hidden, `s:entryEnd` checks for an override
+or an entry sharing a line with PatList or an annotation. `s:patEnd` checks for
+the list's own closing brace. Commit leading comments before testing
+the first word. Otherwise a comment before Termination can hide its
+role and two closing braces can end the list one level too early.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare

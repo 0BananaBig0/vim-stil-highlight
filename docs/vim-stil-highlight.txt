@@ -36,6 +36,8 @@ ScanCellType introduces a scan cell definition when its body begins with
 CellIn or CellOut, optionally after comments, Ann, Tessent ANN or Include
 statements. Labels such as CellIn: do not count as fields. In a signal
 declaration or a procedure name, ScanCellType remains an identifier.
+CellIn and CellOut introduce fields. A cell type or pin with either
+spelling keeps its name color, including after ! or a master/slave colon.
 In Goto IddqTestPoint; the target is a label reference.
 
 In Ann {* TESSENT_PRAGMA ... *}, the marker, pragma kind and options get
@@ -53,6 +55,10 @@ form, including a timing import, gets the same color as a W statement.
 
 In signal and group attributes, WFCMap accepts individual mappings or a
 braced table. FreeRunning accepts clock properties in either edition.
+Tessent can write a bus bit as io_west[3] or "io_west"[3]. In both forms
+the index has number color. In the scalar name "io_west[3]" the brackets
+and index are part of the string.
+
 In vectors, \m maps characters and \j joins them. Fixed (F) and ObserveValue
 use vector colors. Equivalent (E) accepts names and a mapping modifier.
 
@@ -119,14 +125,27 @@ use waveform events. The next ordinary assignment uses vector data.
 In a Waveforms header such as 'bus[0..3]' DATA { ... }, DATA is the
 waveform name. Inside the definition, D/U is an event list. DATA[#]
 refers to a subwaveform even though each letter is also an event symbol.
-In 1999 mode, a repeat or a dot distinguishes names such as \r2 x and
-h.pulse from events. A bare x or x[0] keeps its event color. In 2023 mode,
-quote reserved names such as "x" in both definitions and references.
+In 1999 mode, a repeat, dot or [#] distinguishes names such as \r2 x,
+h.pulse and x[#] from events. A bare x or x[0] keeps its event color.
+The # index denotes the current iteration. Highlighting also works on a
+fragment where the repeat is missing. In 2023 mode, quote reserved names
+such as "x" in both definitions and references.
+
+In ab { InheritWaveform wft1.bbus_aliases.lh; } the final lh is a
+waveform character list. At pin level, InheritWaveform wft1.lh; uses lh
+as a waveform name. Inside a character block, Vim treats an unquoted
+alphanumeric suffix as characters. An alias with the same spelling can
+be ambiguous because Vim does not look up waveform definitions.
+
 Timing expressions recognize function calls by their syntax without
 looking up UserFunctions declarations. For example, in the expression
 'lib."delay+margin"(rise.Typ)', both parts of the function name use
 stilFunction. The period between them uses stilDelimiter. A quoted name
 without a call keeps its string color.
+
+UserKeywords and UserFunctions can each declare several names. Quoted
+reserved words keep their string color. ANN and IddqTestPoint in these
+lists are names. Declaring a new keyword does not create a syntax rule.
 
 Include and IfNeed are highlighted inside blocks as well as at the top
 level. In a waveform mapping, Include followed by a quoted filename starts
@@ -159,21 +178,38 @@ buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
 Very long lines respect 'synmaxcol'. Vim checks the preceding line for
-a hidden semicolon in Base Hex, Base Dec, ScanCells, ScanMasterClock,
-ScanSlaveClock and references to Selector, SignalGroups, MacroDefs or
-Procedures. It also checks for a hidden closing brace in Termination
+a hidden semicolon in nested Include statements, Base Hex, Base Dec,
+ScanCells, ScanMasterClock,
+ScanSlaveClock, UserKeywords, UserFunctions and references to Selector,
+SignalGroups, MacroDefs or Procedures. A new block or declaration can
+end a list after a multiline name hides its semicolon. For a filename
+split inside quotes, Vim checks the closing
+quote, any remaining quoted segments and the optional IfNeed clause.
+A continuation that starts like a comment can still be ambiguous.
+It also checks for a hidden closing brace in Termination
 overrides and Tessent ScanCellType or ScanCells blocks. A complete Ann
 or ANN annotation can follow the hidden delimiter on the same line.
-If a domain name or comment spans lines, a new burst statement at the
-start of a line can also end a reference with a hidden semicolon.
+If a domain name or comment spans lines, Vim can use the next
+PatternExec or PatternBurst statement to end a reference with a hidden
+semicolon. Comments may precede the statement. In PatList, Vim checks
+the previous line for a hidden entry or list brace. This includes a
+first entry sharing the PatList opening line. Several unfinished
+entries or comments across lines can still leave the context ambiguous.
 Vim recognizes a braced ScanCells list even when its opening brace is
 beyond the limit and the keyword is visible.
+After a multiline name or comment hides a scan list terminator, a
+reserved field such as ScanInversion can restore the scan-chain context.
+Ann and Include can also end a stale unbraced list. Inside braced
+ScanCells they remain part of the list. ANN followed by an annotation
+opener works across comments and line breaks. A bare ANN can name a pin.
+
 On a wrapped vector, Vim checks the preceding line for a closing brace
 beyond this limit, including after timed or multi-bit data. The same
 check applies to Call and Macro arguments. A sequence of table selections,
 Goto, ScanChain activations, standalone Call, Macro, BreakPoint, Stop,
 test points and complete Ann or ANN annotations can follow the brace on
-the same line. Block comments can separate these statements. In 2023
+the same line. These statements can have quoted or dotted labels.
+Block comments can separate the statements. In 2023
 mode this also covers simple FreeRunningClockStart and FreeRunningClockStop
 statements. A visible call target can introduce arguments even when the
 opening brace is hidden. After a multi-bit value, Vim checks for a pin
@@ -190,12 +226,35 @@ After a hidden closing brace in Signals, SignalGroups, PatList, Spec or
 Selector, Vim can resume at a new block header. In declaration lists,
 a named reference such as SignalGroups pins; can also restore context
 if the previous line contains the hidden brace.
+In Signals and SignalGroups, Vim checks for an opening brace hidden on
+the previous line, including before simple fields such as ScanOut 1;
+and inline comments. A complete group expression can end beyond the
+limit even when every pin is quoted. Unfinished quotes, comments or
+fields across the limit can still make a boundary ambiguous.
+
+In Waveforms, a new character list can end a previous event or
+InheritWaveform clause. Two hidden closing braces can release the next
+pin. A named block header can restore context after a timing definition.
+For an unnamed header such as PatternExec {, Vim looks for two to five
+hidden closing braces together on the previous line. Split closing braces
+or intervening comments can make the block boundary ambiguous.
+Waveforms can also end a preceding SubWaveforms definition.
+
+Vim groups up to 16 consecutive single-line Ann or ANN records during
+replay. Multiline annotations and text with embedded asterisks use the
+ordinary annotation rules. This optimization preserves pragma colors.
+Vim can also group up to 16 complete UserKeywords or UserFunctions
+declarations on consecutive lines, including trailing line comments.
 Vim groups up to 16 consecutive Call and Macro statements with simple
-arguments during replay. It groups up to 32 complete lines in Signals, PatList,
-Spec, Selector, Termination, ScanCells, Waveforms, Procedures and
-MacroDefs. This includes dotted names, simple signal attributes,
-spec assignments, Min/Typ/Max blocks,
-selector entries, numeric timing rows and single-line routines with
+arguments during replay. It groups up to 32 complete lines in Signals,
+SignalGroups, PatList, Spec, Selector, Termination, ScanCells,
+ScanMasterClock, ScanSlaveClock, Waveforms, Procedures and MacroDefs.
+PatList entries can include domain selections, Start and Stop labels,
+inline annotations and a Termination block. Split entries use the
+ordinary multiline rules.
+This includes dotted names, indexed scan cells, simple signal
+attributes, spec assignments, Min/Typ/Max blocks, selector entries,
+labeled and relative times and single-line routines with
 vectors, conditions, a table selection and simple scan shifts. ShiftMultiple
 is specific to 2023. Complete table selections and shifts on their own
 indented lines can also be grouped inside a routine.

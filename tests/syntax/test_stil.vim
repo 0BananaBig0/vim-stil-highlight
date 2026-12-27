@@ -343,6 +343,13 @@ for g:stil_version in [1999, 2023]
         \  [3, 'limit', 'String'], [4, 'plain', 'String'], [4, 'ref', 'Name'],
         \  [4, 'Typ', 'Property'], [4, 'max', 'Function'], [5, 'line', 'Function'],
         \  [6, 'break', 'Function'], [6, 'adjust', 'Function'], [6, '3ns', 'Unit']])
+  " Tessent Shell STIL_CHAIN_CELLS and STIL_CHANNEL_CELLS.
+  call s:Example(['ScanStructures {', ' ScanChain chain1 { ScanLength 100; ScanInversion 0;',
+        \ ' ScanIn "sci"; ScanOut "sco"; }', ' ScanChain channel { ScanLength 2;',
+        \ ' ScanCells cell1 cell2; ScanIn IddqTestPoint; ScanOut so; }', '}'],
+        \ [[1, 'ScanChain', 'Block'], [1, '100', 'Number'], [1, 'ScanInversion', 'Property'],
+        \  [2, 'sci', 'String'], [2, 'sco', 'String'], [3, 'channel', 'Name'],
+        \  [4, 'cell2', 'Name'], [4, 'Iddq', 'Name'], [4, 'ScanOut', 'Property']])
   call s:Example(['ScanCells ! chip.ff "scan;out" ! ; ScanIn si;',
         \ 'ScanCells /* list */ { "a}" CTSIQ; Ann {* note *} "b"; } ScanOut so;',
         \ 'ScanCellType tap { CellIn si[2]; CellOut ! q[1]; }'],
@@ -365,7 +372,20 @@ for g:stil_version in [1999, 2023]
         \ [[0, 'one', 'Name'], [0, 'two', 'Name'], [0, 'Typ', 'Property'], [0, '1.5ns', 'Unit'],
         \  [1, 'again', 'Label'], [1, 'pins', 'Name'], [1, '3', 'Number'], [1, '01LH', 'Data'],
         \  [2, 'top', 'Name'], [2, '01', 'Data']])
+  " Tessent IJTAG retargeted variables and consecutive wrapped annotations.
+  call s:Example(['ANN {* Pattern:0 Vector:124 TesterCycle:243 *}',
+        \ 'Ann {* TESSENT_PRAGMA variable dut.status -type read -var_bits {4:0}',
+        \ ' -var_length 5 -pin ijtag_so -relative_cycles {8 10 7 12:11} *}',
+        \ 'Ann /* gap */ {* plain *} ANN {* -type *} V { ANN=LH; }'],
+        \ [[0, 'ANN', 'Statement'], [0, 'TesterCycle', 'Annotation'],
+        \  [1, 'variable', 'PragmaKind'], [1, '-type', 'PragmaOption'],
+        \  [2, '-relative_cycles', 'PragmaOption'], [2, '12:11', 'Annotation'],
+        \  [3, 'gap', 'BlockComment'], [3, 'plain', 'Annotation'], [3, '-type', 'Annotation'],
+        \  [3, 'ANN=', 'Name'], [3, 'LH', 'Data']])
   for [kind, args] in [
+        \ ['annotation', 'reg -type read'], ['bit_annotation', 'reg -type write'],
+        \ ['variable', 'status -type read'], ['bit_variable', 'status -type read'],
+        \ ['pattern_set', 'run_test'], ['vector_set', 'load'], ['icl_checksum', '1234'],
         \ ['boundary_scan', 'reg -begin'], ['boundary_scan_bit', '-relative_cycles 0 -top_port io_0'],
         \ ['ssn_mapping', '-datapath_id 1 -cycle_mod 0 -design_port "out[3]"'],
         \ ['procedure', 'power_cycle_sequence'], ['simulation_only', 'begin']]
@@ -916,6 +936,45 @@ for g:stil_version in [1999, 2023]
           \ 'Timing /* domain */', ' fast { }', 'Stop;'],
           \ [[1, '01', 'WaveformChar'], [2, 'IddqTestPoint', 'Name'], [2, '=', 'Operator'],
           \  [4, 'Timing', 'Block'], [6, 'Stop', 'Statement']])
+    " IEEE 6 and 15. Tessent can quote each name, or include the index
+    " inside the quotes for a scalar. A hidden quote must release the next group.
+    call s:Example(['SignalGroups {', " bbus_odd = 'bbus_pins-B[0]-B[2]-B[4]-B[6]';",
+          \ " scan_out = 'scan1' { ScanOut 289; Base Hex LHX; Alignment", ' MSB; }', '}'],
+          \ [[1, 'bbus_pins', 'Name'], [1, '-B', 'Operator'], [1, '6]', 'Number'],
+          \  [2, 'ScanOut', 'Property'], [2, '289', 'Number'], [2, 'LHX', 'WaveformChar'],
+          \  [3, 'MSB', 'Constant']])
+    let pins = '''"io_west"[3] + "io_west"[2] + "io_west[1]" + "io_west[0]"'''
+    call s:Example(['Signals {', ' "io_west"[3] InOut' . repeat(' ', 48) . '{',
+          \ ' DefaultState U; Base Hex LH; }', ' IddqTestPoint In;', '}'],
+          \ [[1, 'io_west', 'String'], [1, 'InOut', 'Type'], [2, 'DefaultState', 'Property'],
+          \  [2, 'U;', 'Event'], [2, 'LH', 'WaveformChar'], [3, 'IddqTestPoint', 'Name']])
+    call s:Example(['SignalGroups quality {', ' all = ' . pins . ';',
+          \ ' IddqTestPoint = io_west[3..0] { ScanIn 4; }', ' last = ' . pins . '; }',
+          \ 'Pattern p { IddqTestPoint; }'],
+          \ [[1, 'io_west', 'String'], [1, '3]', 'Number'], [1, '+', 'Operator'],
+          \  [1, '[1]', 'String'], [2, 'IddqTestPoint', 'Name'], [2, '..', 'Operator'],
+          \  [2, 'ScanIn', 'Property'], [4, 'Pattern', 'Block'], [4, 'IddqTestPoint', 'Statement']])
+    " The attribute opener can also be hidden beyond the expression.
+    call s:Example(['SignalGroups {', ' pins = ' . pins . ' { // attributes',
+          \ ' ScanOut 289; Base Hex LHX;', ' Alignment MSB; }',
+          \ ' more = bus[7..0]' . repeat(' ', 48) . '{',
+          \ ' DefaultState Z; DataBitCount 2; }', ' last = "tck";', '}'],
+          \ [[1, 'io_west', 'String'], [2, 'ScanOut', 'Property'], [2, 'LHX', 'WaveformChar'],
+          \  [3, 'MSB', 'Constant'], [4, 'more', 'Name'], [5, 'Z;', 'Event'],
+          \  [5, 'DataBitCount', 'Property'], [6, 'tck', 'String']])
+    call s:Example(['Signals {', ' "io_west"[3] InOut /* port */' . repeat(' ', 48) . '{ ScanOut 1;',
+          \ ' Base Hex 01; }', ' "io_west"[2]', ' InOut' . repeat(' ', 48) . '{',
+          \ ' DefaultState U; }', '}', 'SignalGroups {', ' bank = /* group */',
+          \ ' ' . pins . ' /* trailing */ { ScanIn 4;', ' Alignment LSB; }', '}'],
+          \ [[1, 'port', 'BlockComment'], [2, '01', 'WaveformChar'], [5, 'U;', 'Event'],
+          \  [9, 'io_west', 'String'], [10, 'Alignment', 'Property'], [10, 'LSB', 'Constant']])
+    " Ignore braces and apostrophes inside a quoted pin or a comment.
+    call s:Example(['SignalGroups {'] + repeat([' bank = ' . pins . ';'], 32)
+          \ + [' pair = ''"a}''b" + /* '' { */ clk'';', ' other = pin; // ' . repeat(' ', 48) . '{',
+          \    ' IddqTestPoint = ''clk + // end of line', ' "io_west"[1]'';', '}', 'Pattern p { Stop; }'],
+          \ [[32, 'io_west', 'String'], [33, 'a}', 'String'], [33, '/*', 'BlockComment'],
+          \  [33, 'clk', 'Name'], [35, 'Iddq', 'Name'], [35, 'end', 'LineComment'],
+          \  [36, 'io_west', 'String'], [36, '1]', 'Number'], [38, 'Stop', 'Statement']])
     call s:Example(['PatternBurst suite { PatList { run {', ' SignalGroups group;',
           \ ' Procedures procs;', ' Start first;', '} IddqTestPoint; } }'],
           \ [[1, 'SignalGroups', 'Block'], [2, 'Procedures', 'Block'],
@@ -942,6 +1001,12 @@ for g:stil_version in [1999, 2023]
           \  [33, 'Supply', 'Type'], [33, 'Pseudo', 'Type'], [34, 'split', 'Name'],
           \  [35, 'DefaultState', 'Property'], [35, 'U;', 'Event'], [36, 'IfNeed', 'Include'],
           \  [37, 'Out', 'Type'], [39, 'Timing', 'Block']])
+    " A complete nested block has its own closing brace in either edition.
+    call s:Example(['Signals {', ' clk In {', " FreeRunningClock { Period '10ns'; OffState U; Gated; }",
+          \ ' }', '}', 'Pattern run { Stop; }'],
+          \ [[2, 'FreeRunningClock', g:stil_version == 2023 ? 'Property' : 'Name'],
+          \  [2, '10ns', 'Unit'], [2, 'OffState', g:stil_version == 2023 ? 'Property' : 'Name'],
+          \  [4, '}', 'Delimiter'], [5, 'Pattern', 'Block']])
     if g:stil_version == 2023
       setlocal syntax=stil
       call s:Example(['Signals { clk In { FreeRunningClock {', " Period '10ns';" . repeat(' ', 48) . '}',
@@ -958,13 +1023,105 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Clauses 11 and 12. A declaration can repeat and a quoted name can span lines.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    for count_rows in [15, 16, 17]
+      let rows = repeat([' UserKeywords tchn diepad; // /* comment'], count_rows - 1)
+      call s:Example(rows + ['UserFunctions lib /* ; */ . "a;b" ANN;',
+            \ 'Pattern p { "mylabel+2": IddqTestPoint; }'],
+            \ [[0, 'UserKeywords', 'Include'], [0, 'comment', 'LineComment'],
+            \  [count_rows - 1, 'UserFunctions', 'Include'], [count_rows - 1, '/*', 'BlockComment'],
+            \  [count_rows - 1, 'a;b', 'String'], [count_rows - 1, 'ANN', 'Name'],
+            \  [count_rows, 'mylabel', 'Label'], [count_rows, 'Iddq', 'Statement']])
+    endfor
+    for decl in ['UserKeywords', 'UserFunctions']
+      call s:Example([decl . ' "part', repeat('x', 56) . '";',
+            \ ' /* next */ UserKeywords tchn diepad;', decl . ' lib /* note',
+            \ repeat('a', 56) . ' ; " */ . tail;', ' UserFunctions', ' abs_min abs_max;',
+            \ "Timing t { WaveformTable w { Period 'abs_min(1ns, 2ns)'; } }"],
+            \ [[0, decl, 'Include'], [1, 'xxx', 'String'], [2, 'next', 'BlockComment'],
+            \  [2, 'UserKeywords', 'Include'], [2, 'diepad', 'Name'], [4, 'aaa', 'BlockComment'],
+            \  [5, 'UserFunctions', 'Include'], [6, 'abs_min', 'Name'], [7, 'abs_min', 'Function']])
+      for header in ['Signals', 'SignalGroups', 'Timing', 'Spec', 'Selector', 'PatternExec',
+            \ 'PatternBurst', 'ScanStructures', 'Procedures', 'MacroDefs', 'Pattern']
+        call s:Example([decl . ' "part', repeat('a', 56) . '";', ' ' . header, ' { }'],
+              \ [[2, header, 'Block']])
+      endfor
+      call s:Example([decl . ' "part', ' Timing" /* Pattern */ "UserKeywords" ANN',
+            \ ' UserKeyWords Pattern_suffix IddqTestPoint;', 'ANN {* Pattern:0 Vector:6 *}',
+            \ 'Pattern p { IddqTestPoint; }'],
+            \ [[1, 'Timing', 'String'], [1, 'Pattern', 'BlockComment'], [1, 'UserKeywords', 'String'],
+            \  [1, 'ANN', 'Name'], [2, 'UserKeyWords', 'Name'], [2, 'Pattern_suffix', 'Name'],
+            \  [2, 'Iddq', 'Name'], [3, 'ANN', 'Statement'], [3, 'Vector', 'Annotation'],
+            \  [4, 'Iddq', 'Statement']])
+    endfor
+    call s:Example(['UserFunctions ' . repeat('"foo;" ', 512) . 'Fixed;',
+          \ 'Pattern p { lib."label": V { pin=H; } }'],
+          \ [[0, 'foo', 'String'], [1, 'lib', 'Label'], [1, 'label', 'Label'], [1, 'H;', 'Data']])
+    " A quoted segment must end with the label or call even when its quote is hidden.
+    call s:Example(['Pattern p {' . repeat(' ', 35) . '"a".lib: IddqTestPoint; }',
+          \ 'Pattern after { IddqTestPoint; }'],
+          \ [[0, 'a"', 'Label'], [1, 'Pattern', 'Block'], [1, 'Iddq', 'Statement']])
+    call s:Example(['UserFunctions "a".lib;', "Period '" . repeat(' ', 38) . '"a".lib(1ns)',
+          \ " + 1ns';", 'Pattern after { IddqTestPoint; }'],
+          \ [[1, 'a"', 'Function'], [2, '1ns', 'Unit'], [3, 'Pattern', 'Block']])
+    call s:Example(["Period '" . repeat(' ', 50) . '"part', ' two"(5ns)'';',
+          \ 'Waveforms { pin { 01 { ''2ns'' D/U; } } }'],
+          \ [[1, 'two', 'Function'], [1, '5ns', 'Unit'], [2, 'Waveforms', 'Block']])
+    for next in ['InheritWaveformTable base;', 'SubWaveforms { }', 'Waveforms { }',
+          \ 'Ann {* note *}', 'ANN /* gap */ {* Pattern:0 *}', 'Include "w.stil";']
+      let kw = split(next)[0]
+      let role = kw ==# 'InheritWaveformTable' ? 'Property' : kw ==# 'Include' ? 'Include'
+            \ : kw ==# 'Ann' || kw ==# 'ANN' ? 'Statement' : 'Block'
+      call s:Example(['WaveformTable t {', ' Period ''lib."' . repeat('x', 56) . '"(5ns)'';',
+            \ ' /* next */ ' . next, ' Waveforms { pin { 01 { ''2ns'' D/U; } } }', ' }'],
+            \ [[1, 'xxx', 'Function'], [2, kw, role], [3, 'Waveforms', 'Block'], [3, 'D/U', 'Event']])
+    endfor
+    call s:Example(['WaveformTable t {', ' Waveforms { pin { 01 { ''2ns'' D/U;' . repeat(' ', 50) . '} } }',
+          \ '}'], [[1, 'D/U', 'Event']])
+    call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    call s:Example(['WaveformTable t {', ' Period ''lib."' . repeat('x', 56) . '"(5ns)'';',
+          \ ' /* more', ' text */ Waveforms { pin { 01 { ''2ns'' D/U; } } }', ' }',
+          \ 'Pattern p { IddqTestPoint; V { @5 bus=ANN; } }'],
+          \ [[3, 'text', 'BlockComment'], [3, 'Waveforms', 'Block'], [3, 'D/U', 'Event'],
+          \  [5, 'Pattern', 'Block'], [5, 'Iddq', 'Statement'], [5, 'ANN', 'Event']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
+" Clause 16. A hidden selector terminator must release the next binding.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    call s:Example(['PatternExec run {', ' Selector "part', repeat('x', 56) . '";',
+          \ ' /* next */ Selector Fixed;', ' Selector lib /* gap', repeat('q', 56) . ' " */ . slow;',
+          \ ' Timing MyTime;', ' PatternBurst IddqTestPoint;', '}'],
+          \ [[2, 'xxx', 'String'], [3, 'next', 'BlockComment'], [3, 'Selector', 'Block'],
+          \  [3, 'Fixed', 'Name'], [5, 'qqq', 'BlockComment'], [6, 'Timing', 'Block'],
+          \  [6, 'MyTime', 'Name'], [7, 'PatternBurst', 'Block'], [7, 'Iddq', 'Name']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Clause 17 allows the same references and overrides in a burst and
 " on an individual PatList entry.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
+    enew!
     let &l:synmaxcol = limit
     setlocal syntax=stil
     for domain in ['SignalGroups', 'MacroDefs', 'Procedures']
+      call s:Example(['PatternBurst b {', ' ' . domain . ' "part', repeat('x', 56) . '";',
+            \ ' /* next */ Start first;', ' ' . domain . ' "domain', repeat('y', 56) . '";',
+            \ ' ANN /* gap */ {* Pattern:0 Vector:6 *}', ' PatList { IddqTestPoint; }', '}'],
+            \ [[3, 'next', 'BlockComment'], [3, 'Start', 'Statement'], [3, 'first', 'Name'],
+            \  [6, 'ANN', 'Statement'], [6, 'Vector', 'Annotation'], [7, 'Iddq', 'Name']])
       call s:Example(['PatternBurst b {', ' ' . domain . ' "' . repeat('x', 60) . '";',
             \ ' ScanStructures scan;', ' PatList { run {', '  ' . domain . ' ' . repeat('y', 60) . ';',
             \ '  ScanStructures other;', '  Start where;', ' } }', '}'],
@@ -979,6 +1136,58 @@ for g:stil_version in [1999, 2023]
             \ repeat('y', 60) . ' ; */ ;', '  ScanStructures other;', ' } } }'],
             \ [[2, 'xxx', 'String'], [3, 'ScanStructures', 'Block'], [5, 'lib', 'Name'],
             \  [6, 'yyy', 'BlockComment'], [7, 'ScanStructures', 'Block']])
+    endfor
+    call s:Example(['PatternBurst b {', ' /* choose */ PatList { IddqTestPoint;' . repeat(' ', 52) . '}',
+          \ '}'], [[1, 'choose', 'BlockComment'], [1, 'Iddq', 'Name']])
+    " The last brace belongs to PatternBurst, outside the PatList region.
+    call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    " The first entry can start beside PatList (1999 p. 83, 2023 p. 91).
+    call s:Example(['PatternBurst one_functional {',
+          \ ' PatList { write_vecs { Start xbegin;' . repeat(' ', 52) . '}',
+          \ ' IddqTestPoint;', ' read_vecs { Start xend;' . repeat(' ', 52) . '} }', '}'],
+          \ [[1, 'Start', 'Statement'], [1, 'xbegin', 'Name'], [2, 'Iddq', 'Name'],
+          \  [3, 'read_vecs', 'Name'], [3, 'xend', 'Name']])
+    call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    call s:Example(['PatternBurst suite {', ' PatList /* list */ { first; run /* gap */ {'
+          \ . ' Termination { pin TerminateOff; }' . repeat(' ', 54) . '}',
+          \ ' IddqTestPoint;', ' }', '}'], [[1, 'list', 'BlockComment'], [2, 'Iddq', 'Name']])
+    call s:Example(['PatternBurst suite {', ' PatList { run { Start first;'
+          \ . repeat(' ', 54) . '} /* } */ }', '}'], [[1, 'first', 'Name']])
+    call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    call s:Example(['PatternBurst suite {', ' PatList {',
+          \ ' run { ANN {* note } *} Start first;' . repeat(' ', 54) . '} /* } */',
+          \ ' IddqTestPoint;', ' }', '}'], [[2, 'note', 'Annotation'], [3, 'Iddq', 'Name']])
+    for name in ['ANN', 'ANN.name']
+      call s:Example(['PatternBurst suite {', ' PatList {',
+            \ ' ' . name . ' { Start first;' . repeat(' ', 54) . '} }', '}'],
+            \ [[2, 'ANN', 'Name'], [2, 'Start', 'Statement']])
+      call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    endfor
+    for prefix in ['ANN {* note *}', 'first { Start a; }']
+      call s:Example(['PatternBurst suite {', ' PatList { ' . prefix . ' run { Start first;'
+            \ . repeat(' ', 54) . '} }', '}'], [[1, 'run', 'Name']])
+      call assert_equal('', synIDattr(synID(line('$'), 1, 1), 'name'))
+    endfor
+    " A nested Termination brace and a hidden entry brace leave the list open.
+    call s:Example(['PatternBurst b {', ' PatList { p {',
+          \ '  Termination { pin TerminateOff; }' . repeat(' ', 52) . '}',
+          \ ' IddqTestPoint;', ' }', '}'], [[2, 'TerminateOff', 'Constant'], [3, 'Iddq', 'Name']])
+    let override = ' ANN /* gap */ {* note *} Termination /* pin */ { pin TerminateOff;'
+    call s:Example(['PatternBurst b {', ' PatList { p {', override . ' }' . repeat(' ', 54) . '}',
+          \ ' IddqTestPoint;', ' }', '}'], [[2, 'note', 'Annotation'], [3, 'Iddq', 'Name']])
+    call s:Example(['PatternBurst b {', ' PatList { p {', override . repeat(' ', 54) . '}',
+          \ ' Stop last;', ' }', ' IddqTestPoint;', ' }', '}'],
+          \ [[3, 'Stop', 'Statement'], [5, 'Iddq', 'Name']])
+    for body in ['Start "first; }"; Stop lib.last;', 'Procedures lib.proc; Start /* } */ first;',
+          \ 'SignalGroups pins; MacroDefs m; Procedures p; ScanStructures c; Start a; Stop b;',
+          \ 'Ann {* note } *} Start first;', 'Termination { "clk}" TerminateOff; }',
+          \ 'Termination { ''pin + "clk}"'' TerminateOff; }']
+      for head in [[' run { '], [' run {', ' ']]
+        call s:Example(['PatternBurst b {', ' PatList {'] + head[:-2]
+              \ + [head[-1] . body . repeat(' ', 52) . '} // end', ' IddqTestPoint;', ' }', '}',
+              \    'Pattern p { IddqTestPoint; }'],
+              \ [[2 + len(head), 'Iddq', 'Name'], [5 + len(head), 'Iddq', 'Statement']])
+      endfor
     endfor
     call s:Example(['PatternBurst b {',
           \ ' Termination { ScanEnable TerminateHigh; chip.other TerminateOff; }',
@@ -1080,6 +1289,36 @@ for g:stil_version in [1999, 2023]
     call s:Example(['Waveforms {', repeat('a', 4000), " { HL { '0ns' H/L; } }",
           \ repeat('b', 128) . " { 01 { '0ns' D/U; /*event*/ '5ns' U/D; } }", '}', 'Stop;'],
           \ [[2, 'HL', 'WaveformChar'], [3, 'bbb', 'Name'], [5, 'Stop', 'Statement']])
+    " Both editions inherit all characters at pin level and lh inside ab.
+    call s:Example(['Waveforms {', ' some_pins { InheritWaveform wft1.lh; }',
+          \ ' some_more_pins {', '  ab { InheritWaveform wft1.bbus_aliases.lh; }',
+          \ '  xy { InheritWaveform t.base.edge.01 /* pair */; }',
+          \ '  Z { InheritWaveform "table"."shape".Z; }',
+          \ ' }', '}', 'Pattern run { IddqTestPoint; }'],
+          \ [[1, 'lh;', 'Name'], [3, 'bbus_aliases', 'Name'], [3, 'lh;', 'WaveformChar'],
+          \  [4, '01', 'WaveformChar'], [4, 'pair', 'BlockComment'], [5, 'shape', 'String'],
+          \  [5, 'Z;', 'WaveformChar'], [8, 'Iddq', 'Statement']])
+    " The outer delimiter alone can fall beyond synmaxcol.
+    call s:Example(['Waveforms {', " pin { lh { 'TMARK' Z; '@+tic5' L/H; }          }",
+          \ " second { 01 { '0ns' D/U; } }", '}', 'Pattern run { Stop; }'],
+          \ [[1, 'TMARK', 'Name'], [1, '@', 'Operator'], [1, 'L/H', 'Event'],
+          \  [2, 'second', 'Name'], [2, '01', 'WaveformChar'], [4, 'Stop', 'Statement']])
+    call s:Example(['Waveforms {', ' pin {',
+          \ " lh { IddqTestPoint: 't_anchor' Z; '@1+tic9+50ns' L/H; }",
+          \ ' }', " IddqTestPoint { 01 { '0ns' D/U; } }", '}',
+          \ 'Pattern run { IddqTestPoint; }'],
+          \ [[2, 'Iddq', 'Label'], [2, 't_anchor', 'Name'], [2, 'tic9', 'Name'],
+          \  [4, 'Iddq', 'Name'], [4, '01', 'WaveformChar'], [6, 'Iddq', 'Statement']])
+    call s:Example(['Waveforms {', ' pin {',
+          \ " 01 { ANN {* Pattern:0 Vector:6 TesterCycle:952 *} '2ns' D/U; }",
+          \ ' }', " next { LH { '0ns' L/H; } }", '}'],
+          \ [[2, 'ANN', 'Statement'], [2, 'TesterCycle', 'Annotation'],
+          \  [4, 'next', 'Name'], [4, 'LH', 'WaveformChar']])
+    call s:Example(['Waveforms {', ' pin {',
+          \ " 01 { Ann {* TESSENT_PRAGMA variable x -pin SI *} '0ns' D/U; }",
+          \ ' }', " next { LH { '0ns' L/H; } }", '}'],
+          \ [[2, 'variable', 'PragmaKind'], [2, '-pin', 'PragmaOption'],
+          \  [4, 'next', 'Name'], [4, 'LH', 'WaveformChar']])
     call s:Example(['Waveforms {'] + repeat([" pin { 01 { '0ns' D/U; '40ns' Z/Z; '60ns' D/U; } }"], 32)
           \ + [' "other}" { HL { ''10ns'' H/L; } }', ' split { 01 {', " '0ns' D/U;",
           \    ' } }', '}', 'Pattern pat { V { pin=H; } }'],
@@ -1253,6 +1492,15 @@ for g:stil_version in [1999, 2023]
     let saved_memory = &maxmempattern
     set maxmempattern=256
     try
+      call s:Example(['SignalGroups {', ' pair = ''' . repeat('"io_west"[3] + ', 1024) . 'clk'' {',
+            \ ' ScanOut 289; Base Hex LHX; }', ' last = pin;', '}', 'Pattern p { Stop; }'],
+            \ [[1, 'io_west', 'String'], [2, 'ScanOut', 'Property'], [2, 'LHX', 'WaveformChar'],
+            \  [3, 'last', 'Name'], [5, 'Pattern', 'Block']])
+      call s:Example(['Waveforms {', ' pin { '
+            \ . repeat('01 { ' . repeat("'0ns' D/U; ", 32) . '} ', 32) . '}',
+            \ " next { 01 { '0ns' D/U; } }", '}', 'Pattern p { Stop; }'],
+            \ [[2, 'next', 'Name'], [2, '01', 'WaveformChar'], [2, 'D/U', 'Event'],
+            \  [4, 'Pattern', 'Block']])
       call s:Example(['Procedures {', ' load { '
             \ . repeat('Shift { ' . repeat('V { si=#; } ', 32) . '} ', 32) . '}',
             \ '}', 'Pattern p { Stop; }'], [[1, '#', 'Substitution'], [3, 'Pattern', 'Block']])
@@ -1278,6 +1526,10 @@ for g:stil_version in [1999, 2023]
           \ [[0, 'ANN', 'Statement'], [0, 'note', 'Annotation'], [1, 'Ann', 'Statement'],
           \  [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
     " Tessent cell fields must stop at the closing brace, even off screen.
+    call s:Example(['ScanCellType ff {', ' CellIn "split', repeat('x', 65) . '";',
+          \ ' CellOut ! q;', '}', 'ScanCellType other { CellIn "a;b" :', ' CellOut; }'],
+          \ [[1, 'split', 'String'], [2, 'xxx', 'String'], [3, 'CellOut', 'Property'],
+          \  [3, '!', 'Operator'], [5, 'a;b', 'String'], [6, 'CellOut', 'Name']])
     let cell = ' ScanCellType ff { CellIn SI;' . repeat(' ', 56)
     call s:Example(['ScanStructures {', cell . ' CellOut Q; } ANN {* Pattern:0 *}',
           \ ' ScanChain c { ScanLength 2; }', '}'], [[2, 'ScanChain', 'Block']])
@@ -1289,6 +1541,35 @@ for g:stil_version in [1999, 2023]
           \  [3, 'CellOut', 'Property'], [3, '!', 'Operator'], [4, 'ScanChain', 'Block'],
           \  [4, 'ScanLength', 'Property'], [6, 'ScanCellType', 'Name']])
     for keyword in ['ScanCells', 'ScanMasterClock', 'ScanSlaveClock']
+      " A continued name can end on the same long line as the list.
+      call s:Example([keyword . ' "start', repeat('x', 56) . '; }" . "end" /* ; */;',
+            \ 'ScanInversion 1;', keyword . ' /* header', ' ; " } ' . repeat(' ', 56) . '*/ clk;',
+            \ 'ScanOut IddqTestPoint;'],
+            \ [[1, 'xxx', 'String'], [2, 'ScanInversion', 'Property'], [4, ';', 'BlockComment'],
+            \  [5, 'ScanOut', 'Property'], [5, 'Iddq', 'Name']])
+      call s:Example([keyword . ' "start', ' end"' . repeat(' ', 56) . ';',
+            \ 'Ann {* TESSENT_PRAGMA variable x -pin SI *}', 'ScanIn si;'],
+            \ [[1, 'end', 'String'], [2, 'Ann', 'Statement'], [2, 'variable', 'PragmaKind'],
+            \  [3, 'ScanIn', 'Property']])
+      call s:Example([keyword . ' "start', ' end"' . repeat(' ', 56) . ';',
+            \ 'ANN /* gap */', ' {* Pattern:0 Vector:6 *}', 'ScanIn si;',
+            \ keyword, ' ANN /* clock or cell */', ' IddqTestPoint;'],
+            \ [[2, 'ANN', 'Statement'], [2, 'gap', 'BlockComment'], [3, 'Vector', 'Annotation'],
+            \  [4, 'ScanIn', 'Property'], [6, 'ANN', 'Name'], [7, 'Iddq', 'Name']])
+      call s:Example([keyword . ' "start', ' end" // ' . repeat(' ', 56) . ';',
+            \ ' IddqTestPoint;', 'ScanIn si;'],
+            \ [[1, 'end', 'String'], [2, 'Iddq', 'Name'], [3, 'ScanIn', 'Property']])
+      call s:Example([keyword, ' "' . repeat('x', 56) . '; // tail"',
+            \ ' IddqTestPoint;', 'ScanIn si;'],
+            \ [[1, 'xxx', 'String'], [2, 'Iddq', 'Name'], [3, 'ScanIn', 'Property']])
+      call s:Example([keyword . ' "start', ' end"' . repeat(' ', 56) . ';',
+            \ ' /* boundary */', ' /* port */ ScanIn', ' IddqTestPoint;', 'ScanOut so;'],
+            \ [[2, 'boundary', 'BlockComment'], [3, 'port', 'BlockComment'],
+            \  [3, 'ScanIn', 'Property'], [4, 'Iddq', 'Name'], [5, 'ScanOut', 'Property']])
+      call s:Example([keyword, ' "ScanIn" /* ScanOut so; */ "clk"[2..0]',
+            \ ' "first', 'ScanMasterClock" IddqTestPoint;', 'ScanInversion 1;'],
+            \ [[1, 'ScanIn', 'String'], [1, 'ScanOut', 'BlockComment'], [1, '..', 'Operator'],
+            \  [3, 'ScanMasterClock', 'String'], [3, 'Iddq', 'Name'], [4, 'ScanInversion', 'Property']])
       call s:Example([keyword . ' ' . repeat('"p;q" ', 12) . 'last; // done', 'ScanIn si;',
             \ keyword, '  ' . repeat('clk ', 20) . '; /* ; */', 'ScanOut so;'],
             \ [[0, 'p;q', 'String'], [1, 'ScanIn', 'Property'], [3, 'clk', 'Name'],
@@ -1297,6 +1578,16 @@ for g:stil_version in [1999, 2023]
             \ 'IddqTestPoint;', 'ScanInversion 1;'],
             \ [[1, 'IddqTestPoint', 'Name'], [2, 'ScanInversion', 'Property']])
     endfor
+    call s:Example(['ScanCells {', ' "first', ' last" CT1;' . repeat(' ', 56) . '} /* } */',
+          \ 'ScanMasterClock clk;', 'ScanInversion 1;'],
+          \ [[2, 'last', 'String'], [2, 'CT1', 'Name'], [3, 'ScanMasterClock', 'Property'],
+          \  [4, 'ScanInversion', 'Property']])
+    call s:Example(['ScanCells {', ' ! ff[1] CT1; chip.q[7] CT2;', ' "a" /* ; } */ "FD1";',
+          \ ' /* part */ Include "cells";', ' ANN {* marker *}', ' "ff" IddqTestPoint;',
+          \ '}', 'ScanOut so;'],
+          \ [[1, '!', 'Operator'], [1, 'CT1', 'Name'], [1, '7', 'Number'], [1, 'CT2', 'Name'],
+          \  [2, '/*', 'BlockComment'], [2, 'FD1', 'String'], [3, 'Include', 'Include'],
+          \  [4, 'ANN', 'Statement'], [5, 'Iddq', 'Name'], [7, 'ScanOut', 'Property']])
     call s:Example(['ScanLength 20; ScanCells ! ' . repeat('ff ', 20) . ';',
           \ 'ScanIn si;'], [[0, '!', 'Operator'], [1, 'ScanIn', 'Property']])
     for head in [['ScanCells { '], ['ScanCells {', ' "first" CT1;', ' ']]
@@ -1373,6 +1664,26 @@ for g:stil_version in [1999, 2023]
           \ [[1, 'C', 'Statement'], [1, '11', 'Data'], [2, 'V', 'Statement'],
           \  [2, 'p=', 'Name'], [3, 'Vector', 'Statement'], [4, 'LH', 'Data'],
           \  [5, 'Condition', 'Statement'], [5, 'P;', 'Data'], [5, 'Stop', 'Statement']])
+    call s:Example(['V {', 'io=' . repeat('1', 80) . ';', '}', 'V { test=1; }'],
+          \ [[0, '{', 'Delimiter'], [1, '11', 'Data'], [2, '}', 'Delimiter'],
+          \  [3, 'V', 'Statement'], [3, '1;', 'Data']])
+    call s:Example(['V {', 'io=1;', ' }', 'V { test=1; }'],
+          \ [[0, '{', 'Delimiter'], [1, '1;', 'Data'], [2, '}', 'Delimiter'],
+          \  [3, 'V', 'Statement'], [3, '1;', 'Data']])
+    call s:Example(['V {', repeat('p', 60) . '=// end', '10;', '}', 'V { test=1; }'],
+          \ [[0, '{', 'Delimiter'], [1, 'pp', 'Name'], [2, '10', 'Data'],
+          \  [3, '}', 'Delimiter'], [4, 'V', 'Statement']])
+    call s:Example(['V {', 'io=1; //' . repeat('x', 80), '}', 'V { test=1; }'],
+          \ [[0, '{', 'Delimiter'], [1, '1;', 'Data'], [1, 'xx', 'LineComment'],
+          \  [2, '}', 'Delimiter'], [3, 'V', 'Statement']])
+    " Read consecutive lines in display order, including the first-column brace.
+    call s:Example(repeat(['V {', 'io=H;', 'clk=L;', '}'], 17)
+          \ + ['Condition { si=LH; // last', '} // end', 'Stop;'],
+          \ [[0, '{', 'Delimiter'], [1, 'H;', 'Data'], [2, 'L;', 'Data'],
+          \  [3, '}', 'Delimiter'], [4, 'V', 'Statement'], [5, 'io', 'Name'],
+          \  [63, '}', 'Delimiter'], [64, 'V', 'Statement'], [67, '}', 'Delimiter'],
+          \  [68, 'LH', 'Data'], [69, '}', 'Delimiter'], [69, 'end', 'LineComment'],
+          \  [70, 'Stop', 'Statement']])
     for [prefix, value, suffix, role] in [
           \ ['si=', '01', '; }', 'Data'],
           \ ['/* } */ "a}b"=', 'LH', '; }', 'Data'],
@@ -1461,6 +1772,8 @@ for g:stil_version in [1999, 2023]
     let trailers = ['Goto done;', 'Call setup;', 'Macro lib."reset}"; // note',
           \ 'W lib /* table */ . /* group */ fast;', 'Call lib /* path */ .foo;', 'BreakPoint;',
           \ 'ScanChain /* chain */ scan;', 'Ann {* note } *}', 'ANN /* note */ {* Pattern:0 *}',
+          \ 'top.lib: W slow;', '"first"."second": W slow;', 'done /*1*/ /*2*/ : Stop;',
+          \ 'after: W slow;', '"pattern 1": Macro load;', 'Stop; done /* label */ : IDDQTestPoint;',
           \ 'W slow; Stop;', 'Call setup; /* } */ Macro lib."reset}"; Goto done;',
           \ 'ANN {* Pattern:1 *} W fast;', 'W fast; Ann {* } *} IddqTestPoint;',
           \ repeat('W tp; ', 129) . 'Stop; // end']
@@ -1994,12 +2307,29 @@ for g:stil_version in [1999, 2023]
         \  [2, 'ANN', 'Name'], [2, 'ScanCellType', 'Name'], [2, 'CellIn', 'Name']])
 endfor
 
+" Design 2005 cell fields contain pin names, including after an inversion
+" or a master/slave separator (STARC SSTAG PDF 143).
+for g:stil_version in [1999, 2023]
+  setlocal syntax=stil
+  call s:Example(['ScanCellType CellOut {', ' CellIn /* pin */ ! CellOut : CellIn;',
+        \ ' CellOut "SLAVE" : CellIn; }', 'ScanCells { "ff" CellOut; } ScanOut so;'],
+        \ [[0, 'CellOut', 'Name'], [1, 'CellIn /*', 'Property'], [1, '!', 'Operator'],
+        \  [1, 'CellOut', 'Name'], [1, ':', 'Operator'], [1, 'CellIn;', 'Name'],
+        \  [2, 'CellOut', 'Property'], [2, 'SLAVE', 'String'], [2, 'CellIn;', 'Name'],
+        \  [3, 'CellOut', 'Name'], [3, 'ScanOut', 'Property']])
+endfor
+
 " The 1999 reserved-word table omits D and the lower-case event codes.
 let g:stil_version = 1999
 setlocal syntax=stil
 call s:Example(['Waveforms { pin { 01 {', '''1ns'' \r2 // name;', 'x[0];', '} } }'],
       \ [[1, 'name', 'LineComment'], [2, 'x[', 'Name']])
 for code in split('D h l t v x')
+  " The # index identifies a subwaveform even in a fragment missing its repeat.
+  call s:Example(['Waveforms { pin { 01 {', '  ''1ns'' ' . code . '[#];',
+        \ '  ''2ns'' ' . code . ' /* index */ [', '    # ];', '  ''3ns'' ' . code . '[1]; } } }'],
+        \ [[1, code . '[', 'Name'], [1, '#', 'Substitution'], [2, code . ' /', 'Name'],
+        \  [2, 'index', 'BlockComment'], [3, '#', 'Substitution'], [4, code . '[', 'Event']])
   call s:Example(['Waveforms { pin { 01 { ''0ns'' \r2 /* repeat */ ' . code . '[#];',
         \ '  ''1ns'' ' . code . '.pulse; ''2ns'' ' . code . '/U[0];',
         \ '  ''3ns'' \r2 ' . code . '; ''4ns'' ' . code . '[0]; } } }',
@@ -2373,6 +2703,11 @@ endfor
 
 " Label lookahead must not retry every suffix of a long domain.
 enew!
+setlocal synmaxcol=0 syntax=stil
+for prefix in [repeat(' ', 1000), repeat('a.', 10000)]
+  call s:Example(["Period '" . prefix . '"delay"(1ns)'';', 'Waveforms { }'],
+        \ [[0, 'delay', 'Function'], [1, 'Waveforms', 'Block']])
+endfor
 setlocal synmaxcol=48 syntax=stil
 call s:Example(['Call load {', ' clk=P;', ' si=' . repeat('x', 80) . '; } Call lib.'
       \ . repeat('x.', 10000) . 'last;', 'Stop;'], [[3, 'Stop', 'Statement']])
@@ -2382,6 +2717,125 @@ call s:Example(['PatternBurst b {', ' Procedures lib.' . repeat('a.', 10000) . '
       \ ' ScanStructures other;', ' PatList { p; }', '}', 'Pattern p { chip.first: V { x=H; } }'],
       \ [[1, 'lib', 'Name'], [2, 'ScanStructures', 'Block'], [5, 'chip', 'Label'],
       \  [5, 'first', 'Label'], [5, 'H;', 'Data']])
+
+" A closing brace can be hidden at any level of a timing definition.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    " Tessent IJTAG symbolic variables can produce consecutive pragmas.
+    for batch in [15, 16, 17]
+      let note = ' Ann {* TESSENT_PRAGMA variable status -type read -pin so *}'
+      call s:Example(['Ann {* Pattern:0 Vector:124 TesterCycle:243 *}']
+            \ + repeat([note], batch - 1)
+            \ + ['ANN {* TESSENT_PRAGMA pattern_set p *} V{x=H;}',
+            \    'Ann {* ordinary *}', 'Ann {* text * with an asterisk', '  TODO *} Stop;'],
+            \ [[0, 'Pattern', 'Annotation'], [1, 'variable', 'PragmaKind'],
+            \  [batch - 1, '-type', 'PragmaOption'], [batch, 'ANN', 'Statement'],
+            \  [batch, 'pattern_set', 'PragmaKind'], [batch, 'H;', 'Data'],
+            \  [batch + 2, 'asterisk', 'Annotation'], [batch + 3, 'TODO', 'Todo'],
+            \  [batch + 3, 'Stop', 'Statement']])
+    endfor
+    " A hidden semicolon must end a nested Include even in a split filename.
+    let path = repeat('p', 64)
+    call s:Example(['Signals {', ' Include "pins.stil"', ' // ' . path . ' ";',
+          \ ' IfNeed Signals;', ' pin In;', '}'],
+          \ [[2, '//', 'LineComment'], [3, 'IfNeed', 'Include'], [3, 'Signals', 'Block'],
+          \  [4, 'In;', 'Type']])
+    call s:Example(['Signals {', ' Include // ' . path . ' ";', ' "file" IfNeed Signals;',
+          \ ' Include "pins"', ' . // ' . path . ' ";', ' "extra" IfNeed Spec;',
+          \ ' Include "more"', ' IfNeed // ' . path . ' ";', ' Signals;', ' pin In;', '}'],
+          \ [[2, 'IfNeed', 'Include'], [5, 'IfNeed', 'Include'], [8, 'Signals', 'Block'],
+          \  [9, 'In;', 'Type']])
+    call s:Example(['Signals {', ' Include "lib;/*old*/.' . path . '" IfNeed Signals;',
+          \ ' pin In;', '}', 'Pattern run { Stop; }'],
+          \ [[1, 'Include', 'Include'], [1, '/*old', 'String'], [2, 'In;', 'Type'],
+          \  [4, 'Stop', 'Statement']])
+    for tail in ['dir/' . path . '" . "more;data" IfNeed Signals;',
+          \ 'dir//' . path . '";']
+      call s:Example(['Signals {', ' Include "parts', tail, ' pin In;', '}'],
+            \ [[2, 'dir/', 'String'], [3, 'In;', 'Type']])
+    endfor
+    call s:Example(['ScanCellType ff {', ' Include "parts." // path',
+          \ '  . "lib;' . path . '" /* gap */ IfNeed UserKeywords;',
+          \ ' CellIn si; CellOut so;', '}'],
+          \ [[0, 'ScanCellType', 'Block'], [1, 'path', 'LineComment'], [2, 'lib;', 'String'],
+          \  [3, 'CellIn', 'Property'], [3, 'so;', 'Name']])
+    call s:Example(['Waveforms { pin {', ' Include "split', 'name/' . path . '";',
+          \ " Include { '0ns' D/U; }", '} }', 'V {',
+          \ ' Include "lib.stil" /* ; ' . path . ' */ IfNeed Pattern;',
+          \ ' pins=Include;', '}', 'IddqTestPoint;'],
+          \ [[2, 'name', 'String'], [3, 'Include', 'WaveformChar'], [3, 'D/U', 'Event'],
+          \  [6, '/*', 'BlockComment'], [7, 'Include', 'Data'], [9, 'Iddq', 'Statement']])
+
+    call s:Example(['Timing { WaveformTable first {',
+          \ "SubWaveforms { pulse: Duration '10ns' { D; /* edge */ } }",
+          \ "Waveforms { pin { A { '0ns' pulse; } } } }",
+          \ 'WaveformTable second {', 'Waveforms { pin {',
+          \ "Spec { '0ns' D/U/D/U; }",
+          \ 'A { InheritWaveform first.shape.' . repeat(' ', 50) . 'V; } } } } }',
+          \ 'Pattern run { ANN {* Pattern:0 *} V { pin=H; } }'],
+          \ [[1, 'D;', 'Event'], [2, 'Waveforms', 'Block'], [2, 'A {', 'WaveformChar'],
+          \  [3, 'WaveformTable', 'Block'], [5, 'Spec', 'WaveformChar'],
+          \  [6, 'Inherit', 'Property'], [7, 'Pattern', 'Block'], [7, 'ANN', 'Statement'],
+          \  [7, 'H;', 'Data']])
+    setlocal syntax=stil
+    call s:Example(["Waveforms { pin { A { '0ns' D; /* long comment */ } } } }",
+          \ 'WaveformTable /* gap */ "fast" {', " Period '5ns';", ' Waveforms { } }'],
+          \ [[1, 'WaveformTable', 'Block'], [1, 'fast', 'String'], [2, 'Period', 'Property']])
+    call s:Example(['Timing { WaveformTable first {', 'Waveforms { pin {',
+          \ "A { '0ns' D; /* } } */" . repeat(' ', 48) . '}',
+          \ "Spec { '0ns' D/U/D/U; /* long comment about the pin */ } } } } }",
+          \ 'PatternExec { Timing t; PatternBurst b; }'],
+          \ [[2, 'D;', 'Event'], [3, 'Spec', 'WaveformChar'], [3, 'D/U', 'Event'],
+          \  [4, 'PatternExec', 'Block'], [4, 'Timing', 'Block']])
+    call s:Example(['V ' . repeat('/**/', 15) . '// note', ' { pin=HL; }',
+          \ 'Waveforms ' . repeat('/**/', 15) . '// /*', " { pin { 01 { '0ns' D/U; } } }",
+          \ 'Pattern run { IddqTestPoint; }'],
+          \ [[0, '/**/', 'BlockComment'], [1, 'HL;', 'Data'], [3, '01', 'WaveformChar'],
+          \  [3, 'D/U', 'Event'], [4, 'Iddq', 'Statement']])
+    call s:Example(["Waveforms { pin { A { '0ns' D; /* end of first pin */ } }",
+          \ "second { 01 { '0ns' D/U; } }", '}', 'Pattern p { Stop; }'],
+          \ [[1, 'second', 'Name'], [1, '01', 'WaveformChar'], [1, 'D/U', 'Event'],
+          \  [3, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' InheritWaveform first.' . repeat(' ', 48) . 'shape;',
+          \ ' A { InheritWaveform first.shape.' . repeat(' ', 48) . 'V; }',
+          \ "Spec { '0ns' D/U/D/U; }", '} }', 'Pattern p { Stop; }'],
+          \ [[2, 'A {', 'WaveformChar'], [3, 'Spec', 'WaveformChar'],
+          \  [3, 'D/U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(['V { @10 ' . repeat('/**/', 15) . '{ clk=DU; } }',
+          \ 'Pattern run { Stop; }'], [[0, '@', 'Operator'], [1, 'Pattern', 'Block'],
+          \  [1, 'Stop', 'Statement']])
+  endfor
+  enew!
+  setlocal synmaxcol=0 syntax=stil
+  for count_comments in [127, 128, 129]
+    call s:Example(['V { pin=H' . repeat('/**/', count_comments)
+          \ . '/* // TODO */L; } // end', 'V /**//**/// gap', ' { pin=U; }'],
+          \ [[0, '// TODO', 'BlockComment'], [0, 'TODO', 'Todo'], [0, 'L;', 'Data'],
+          \  [0, 'end', 'LineComment'], [1, 'gap', 'LineComment'], [2, 'U;', 'Data']])
+  endfor
+endfor
+
+" A load error must propagate without changing the user's compatibility flags.
+enew!
+let saved_cpo = &cpo
+set cpo+=Z
+let expected_cpo = &cpo
+let g:stil_version = []
+try
+  source syntax/stil.vim
+  call assert_report('Expected an invalid edition type to raise E691')
+catch /^Vim(if):E691:/
+  call assert_false(exists('b:current_syntax'))
+  call assert_equal(expected_cpo, &cpo)
+finally
+  let &cpo = saved_cpo
+  unlet g:stil_version
+endtry
+setlocal syntax=stil
+call assert_equal('stil', b:current_syntax)
 
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')
