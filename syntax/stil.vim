@@ -105,8 +105,6 @@ execute 'syntax match stilQualifier contained transparent #\.' . s:gap . s:name 
 " STARC PDF 146 also puts Pseudo after a ScanOut pin.
 execute 'syntax match stilReference contained transparent #' . s:name . '\ze' . s:gap . '\%([[;{]\|Pseudo\>\)#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
-syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start=/\<Dec\>/
-      \ matchgroup=NONE end=/\ze[;}]/ contains=stilWaveformChar,@stilTrivia
 " Commit runs of unambiguous tokens every 128 matches to bound the
 " regex stack on long scan expressions, vectors and comment lists (E363).
 function! s:RepeatBatches(token) abort
@@ -147,6 +145,9 @@ if &l:synmaxcol
   unlet s:lineEnd s:plain
 endif
 
+execute 'syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start=/\<Dec\>/'
+      \ . ' matchgroup=NONE end=/\ze[;}]/' . s:listEnd . ' contains=stilWaveformChar,@stilTrivia'
+
 " Both lists contain names with optional attribute blocks. Skip label and
 " timing searches on each pin or pattern name.
 syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
@@ -165,12 +166,13 @@ endif
 syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
 execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:declarationEnd . s:semiEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
-" A pin has a direction and a pattern entry has only a name. Batch up to
-" 32 complete lines and leave attributes and split entries to the region.
-let s:line = '\s*\%(' . s:entry . '\%(' . s:direction . '\)\=;\s*\)\{1,32}\%(//.*\)\='
+" Batch up to 32 complete lines. Only a pin direction can introduce flat
+" attributes. End visible fields on their own row even past synmaxcol.
+let s:line = '\s*\%(' . s:entry . '\%(;\|' . s:direction
+      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\)\)\s*\)\{1,32}\%(//.*\)\='
 execute 'syntax match stilDeclarationRows contained transparent keepend ~\%#=1^'
       \ . s:line . '\%(\n' . s:line . '\)\{0,31}$~ contains=stilDeclarationFields'
-syntax match stilDeclarationFields contained display transparent /^.*$/ contains=@stilDeclarationTokens
+syntax match stilDeclarationFields contained display transparent keepend /^.*$/ contains=@stilDeclarationTokens,stilAttributes
 unlet s:line s:entry s:direction
 " A named domain may also be referenced by a simple SignalGroups statement.
 execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
@@ -235,7 +237,7 @@ execute 'syntax region stilCells transparent matchgroup=stilProperty start=/\<Sc
 execute 'syntax region stilCellList contained transparent start=/{/ end=/\ze}/'
       \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
       \ . s:cellEnd . ' contains=stilScanRecords,@stilNames'
-unlet s:listEnd s:cellEnd
+unlet s:listEnd
 
 " Replay up to 32 whole lines together. IEEE lists end at a semicolon,
 " while a braced list can contain many terminated records. Leave partial
@@ -538,9 +540,9 @@ execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCe
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
       \ . '\%(' . s:cellInclude . s:gap . s:notes . '\)*'
       \ . '\%(\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!\|[Ii]f\>' . s:gap . '(\)'
-      \ . '# matchgroup=NONE end=#}#'
+      \ . '# matchgroup=NONE end=#}#' . s:cellEnd
       \ . ' contains=stilName,stilNumber,stilString,stilOperator,@stilTrivia'
-unlet s:cellInclude
+unlet s:cellInclude s:cellEnd
 execute 'syntax match stilStatement contained containedin=stilCell #\<[Ii]f\>\ze' . s:gap . '(#'
       \ . ' nextgroup=@stilFormula skipwhite skipnl skipempty'
 syntax keyword stilProperty contained containedin=stilCell CellIn CellOut
