@@ -41,7 +41,7 @@ The vocabulary check found a specialized group for all 115 entries in
 | 21–22 | 100–108 | 108–117 | Long vectors, procedure and macro arguments with a closing brace beyond Vim’s syntax column limit | Fixed the following statement for flat vectors on one or two lines |
 | 10, 13, 21 | 71–74, 100–103 | 78–81, 108–111 | Hidden `=` or `;` before a continuation | Fixed pin names, flags and data. A fresh assignment, Ann or Include can end a preceding payload |
 | 22.2, 6 | 60, 104 | 67, 112 | `WaveformTable fast;` and `WaveformTable lib.fast;` were colored as definitions | Fixed. Semicolon references use Statement like W, definitions use Block |
-| 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | Kept |
+| 22 | 103–108 | 111–117 | V, C, Call, Macro, Loop, MatchLoop, Goto, BreakPoint, IDDQTestPoint, Stop, ScanChain activation | [Fixed hidden argument boundaries](#pattern-statements-and-call-arguments) |
 | 22.13–14 | — | 116–117 | FreeRunningClockStart and FreeRunningClockStop | Kept in 2023 |
 | 23–24 | 108–115 | 117–126 | Pattern, TimeUnit, Procedures, MacroDefs, Shift, # and % | Kept. ShiftMultiple remains specific to 2023 |
 
@@ -443,6 +443,62 @@ Indexed cells took 54% less replay time and overrides took 37–78% less.
 Procedure references took 11% longer, scan jumps 8% longer and vector
 jumps 7% longer. Peak RSS increased by at most 288 KiB. No additional
 files are read during highlighting.
+
+### Pattern statements and call arguments
+
+| Rule | Printed pages in 1999 / 2023 | Highlighting result |
+|---|---|---|
+| §§21.1–2 / §§21.2–3 Cyclized and multi-bit data | 100–101 / 108–109 | A signal expression, split assignment or pin after comments keeps the vector open after a multi-bit value and annotation. Checked the pin, operator and payload separately. |
+| §§22.1–3 Vector, WaveformTable, Condition | 103–104 / 111–112 | Kept data, timed events, short forms and dotted table selections. |
+| §22.4 Call | 105 / 113 | Fixed argument colors when a visible target precedes an opening brace beyond `synmaxcol`. Checked standalone, substituted and scan arguments. |
+| §22.5 Macro | 105 / 113 | Applied the same fix to macros. Checked quoted targets, comments around dots, split names, repeat flags and timed assignments. |
+| §§22.6–7 Loop and MatchLoop | 106–107 / 113–114 | Kept labels, counts, nested vectors and BreakPoint blocks. |
+| §§22.8–9 Goto and BreakPoint | 107 / 115 | Restored the next line after a hidden closing brace followed by a jump or a standalone breakpoint. |
+| §§22.10–12 IDDQTestPoint, Stop, ScanChain | 107–108 / 115–116 | Added recovery for a chain activation and the 1999 spaced test point. Retained both the IEEE keyword and Tessent's `IddqTestPoint`. |
+| §§22.13–14 FreeRunningClockStart and FreeRunningClockStop | absent / 116–117 | Extended recovery in 2023 mode to simple, indexed and quoted clock operands. |
+| §13 Ann and the Tessent ANN spelling | 74 / 81 and local fixtures | Restored the next statement after one complete annotation beyond a closing brace. Tested a continued pin separately. |
+
+In each editor, 189 visible token checks per edition passed on examples
+adapted from clause 22 and controls for edition-specific spellings. The
+vocabulary, STILVerify and pragma probes passed again. Across both modes
+at column limits 0, 26, 48 and 3000, Vim and gVim each matched unlimited
+replay at `3f5c3c8` at 68,032 positions in calls and control statements
+and 197,372 positions in the earlier regression workloads. Tests include
+a hidden call with 10,000 dotted segments that previously exhausted Vim's
+regex memory. A bounded lookbehind avoids repeatedly checking each suffix
+of a dotted name. Only a full 64-byte window of whitespace triggers a
+longer search for a dot. Very long comments between a dot and a segment
+can still incur repeated searches. Another 336 checks per
+editor covered delimiters around the column limit. With a 256 KiB regex
+budget, both editors reached the final statement after 33 calls with
+60,000-character targets at column limits 0, 48 and 3000.
+
+Vim 9.2 patches 1–1514 on CPU 4 with the [handoff setup](codex-handoff.md#benchmark-reference).
+Repeat each call workload 3,000 times inside a Pattern, close it and query
+a separate `Stop;`. A slash between code spans indicates a newline. Cells
+show median replay ms / process wall s / peak KiB for 11 alternating
+pairs, 13 for plain vectors and jumps.
+
+| Workload | 3f5c3c8 | Updated |
+|---|---:|---:|
+| `Call setup;` | 26.53 / 0.03 / 12344 | 7.76 / 0.02 / 12364 |
+| `Macro lib.load { si=01HX; clk=P; }` | 43.38 / 0.05 / 12356 | 15.45 / 0.02 / 12488 |
+| `Call "lib"."load" { si=01HX; }` | 56.93 / 0.07 / 12476 | 14.74 / 0.02 / 12428 |
+| `Call load { si=1; }` / `Macro reset;` | 68.36 / 0.08 / 12508 | 18.41 / 0.03 / 12424 |
+| 500 calls with 40 copies of `a.` before `load` in `Call lib.load;` | 9.19 / 0.02 / 12292 | 6.79 / 0.02 / 12328 |
+| `Call lib /* target */ .load { si=1; }` | 56.88 / 0.07 / 12428 | 14.71 / 0.02 / 12352 |
+| `Call lib` / ` .load { si=LH; }` | 49.40 / 0.06 / 12396 | 15.15 / 0.03 / 12400 |
+| `Call lib.load { si=1; /* note */ clk=P; }` | 44.81 / 0.05 / 12364 | 17.75 / 0.03 / 12504 |
+| `Macro lib.reset { @10 pin=DU; }` | 100.86 / 0.11 / 12484 | 13.75 / 0.02 / 12420 |
+| 100 calls with 400 copies of `a . ` before `load` in `Call load` / ` { si=1; }` | 16.74 / 0.03 / 12372 | 13.25 / 0.02 / 12636 |
+| 20,000 vectors | 61.56 / 0.07 / 13532 | 60.17 / 0.07 / 13780 |
+| 20,000 wrapped vectors | 93.25 / 0.11 / 15300 | 91.34 / 0.11 / 15340 |
+| 3,000 event rows | 12.96 / 0.02 / 12656 | 10.51 / 0.02 / 12620 |
+| 100 vector jumps | 9.37 / 0.02 / 13572 | 10.32 / 0.02 / 13708 |
+
+Greedy batches of up to 16 calls reduced replay time by 21–86% across
+these cases. Plain vectors took 2% less time and jumps took 10% longer.
+Median peak RSS increased by at most 264 KiB with no new file reads.
 
 ### Examples from the local guides
 

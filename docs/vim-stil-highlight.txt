@@ -169,10 +169,16 @@ start of a line can also end a reference with a hidden semicolon.
 Vim recognizes a braced ScanCells list even when its opening brace is
 beyond the limit and the keyword is visible.
 On a wrapped vector, Vim checks the preceding line for a closing brace
-beyond this limit, including after timed or multi-bit data. That brace
-can be followed by a table selection, Stop, IDDQTestPoint or
-IddqTestPoint. Vim can distinguish continued data (LH) from a new
-assignment (clk=P) after a multiline comment even when the
+beyond this limit, including after timed or multi-bit data. The same
+check applies to Call and Macro arguments. One table selection, Goto,
+ScanChain activation, standalone Call, Macro, BreakPoint, Stop, test
+point or complete Ann or ANN annotation may follow the brace. In 2023
+mode this also covers simple FreeRunningClockStart and FreeRunningClockStop
+statements. A visible call target can introduce arguments even when the
+opening brace is hidden. After a multi-bit value, Vim checks for a pin
+or signal expression past comments and annotations on the following
+lines. It can distinguish continued data (LH) from a new assignment
+(clk=P) after a multiline comment even when the
 previous semicolon was hidden. Simple single-line timing expressions can
 also end beyond the limit. Embedded strings, comments or additional
 statements beyond the limit can still interfere with recovery.
@@ -181,7 +187,8 @@ After a hidden closing brace in Signals, SignalGroups, PatList, Spec or
 Selector, Vim can resume at a new block header. In declaration lists,
 a named reference such as SignalGroups pins; can also restore context
 if the previous line contains the hidden brace.
-Vim replays up to 32 complete lines at a time in Signals, PatList,
+Vim groups up to 16 consecutive Call and Macro statements with simple
+arguments during replay. It groups up to 32 complete lines in Signals, PatList,
 Spec, Selector, Termination, ScanCells, Waveforms, Procedures and
 MacroDefs. This includes dotted names, simple signal attributes,
 spec assignments, Min/Typ/Max blocks,
