@@ -64,7 +64,7 @@ endif
 " handles repeated names and numbers cheaply on dense assignment rows.
 syntax match stilName display /\%#=1\<[A-Za-z_]\w*\>/
 syntax match stilDelimiter display /[][.,]/
-      \ containedin=stilVector,stilWaves,stilCallTarget,stilGroupBody,
+      \ containedin=stilVector,stilCallTarget,stilGroupBody,
       \stilWaveInherit,stilCharInherit,stilCell
 syntax match stilOperator display /!/ containedin=stilCells,stilCellList
 syntax match stilOperator display /\.\.\|-/ containedin=stilNameList,stilTimed,stilTimedBlock,stilVector,stilFlatContents,
@@ -149,10 +149,24 @@ endif
 execute 'syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex\>/ start=/\<Dec\>/'
       \ . ' matchgroup=NONE end=/\ze[;}]/' . s:listEnd . ' contains=stilWaveformChar,@stilTrivia'
 
+" Skip token searches during replay for up to 32 complete lines. Confine
+" displayed fields to their row even when synmaxcol hides a closing brace.
+function! s:BatchRows(group, row, fields) abort
+  " Commit each complete line so dense rows cannot accumulate backtracking.
+  let line = '\%(\%(\s*\)\@>' . a:row . '\%(//.*\)\=$\)\@>'
+  execute 'syntax match ' . a:group . 'Rows contained transparent keepend ~\%#=1^'
+        \ . line . '\%(\n' . line . '\)\{0,31}~ contains=' . a:group . 'Fields'
+  execute 'syntax match ' . a:group . 'Fields contained display transparent keepend /^.*$/ contains=' . a:fields
+endfunction
+
 " Both lists contain names with optional attribute blocks. Skip label and
 " timing searches on each pin or pattern name.
 syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
-let s:entry = '\%(\h\w*\|"[^"]*"\)\s*\%(\[[0-9. -]*]\s*\)\='
+" Unlike a general name, every segment in a replay row must end on this line.
+let s:part = '\%(\h\w*\|"[^"]*"\)\s*'
+let s:rowName = s:part . s:RepeatBatches('\.\s*' . s:part)
+let s:entry = s:rowName . '\%(\[[0-9. -]*]\s*\)\='
+unlet s:part
 " If synmaxcol hid a closing brace, a new block header can restore context.
 " Require the opening brace so references in PatList attributes stay local.
 let s:declarationEnd = ''
@@ -167,14 +181,11 @@ endif
 syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
 execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:declarationEnd . s:semiEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
-" Batch up to 32 complete lines. Only a pin direction can introduce flat
-" attributes. End visible fields on their own row even past synmaxcol.
-let s:line = '\s*\%(' . s:entry . '\%(;\|' . s:direction
-      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\)\)\s*\)\{1,32}\%(//.*\)\='
-execute 'syntax match stilDeclarationRows contained transparent keepend ~\%#=1^'
-      \ . s:line . '\%(\n' . s:line . '\)\{0,31}$~ contains=stilDeclarationFields'
-syntax match stilDeclarationFields contained display transparent keepend /^.*$/ contains=@stilDeclarationTokens,stilAttributes
-unlet s:line s:entry s:direction
+" Only a pin direction can introduce flat attributes.
+let s:line = '\%(' . s:entry . '\%(;\|' . s:direction
+      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\)\)\s*\)\{1,32}'
+call s:BatchRows('stilDeclaration', s:line, '@stilDeclarationTokens,stilAttributes')
+unlet s:line s:direction
 " A named domain may also be referenced by a simple SignalGroups statement.
 execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
       \ . ' matchgroup=NONE end=/[;}]/' . s:declarationEnd . s:semiEnd
@@ -226,7 +237,7 @@ syntax keyword stilProperty Variable containedin=stilSpecBody
 syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/
       \ matchgroup=NONE end=/[;}]/ contains=@stilNames,stilRoutineList
 syntax region stilRoutineList contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
-      \ contains=@stilNames,stilRoutineBody
+      \ contains=@stilNames,stilRoutineBody,stilRoutineRows
 syntax region stilRoutineBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/ contains=TOP containedin=stilRoutineBody
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<User\%(Keywords\|Functions\)\>/'
       \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
@@ -627,8 +638,9 @@ for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclaratio
 endfor
 unlet s:body
 syntax cluster stilCount add=stilReference,stilFormula,stilNumber
+syntax cluster stilWaveHeader contains=@stilNames,stilOperator,stilWaveTime,stilMapping
 syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilName,stilString,stilNumber,stilOperator,stilWaveTime,stilMapping,@stilTrivia
+      \ contains=@stilWaveHeader,stilMappingRows
 syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
       \ contains=stilWaveformChar,stilWaveInherit,stilEvents,@stilTrivia
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
@@ -649,12 +661,16 @@ syntax region stilSubwaveEvents contained transparent matchgroup=stilDelimiter s
 syntax cluster stilWaveItems contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
       \stilSubstitution,stilCharInherit,stilSubwaveRef,stilSubwaveRepeat
 syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilWaveItems,stilWaveRow
+      \ contains=@stilWaveItems,stilWaveRows
 " A complete row of numeric times and simple events carries no state.
 " Skip the individual searches until Vim displays the row.
-syntax match stilWaveRow contained transparent keepend +\%#=1^\%(.*//\)\@!\%(\s*'[0-9a-zA-Z.]*'[][a-zA-Z0-9_ \t.\\#?/]*;\)\{1,32}\s*$+
-      \ contains=stilWaveFields
-syntax match stilWaveFields contained display transparent /^.*$/ contains=@stilWaveItems
+let s:times = '\%(\s*''[0-9a-zA-Z.]*''[][a-zA-Z0-9_ \t.\\#?/]*;\)\{1,32}\s*'
+call s:BatchRows('stilWave', '\%(.*//\)\@!' . s:times, '@stilWaveItems')
+" Reject a line comment inside an event list, even if it contains braces.
+let s:chars = '[a-zA-Z0-9]\+\s*{\%([^}]*//\)\@!' . s:times . '}\s*'
+let s:mapping = s:entry . '\%(' . s:rowName . '\)\={\s*\%(' . s:chars . '\)\{1,32}}\s*'
+call s:BatchRows('stilMapping', s:mapping, '@stilWaveHeader')
+unlet s:mapping s:chars s:times s:entry
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
@@ -700,6 +716,10 @@ let s:run = '\%([][A-Za-z0-9_=; \t.#%-]*\)\@>'
 " Only accept quotes introducing a pin so Include keeps its IfNeed context.
 " Readbacks and event overrides need the complete assignment on both rows.
 let s:row = s:run . s:RepeatBatches('\%(\\[wmjrlhd]\|"[^"]*"\%(\s*\%(\n\s*\)\=[.=[]\)\@=\)' . s:run)
+" Reuse the flat vector grammar only when the entire routine fits on a line.
+let s:routine = s:rowName . '{\s*\%(\%([VC]\|Vector\|Condition\)\s*{' . s:row . '}\s*\)\{1,32}}\s*'
+call s:BatchRows('stilRoutine', s:routine, '@stilNames,stilRoutineBody')
+unlet s:routine s:rowName
 " Try ordinary vectors first. Integer operations and raw events are
 " also safe when the entire unquoted vector fits on one line.
 let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'

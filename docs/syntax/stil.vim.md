@@ -68,10 +68,15 @@ off screen. `stilFlatContents` handles visible tokens. Complex rows use
 the general vector rules. A change affecting both paths needs examples
 for each, including the token after the vector.
 
-For declarations, `stilDeclarationRows` groups complete lines for replay.
-`stilDeclarationFields` confines visible attribute matches to each line.
-The general rules handle nested attributes and split entries. A hidden
-semicolon in a Base mapping uses the same preceding-line check as scan
+For declarations, waveform mappings, event lists and short routines,
+`s:BatchRows` matches up to 32 complete lines. Each row must be safe to
+skip during replay. Vim commits the match at each line end to avoid
+stacking backtracking choices across dense rows. Visible lines use the
+corresponding fields, such as `stilDeclarationFields`, with their normal
+token rules. Check both a complete row and an unfinished one when
+changing the patterns.
+
+A hidden semicolon in a Base mapping uses the same preceding-line check as scan
 lists. ScanCellType shares the braced ScanCells check.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer

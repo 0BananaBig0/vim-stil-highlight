@@ -294,6 +294,52 @@ The two attribute workloads took 91% and 88% less replay time. The other
 listed workloads changed by at most 2% in this run. Short timings varied
 between runs, especially for wrapped vectors.
 
+### Complete rows against 4558506
+
+| Rule | Evidence | Result in both editions |
+|---|---|---|
+| A qualified name can start the next declaration | 1999 §§6.8, 14.1, pp. 59, 75 and 2023 §§6.9, 14.2, pp. 66, 82 | Fixed a pin ending in ScanEnable after a hidden attribute brace. Quoted segments and ranges retain their roles. |
+| Each pin in Waveforms introduces its own character mappings | 1999 §18.1, pp. 84–86 and 2023 §18.2, pp. 92–95 | Fixed the next pin and character list after hidden closing braces. A comment inside a split event list cannot supply the missing braces. |
+| End a procedure or macro before the following Pattern | 1999 §§23–24, pp. 108–111 and 2023 §§23–24, pp. 117–120 | Fixed the following header after a single-line routine containing simple vectors or conditions. Checked Tessent ANN and IddqTestPoint in the following pattern. |
+
+The greedy matcher takes up to 32 complete lines at once. A mapping can
+include up to 32 character blocks with up to 32 simple time clauses each.
+A routine can include up to 32 flat V or C statements or their long forms.
+Each line ends independently to bound backtracking. Tests cover 32 lines
+of 32 qualified pins, which otherwise exhausted Vim's regex memory during
+development. Multiline names and complex bodies use the general rules.
+
+In both modes, 72,328 visible positions in Vim matched unlimited replay at
+4558506 across column limits 0, 26, 48 and 3000. Local probes in both
+editors also rechecked the 115 and 125 vocabulary entries, 168 Siemens
+example positions and 72 pragma positions per mode described above.
+
+Vim 9.2 patches 1–1514 on CPU 4, using the [handoff setup](codex-handoff.md#benchmark-reference).
+Repeat each listed declaration 20,000 times in Signals. For the mapping
+repeat `pin { 01 { '0ns' D/U; '40ns' Z/Z; '60ns' D/U; } }` in Waveforms.
+For the routine repeat `Fixed { V { si=#; } }` in Procedures. Both have
+one leading space. Query a separate `Stop;` after the closing brace.
+Cells show median replay ms / process wall s / peak KiB over 11 alternating
+pairs, or 13 for plain vectors and jumps.
+
+| Workload | 4558506 | Updated |
+|---|---:|---:|
+| `pin In;` | 47.60 / 0.06 / 13424 | 47.81 / 0.06 / 13312 |
+| `chip.data[7..0] In;` | 128.78 / 0.14 / 13488 | 61.17 / 0.08 / 13424 |
+| `pin In { DefaultState U; }` | 62.87 / 0.08 / 14044 | 62.21 / 0.08 / 13952 |
+| 3,000 complete mappings | 344.00 / 0.35 / 12492 | 13.18 / 0.03 / 12380 |
+| 3,000 short routines | 72.24 / 0.08 / 12416 | 9.56 / 0.02 / 12240 |
+| 20,000 plain vectors | 69.41 / 0.08 / 13560 | 69.56 / 0.08 / 13656 |
+| 20,000 wrapped vectors | 103.39 / 0.12 / 15196 | 112.48 / 0.13 / 15276 |
+| 3,000 event rows | 47.27 / 0.06 / 12508 | 12.47 / 0.03 / 12636 |
+| 100 vector jumps | 14.31 / 0.03 / 13552 | 14.23 / 0.03 / 13660 |
+
+Complete mappings took 96% less replay time, short routines 87% less,
+event rows 74% less and dotted pins 53% less. The smaller changes varied.
+In a second run with 21 pairs (23 for plain vectors and jumps), wrapped
+vectors took 2.2% less time, plain pins 7.2% more, plain vectors 6.3% more,
+DefaultState 0.6% more and jumps 1.1% less.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
