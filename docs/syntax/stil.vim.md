@@ -68,6 +68,12 @@ off screen. `stilFlatContents` handles visible tokens. Complex rows use
 the general vector rules. A change affecting both paths needs examples
 for each, including the token after the vector.
 
+For declarations, `stilDeclarationRows` groups complete lines for replay.
+`stilDeclarationFields` confines visible attribute matches to each line.
+The general rules handle nested attributes and split entries. A hidden
+semicolon in a Base mapping uses the same preceding-line check as scan
+lists. ScanCellType shares the braced ScanCells check.
+
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
 `:setlocal synmaxcol=48` with `:setlocal synmaxcol=0`, running

@@ -872,6 +872,21 @@ for g:stil_version in [1999, 2023]
     call s:Example(['Signals {', ' p In { DefaultState U; ' . repeat(' ', 56) . '}',
           \ ' Variables In;', ' ScanCellType Out;', '}'],
           \ [[2, 'Variables', 'Name'], [3, 'ScanCellType', 'Name']])
+    " IEEE 14 and 15. Only a real semicolon ends a Base mapping.
+    for base in ['Hex', 'Dec']
+      let mapping = 'Base ' . base . ' LH' . repeat(' ', 56)
+      call s:Example(['Signals {', ' p In { ' . mapping . '; } // done',
+            \ ' ScanEnable In;', ' q Out { ' . mapping . '/* ; */ // ;',
+            \ ' X;', ' Alignment LSB; }', '}'],
+            \ [[1, 'LH', 'WaveformChar'], [2, 'ScanEnable', 'Name'], [2, 'In', 'Type'],
+            \  [4, 'X', 'WaveformChar'], [5, 'Alignment', 'Property']])
+      call s:Example(['SignalGroups {', ' pair = pin { ' . mapping . ';',
+            \ ' Alignment MSB; }', ' bus = pin { ' . mapping . '/* ; */ ; }',
+            \ ' IddqTestPoint = pin;', '}'],
+            \ [[2, 'Alignment', 'Property'], [4, 'IddqTestPoint', 'Name']])
+      call s:Example(['Signals {', ' p In { ' . mapping . '; Ann {* note *}',
+            \ ' Alignment MSB; }', '}'], [[2, 'Alignment', 'Property']])
+    endfor
     call s:Example(['PatternBurst suite {' . repeat(' ', 48) . 'PatList {',
           \ ' "entry' . repeat('x', 64) . '"; } }', 'Timing fast { }'],
           \ [[1, 'entry', 'String'], [2, 'Timing', 'Block']])
@@ -889,6 +904,14 @@ for g:stil_version in [1999, 2023]
           \ [[1, 'SignalGroups', 'Block'], [2, 'Procedures', 'Block'],
           \  [3, 'Start', 'Statement'], [4, 'IddqTestPoint', 'Name']])
     " Check both sides of a batch boundary and fallback to nested syntax.
+    call s:Example(['Signals {'] + repeat([' pin In { DefaultState U; }'], 31)
+          \ + [' "p}"[3..0] InOut { Base Hex LH; } clk In; // tail',
+          \    ' q Out { ScanOut 4; ' . repeat(' ', 56) . '}',
+          \    ' ScanEnable', ' In;', ' other In { /* field */ DefaultState D; }', '}'],
+          \ [[1, 'DefaultState', 'Property'], [31, 'U;', 'Event'], [32, 'p}', 'String'],
+          \  [32, '..', 'Operator'], [32, 'LH', 'WaveformChar'], [32, 'clk', 'Name'],
+          \  [33, 'ScanOut', 'Property'], [33, '4', 'Number'], [34, 'ScanEnable', 'Name'],
+          \  [35, 'In', 'Type'], [36, 'field', 'BlockComment'], [36, 'D;', 'Event']])
     call s:Example(['Signals {'] + repeat([' pin In; "a;}" Out;'], 31)
           \ + [' IddqTestPoint[7..0] InOut; // note', ' "x//y" Supply; dummy Pseudo;',
           \    ' split', ' In { DefaultState U; }', ' Include "extra.stil" IfNeed Signals;',
@@ -920,6 +943,17 @@ for g:stil_version in [1999, 2023]
   for limit in [48, 0]
     let &l:synmaxcol = limit
     setlocal syntax=stil
+    " Tessent cell fields must stop at the closing brace, even off screen.
+    let cell = ' ScanCellType ff { CellIn SI;' . repeat(' ', 56)
+    call s:Example(['ScanStructures {', cell . ' CellOut Q; } ANN {* Pattern:0 *}',
+          \ ' ScanChain c { ScanLength 2; }', '}'], [[2, 'ScanChain', 'Block']])
+    call s:Example(['ScanStructures {', cell . ' CellOut ! Q; }',
+          \ ' ScanCellType latch { CellIn "a' . repeat('x', 56) . '}"; /* } */',
+          \ ' CellOut ! Q; ' . repeat(' ', 56) . '} // end',
+          \ ' ScanChain chain { ScanLength 2; }', '}', 'Signals { ScanCellType In; }'],
+          \ [[1, 'CellIn', 'Property'], [2, 'ScanCellType', 'Block'], [2, 'axxx', 'String'],
+          \  [3, 'CellOut', 'Property'], [3, '!', 'Operator'], [4, 'ScanChain', 'Block'],
+          \  [4, 'ScanLength', 'Property'], [6, 'ScanCellType', 'Name']])
     for keyword in ['ScanCells', 'ScanMasterClock', 'ScanSlaveClock']
       call s:Example([keyword . ' ' . repeat('"p;q" ', 12) . 'last; // done', 'ScanIn si;',
             \ keyword, '  ' . repeat('clk ', 20) . '; /* ; */', 'ScanOut so;'],

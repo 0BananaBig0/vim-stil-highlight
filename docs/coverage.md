@@ -248,6 +248,52 @@ Simple signal rows took 50–75% less replay time and the pattern list
 took 61% less. Checking for boundaries added work to nested attribute
 rows, which took 8.4% longer. Wrapped vectors took 3.5% longer in this run.
 
+### Signal attributes and cell definitions against 7e03d7d
+
+| Rule | Evidence | Result in both editions |
+|---|---|---|
+| End a Base Hex or Dec mapping at its semicolon | 1999 §§14.1, 15.1, pp. 75, 77 and 2023 §§14.2, 15.2, pp. 82, 85 | Fixed the next attribute, pin or group when the semicolon is past the column limit. A semicolon inside a comment leaves the mapping open. |
+| End a signal's attributes before the next pin | 1999 §14.1, p. 75 and 2023 §14.2, p. 82 | Fixed a split declaration starting with a name such as ScanEnable after a complete flat row with a hidden closing brace. |
+| End a ScanCellType definition before the next cell or chain | Tessent scan fixtures and STARC SSTAG 6.20, PDF p. 143 | Fixed a hidden closing brace. Braces in quoted pins and comments leave CellOut visible. This is an extension check. |
+| Recognize a complete annotation after a hidden delimiter | 1999 §13, p. 74 and 2023 §13, p. 81 for Ann, Tessent fixtures for ANN | Fixed the next Alignment property or ScanChain block after an annotation on the same line as the hidden delimiter. |
+
+In Vim and gVim 9.2, local probes checked all 115 and 125 reserved-word
+entries in the respective editions, 168 token positions per mode in the
+Siemens STILVerify v2023.4 example (pp. 14–15) and 72 positions per mode
+across 12 Tessent pragma kinds. The example starts with `STIL 1.0;`.
+The tool itself was not run. In Vim, 165,364 visible character positions
+in mixed declarations and scan definitions matched unlimited replay at
+7e03d7d across both modes and column limits 0, 26, 48 and 3000.
+
+Greedy replay accepts up to 32 lines of 32 complete entries each. After
+a signal direction, a flat attribute block may contain letters, digits,
+underscores, spaces, tabs and semicolons. Vim applies the ordinary
+attributes to visible text and ends each row independently. This keeps
+lookahead bounded by row count and adds no cache or file access.
+
+Use the [handoff workloads](codex-handoff.md#benchmark-reference) on CPU 4
+with Vim 9.2 patches 1–1514. For declarations, repeat the listed row 20,000
+times in Signals and query the first character of a following `Stop;` on
+its own line. For cell definitions use ScanStructures instead. The first
+three rows used seven alternating pairs, plain vectors and jumps 23,
+and the remaining workloads 21.
+Cells show median replay ms / process wall s / peak KiB.
+
+| Workload | 7e03d7d | Updated |
+|---|---:|---:|
+| `pin In { DefaultState U; }` | 726.11 / 0.74 / 14192 | 62.50 / 0.08 / 14080 |
+| `pin In { Base Hex 01; Alignment LSB; }` | 994.48 / 1.01 / 14072 | 122.89 / 0.14 / 14024 |
+| `ScanCellType ff { CellIn SI; CellOut ! Q; }` | 924.27 / 0.94 / 14536 | 932.65 / 0.95 / 14628 |
+| `pin In;` | 45.96 / 0.06 / 13388 | 46.47 / 0.06 / 13360 |
+| 20,000 plain vectors | 60.47 / 0.07 / 13576 | 60.28 / 0.07 / 13656 |
+| 20,000 wrapped vectors | 93.89 / 0.11 / 15212 | 94.21 / 0.11 / 15288 |
+| 3,000 waveform rows | 36.75 / 0.05 / 12560 | 36.45 / 0.05 / 12632 |
+| 100 vector jumps | 9.02 / 0.02 / 13568 | 9.20 / 0.02 / 13640 |
+
+The two attribute workloads took 91% and 88% less replay time. The other
+listed workloads changed by at most 2% in this run. Short timings varied
+between runs, especially for wrapped vectors.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
