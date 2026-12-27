@@ -163,7 +163,8 @@ endfunction
 " timing searches on each pin or pattern name.
 syntax keyword stilBlock Signals PatList nextgroup=@stilDeclarations skipwhite skipnl skipempty
 " Unlike a general name, every segment in a replay row must end on this line.
-let s:part = '\%(\h\w*\|"[^"]*"\)\s*'
+" Never split a pin into shorter candidates for the optional waveform name.
+let s:part = '\%(\h\%(\w*\)\@>\|"[^"]*"\)\s*'
 let s:rowName = s:part . s:RepeatBatches('\.\s*' . s:part)
 let s:entry = s:rowName . '\%(\[[0-9. -]*]\s*\)\='
 unlet s:part

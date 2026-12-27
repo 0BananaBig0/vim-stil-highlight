@@ -952,6 +952,10 @@ for g:stil_version in [1999, 2023]
   for limit in [48, 0]
     let &l:synmaxcol = limit
     setlocal syntax=stil
+    " Long pin names must fall back without trying every split as a waveform name.
+    call s:Example(['Waveforms {', repeat('a', 4000), " { HL { '0ns' H/L; } }",
+          \ repeat('b', 128) . " { 01 { '0ns' D/U; /*event*/ '5ns' U/D; } }", '}', 'Stop;'],
+          \ [[2, 'HL', 'WaveformChar'], [3, 'bbb', 'Name'], [5, 'Stop', 'Statement']])
     call s:Example(['Waveforms {'] + repeat([" pin { 01 { '0ns' D/U; '40ns' Z/Z; '60ns' D/U; } }"], 32)
           \ + [' "other}" { HL { ''10ns'' H/L; } }', ' split { 01 {', " '0ns' D/U;",
           \    ' } }', '}', 'Pattern pat { V { pin=H; } }'],
@@ -969,6 +973,10 @@ for g:stil_version in [1999, 2023]
           \ [[1, 'D/U', 'Event'], [32, '5ns', 'Unit'], [33, 'H;', 'Event'],
           \  [34, 'gap', 'LineComment'], [35, 'U;', 'Event'], [37, 'Stop', 'Statement']])
     for block in ['Procedures', 'MacroDefs']
+      call s:Example([block . ' {', ' Fixed { V { si=H; } // }', ' V { io=L; }', ' }',
+            \ ' IddqTestPoint { V { pin=1; } }', '}', 'Pattern pat { V { pin=0; } }'],
+            \ [[1, '//', 'LineComment'], [2, 'L;', 'Data'], [4, 'Iddq', 'Name'],
+            \  [6, 'Pattern', 'Block']])
       call s:Example([block . ' {', ' Fixed { V { si=#; }' . repeat(' ', 56) . '}',
             \ '}', 'Pattern pat { ANN {* Pattern:0 *} IddqTestPoint;',
             \ ' V { pin=H; } }', 'Stop;'],

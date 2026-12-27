@@ -319,26 +319,32 @@ Repeat each listed declaration 20,000 times in Signals. For the mapping
 repeat `pin { 01 { '0ns' D/U; '40ns' Z/Z; '60ns' D/U; } }` in Waveforms.
 For the routine repeat `Fixed { V { si=#; } }` in Procedures. Both have
 one leading space. Query a separate `Stop;` after the closing brace.
-Cells show median replay ms / process wall s / peak KiB over 11 alternating
-pairs, or 13 for plain vectors and jumps.
+For the split pin, put 4,000 letters on one line, followed by
+` { HL { '0ns' H/L; } }` and check HL. For commented mappings, use a
+128-letter pin followed by ` { 01 { '0ns' D/U; /*desc*/ '5ns' U/D; } }`.
+The matcher consumes each identifier once so a failed row cannot retry
+every split between the pin and an optional waveform name.
+Cells show median replay ms / process wall s / peak KiB over 15 alternating
+pairs, or 17 for plain vectors and jumps.
 
 | Workload | 4558506 | Updated |
 |---|---:|---:|
-| `pin In;` | 47.60 / 0.06 / 13424 | 47.81 / 0.06 / 13312 |
-| `chip.data[7..0] In;` | 128.78 / 0.14 / 13488 | 61.17 / 0.08 / 13424 |
-| `pin In { DefaultState U; }` | 62.87 / 0.08 / 14044 | 62.21 / 0.08 / 13952 |
-| 3,000 complete mappings | 344.00 / 0.35 / 12492 | 13.18 / 0.03 / 12380 |
-| 3,000 short routines | 72.24 / 0.08 / 12416 | 9.56 / 0.02 / 12240 |
-| 20,000 plain vectors | 69.41 / 0.08 / 13560 | 69.56 / 0.08 / 13656 |
-| 20,000 wrapped vectors | 103.39 / 0.12 / 15196 | 112.48 / 0.13 / 15276 |
-| 3,000 event rows | 47.27 / 0.06 / 12508 | 12.47 / 0.03 / 12636 |
-| 100 vector jumps | 14.31 / 0.03 / 13552 | 14.23 / 0.03 / 13660 |
+| 4,000-character split pin | 0.29 / 0.01 / 12228 | 0.30 / 0.01 / 12240 |
+| 200 commented mappings | 18.10 / 0.03 / 12380 | 19.17 / 0.03 / 12456 |
+| `pin In;` | 42.01 / 0.05 / 13572 | 45.34 / 0.06 / 13428 |
+| `chip.data[7..0] In;` | 115.50 / 0.13 / 13444 | 57.20 / 0.07 / 13324 |
+| `pin In { DefaultState U; }` | 54.74 / 0.07 / 13968 | 58.80 / 0.07 / 14092 |
+| 3,000 complete mappings | 312.99 / 0.32 / 12528 | 12.59 / 0.02 / 12336 |
+| 3,000 short routines | 57.59 / 0.07 / 12428 | 8.15 / 0.02 / 12420 |
+| 20,000 plain vectors | 58.40 / 0.07 / 13516 | 58.47 / 0.07 / 13676 |
+| 20,000 wrapped vectors | 88.21 / 0.10 / 15256 | 89.32 / 0.10 / 15324 |
+| 3,000 event rows | 35.53 / 0.04 / 12568 | 9.65 / 0.02 / 12616 |
+| 100 vector jumps | 8.51 / 0.02 / 13564 | 8.34 / 0.02 / 13584 |
 
-Complete mappings took 96% less replay time, short routines 87% less,
-event rows 74% less and dotted pins 53% less. The smaller changes varied.
-In a second run with 21 pairs (23 for plain vectors and jumps), wrapped
-vectors took 2.2% less time, plain pins 7.2% more, plain vectors 6.3% more,
-DefaultState 0.6% more and jumps 1.1% less.
+Complete mappings took 96% less replay time, short routines 86% less,
+event rows 73% less and dotted pins 50% less. Plain pins and DefaultState
+rows took 7–8% more time and commented mappings took 6% more. Both
+vector workloads and jumps stayed within 2% of the baseline.
 
 ### Examples from the local guides
 
