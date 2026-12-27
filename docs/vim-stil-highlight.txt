@@ -192,8 +192,16 @@ arguments during replay. It groups up to 32 complete lines in Signals, PatList,
 Spec, Selector, Termination, ScanCells, Waveforms, Procedures and
 MacroDefs. This includes dotted names, simple signal attributes,
 spec assignments, Min/Typ/Max blocks,
-selector entries, numeric timing rows and single-line routines made of
-vectors and conditions. Split declarations and more complex statements
+selector entries, numeric timing rows and single-line routines with
+vectors, conditions, a table selection and simple scan shifts. ShiftMultiple
+is specific to 2023. Complete table selections and shifts on their own
+indented lines can also be grouped inside a routine.
+
+In Procedures and MacroDefs, Vim can recognize a hidden opening brace at
+the end of a domain or routine header. For hidden closing braces it checks
+the vector and its preceding opener. A new declaration such as Pattern
+can restore context. Deeper nesting or intervening lines can make a hidden
+routine end ambiguous. Split declarations and more complex statements
 use the contextual matches. Hidden delimiters in those forms can still
 affect the following lines.
 The rules for recovering hidden boundaries read 'synmaxcol' when syntax

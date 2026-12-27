@@ -1085,6 +1085,81 @@ for g:stil_version in [1999, 2023]
           \ [[1, 'D/U', 'Event'], [32, '5ns', 'Unit'], [33, 'H;', 'Event'],
           \  [34, 'gap', 'LineComment'], [35, 'U;', 'Event'], [37, 'Stop', 'Statement']])
     for block in ['Procedures', 'MacroDefs']
+      for header in [[block . repeat(' ', 60) . '{'], [block, 'lib.' . repeat('d', 60) . ' {']]
+        setlocal syntax=stil
+        call s:Example(header + [' LoopData { V { si=#; } }', '}', 'Pattern p { Stop; }'],
+              \ [[len(header), 'LoopData', 'Name'], [len(header), '#', 'Substitution'],
+              \  [len(header) + 2, 'Pattern', 'Block']])
+      endfor
+      setlocal syntax=stil
+      call s:Example([block . ' {', ' load {', ' W tp1;', ' Shift {',
+            \ ' V { si=' . repeat('#', 64) . '; } } }', ' LoopData { V { p=L; } }',
+            \ '}', 'Pattern p { Stop; }'],
+            \ [[4, '#', 'Substitution'], [5, 'LoopData', 'Name'], [5, 'L;', 'Data'],
+            \  [7, 'Pattern', 'Block']])
+      call s:Example([block . ' {', ' load {', ' Loop 10 {', ' Loop 5 {',
+            \ ' V { x=' . repeat('1', 64) . '; } } }', ' V { p=LH; }', ' }',
+            \ ' LoopData { V { x=H; } }', '}', 'Pattern p { Stop; }'],
+            \ [[5, 'V', 'Statement'], [5, 'LH', 'Data'], [7, 'LoopData', 'Name'],
+            \  [9, 'Pattern', 'Block']])
+      call s:Example([block . ' {', ' load {', ' Loop 10 {', ' Loop 5 {',
+            \ ' V { x=' . repeat('1', 64) . '; } } }', ' Fixed { p=H; }',
+            \ ' LoopData { V { x=LH; } }', ' }', ' other { LoopData { V { x=H; } } }', '}'],
+            \ [[5, 'Fixed', 'Statement'], [6, 'LoopData', 'Block'], [8, 'LoopData', 'Block']])
+      call s:Example([block . ' {', ' /* scan */ load' . repeat(' ', 64) . '{',
+            \ ' W tp;', ' Shift { V { x=#; } }', ' }', ' lib', ' .' . repeat('d', 64) . ' {',
+            \ ' W tp;', ' V { x=#; }', ' }', '}'],
+            \ [[1, 'scan', 'BlockComment'], [2, 'W', 'Statement'], [3, 'Shift', 'Statement'],
+            \  [6, '.', 'Delimiter'], [7, 'W', 'Statement'], [8, '#', 'Substitution']])
+      call s:Example([block . ' {', ' load {', ' V { x=' . repeat('1', 64) . '; } }',
+            \ ' LoopData /* scan */ { V { x=LH; } }', '}', 'Pattern p { Stop; }'],
+            \ [[3, 'LoopData', 'Name'], [3, 'LH', 'Data'], [5, 'Pattern', 'Block']])
+      setlocal syntax=stil
+      call s:Example([block . ' lib."' . repeat('d', 64) . '" {',
+            \ ' Fixed { W tp1; V { si=#; } }', ' LoopData { V { so=%; } }',
+            \ '}', "Pattern Fixed { TimeUnit '1ns'; V { x=H; } }"],
+            \ [[0, 'lib', 'Name'], [0, 'ddd', 'String'], [1, 'Fixed', 'Name'],
+            \  [1, 'W', 'Statement'], [1, '#', 'Substitution'], [2, 'LoopData', 'Name'],
+            \  [2, '%', 'Substitution'], [4, 'Pattern', 'Block'], [4, '1ns', 'Unit']])
+      setlocal syntax=stil
+      call s:Example([block . ' {', ' lib.' . repeat('x', 64) . ' /* scan */ {',
+            \ ' W tp1;', ' Shift { v1: V { si=#; so=###; } }',
+            \ ' }', ' Fixed { W tp1; V { si=LH; } }', '}', 'Pattern Fixed { Stop; }'],
+            \ [[1, 'lib', 'Name'], [1, '.', 'Delimiter'], [2, 'W', 'Statement'],
+            \  [3, 'Shift', 'Statement'], [3, 'v1', 'Label'], [3, '###', 'Substitution'],
+            \  [5, 'Fixed', 'Name'], [5, 'LH', 'Data'], [7, 'Stop', 'Statement']])
+      setlocal syntax=stil
+      call s:Example([block . ' {', ' load { W tp1; V { si=' . repeat('#', 64) . '; } }',
+            \ ' LoopData { V { p=H; } }', '}', 'Pattern LoopData { ANN {* Pattern:0 *}',
+            \ ' IddqTestPoint;', ' V { x=H; } }', 'Stop;'],
+            \ [[1, '#', 'Substitution'], [2, 'LoopData', 'Name'], [4, 'Pattern', 'Block'],
+            \  [4, 'ANN', 'Statement'], [5, 'Iddq', 'Statement'], [7, 'Stop', 'Statement']])
+      setlocal syntax=stil
+      call s:Example([block . ' {', ' load { Shift { V { si=#; } } }' . repeat(' ', 64) . '}',
+            \ 'Pattern pat { V { x=H; } }', 'Stop;'],
+            \ [[1, 'Shift', 'Statement'], [2, 'Pattern', 'Block'], [3, 'Stop', 'Statement']])
+      for shift in g:stil_version == 2023 ? ['Shift', 'ShiftMultiple'] : ['Shift']
+        call s:Example([block . ' {', ' load {', shift . ' { V { x=' . repeat('L', 64) . '; } }',
+              \ ' Fixed { p=H; }', ' }', ' LoopData { V { p=LH; } }', '}', 'Pattern p { Stop; }'],
+              \ [[2, shift, 'Statement'], [2, 'LL', 'Data'], [3, 'Fixed', 'Statement'],
+              \  [5, 'LoopData', 'Name'], [7, 'Pattern', 'Block']])
+        let scan = ' load { W lib."tp"; C { en=1; } ' . shift
+              \ . ' { v1: V { si=#; so=###; } V { clk=P; } } V { en=%; } }'
+        setlocal syntax=stil
+        call s:Example([block . ' {'] + repeat([scan], 33) +
+              \ [' LoopData { V { p=1; } }', '}', 'Pattern p { Stop; }'],
+              \ [[1, 'tp', 'String'], [1, 'en=', 'Name'], [32, 'W', 'Statement'],
+              \  [33, shift, 'Statement'], [34, 'LoopData', 'Name'],
+              \  [36, 'Pattern', 'Block']])
+        call s:Example([block . ' {', ' load {', ' W lib."tp";',
+              \ ' ' . shift . ' { v1: V { si=#; so=###; } } // scan',
+              \ ' ANN {* TESSENT_PRAGMA procedure -type "foo" *}',
+              \ ' V { p=%; }', ' }', '}', 'Pattern p { Stop; }'],
+              \ [[2, 'W', 'Statement'], [2, 'tp', 'String'], [3, shift, 'Statement'],
+              \  [3, 'v1', 'Label'], [3, '###', 'Substitution'], [3, 'scan', 'LineComment'],
+              \  [4, 'procedure', 'PragmaKind'], [4, '-type', 'PragmaOption'],
+              \  [5, '%', 'Substitution'], [8, 'Pattern', 'Block']])
+      endfor
       call s:Example([block . ' {', ' Fixed { V { si=H; } // }', ' V { io=L; }', ' }',
             \ ' IddqTestPoint { V { pin=1; } }', '}', 'Pattern pat { V { pin=0; } }'],
             \ [[1, '//', 'LineComment'], [2, 'L;', 'Data'], [4, 'Iddq', 'Name'],
@@ -1109,6 +1184,9 @@ for g:stil_version in [1999, 2023]
     let saved_memory = &maxmempattern
     set maxmempattern=256
     try
+      call s:Example(['Procedures {', ' load { '
+            \ . repeat('Shift { ' . repeat('V { si=#; } ', 32) . '} ', 32) . '}',
+            \ '}', 'Pattern p { Stop; }'], [[1, '#', 'Substitution'], [3, 'Pattern', 'Block']])
       call s:Example(['ScanCells {'] + repeat([repeat(' ! "a" CT1;', 32)], 33)
             \ + [' "end}" IddqTestPoint; /* note */', '} ScanOut so;'],
             \ [[1, '!', 'Operator'], [32, 'CT1', 'Name'], [33, 'a"', 'String'],
