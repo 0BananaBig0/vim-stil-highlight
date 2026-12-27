@@ -946,6 +946,62 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Clause 19 permits either ordering. A hidden brace must not turn the
+" following block or its Tessent statements into specification names.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    for header in ['Category slow', 'Variable delay']
+      call s:Example(['Spec spec {', ' ' . header . ' {',
+            \ "  Fixed { Min '200ns'; Typ '300ns'; Max '400ns'; }", ' }', '}',
+            \ 'Selector worst { ScanEnable Max; }',
+            \ 'PatternExec main { Selector worst; }'],
+            \ [[2, 'Fixed', 'Name'], [2, 'Typ', 'Property'], [2, '400ns', 'Unit'],
+            \  [5, 'Selector', 'Block'], [5, 'ScanEnable', 'Name'], [5, 'Max', 'Property'],
+            \  [6, 'PatternExec', 'Block'], [6, 'Selector', 'Block']])
+    endfor
+    for selector in ['Selector "' . repeat('x', 60) . '" { v Typ; }',
+          \ 'Selector values { chip.long.delay Min; clk Typ; pin Meas; }']
+      call s:Example([selector, 'PatternExec main { Selector values; }',
+            \ 'Pattern p { ANN {* Pattern:0 *} IddqTestPoint;', ' V { a=H; } }'],
+            \ [[1, 'PatternExec', 'Block'], [1, 'Selector', 'Block'],
+            \  [2, 'Pattern p', 'Block'], [2, 'Pattern:0', 'Annotation'],
+            \  [2, 'IddqTestPoint', 'Statement'], [3, 'H;', 'Data']])
+    endfor
+    call s:Example(['PatternExec main {', ' Selector "' . repeat('x', 60) . '";',
+          \ ' Selector ' . repeat('y', 60) . ';', ' Timing fast;', '}'],
+          \ [[1, 'xxx', 'String'], [2, 'Selector', 'Block'], [2, 'yyy', 'Name'],
+          \  [3, 'Timing', 'Block'], [3, 'fast', 'Name']])
+    call s:Example(['Spec s { Category slow {'] + repeat(["  delay = '2ns';"], 31)
+          \ + ["  Fixed { Min '200ns'; Typ '300ns'; Max '400ns'; }",
+          \    '  chip."x}" = ''delay.Typ + 1ns''; // note', '  /*', 'Pattern p {', '  */',
+          \    "  IddqTestPoint = 'a +", " 2ns';", '} }', 'UserKeywords custom;'],
+          \ [[31, '2ns', 'Unit'], [32, 'Fixed', 'Name'], [32, 'Min', 'Property'],
+          \  [32, 'Max', 'Property'], [33, 'x}', 'String'], [33, 'Typ', 'Property'],
+          \  [33, 'note', 'LineComment'], [35, 'Pattern', 'BlockComment'],
+          \  [37, 'IddqTestPoint', 'Name'], [38, '2ns', 'Unit'], [40, 'UserKeywords', 'Include']])
+    call s:Example(['Selector values {'] + repeat(['  Fixed Min; clk Typ; pin Meas;'], 33)
+          \ + ['  ScanEnable /* corner */ Max;', '}', 'Stop;'],
+          \ [[1, 'Fixed', 'Name'], [31, 'Min', 'Property'], [32, 'Typ', 'Property'],
+          \  [33, 'Meas', 'Property'], [34, 'ScanEnable', 'Name'], [34, 'Max', 'Property'],
+          \  [36, 'Stop', 'Statement']])
+    call s:Example(['Spec { Variable delay {', ' "abc', 'Pattern foo {', '}" = ''10ns'';',
+          \ "  Fixed { Min '200ns'; Typ 'clk/2'; Max '400ns'; } /* comment */",
+          \ "  slow = 'clk /* comment */" . repeat(' ', 48) . "/ 2';", '} }', 'UserKeywords custom;'],
+          \ [[2, 'Pattern', 'String'], [3, '10ns', 'Unit'], [4, '/', 'Operator'],
+          \  [5, 'comment', 'BlockComment'], [7, 'UserKeywords', 'Include']])
+    " A match per division exhausts maxmempattern on generated expressions.
+    call s:Example(['Spec { Category fast {', " delay = 'a" . repeat('/b', 10000) . "';",
+          \ '} }', 'Stop;'], [[1, '/', 'Operator'], [3, 'Stop', 'Statement']])
+    call s:Example(['Spec { Category fast {', " delay = 'clk / 2 /* divided clock */" . repeat(' ', 48) . "';",
+          \ " offset = 'clk // not closed';", " + 2ns';", '} }', 'Pattern p { V { a=H; } }'],
+          \ [[1, 'divided', 'BlockComment'], [2, 'not closed', 'LineComment'],
+          \  [3, '2ns', 'Unit'], [5, 'Pattern', 'Block'], [5, 'H;', 'Data']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Complete waveform definitions must release the next pin even when both
 " closing braces are beyond the column limit.
 for g:stil_version in [1999, 2023]

@@ -21,7 +21,8 @@ syntax keyword stilProperty Period TimeUnit containedin=stilClockList nextgroup=
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
-syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilWaveTime,stilQualifier,stilSpecBody
+syntax cluster stilSpecContexts contains=stilSpecBody,stilSpecFields
+syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilWaveTime,stilQualifier,@stilSpecContexts
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
 " A signal has a single termination value. A burst or PatList entry can
 " instead supply a list of signal expressions and their overrides.
@@ -37,7 +38,7 @@ syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhit
 syntax cluster stilStatementBodies contains=stilVector,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
-      \stilSignalFields,stilSpecBody,stilClockList,stilEnvironmentBody,stilNameMapBody,
+      \stilSignalFields,@stilSpecContexts,stilClockList,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
 syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
@@ -205,7 +206,7 @@ if get(g:, 'stil_version', 2023) !=# '1999'
         \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList'
   unlet s:clockEnd
 endif
-unlet s:declarationEnd s:nextDeclaration s:semiEnd
+unlet s:nextDeclaration s:semiEnd
 " TestMAX accepts both one mapping per statement and a table of mappings.
 syntax region stilMap contained transparent containedin=stilAttributes matchgroup=stilProperty
       \ start=/\<WFCMap\>/ matchgroup=NONE end=/[;}]/ contains=stilMapTable,stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia
@@ -228,12 +229,25 @@ unlet s:block
 syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
 " Clause 19 permits either category or variable first. Vendor verbs such
 " as Fixed can be ordinary names at either level and in a Selector.
-syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/
-      \ matchgroup=NONE end=/;/ end=/\ze{/ contains=@stilNames nextgroup=stilSpecBody
-syntax region stilSpecBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilSpecBody,stilOperator,stilExpression
-syntax keyword stilBlock Category containedin=stilSpecBody nextgroup=@stilReference skipwhite skipnl skipempty
-syntax keyword stilProperty Variable containedin=stilSpecBody
+execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
+      \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:listEnd . s:declarationEnd
+      \ . ' contains=@stilNames nextgroup=stilSpecBody'
+syntax cluster stilSpecTokens contains=@stilNames,stilSpecBody,stilOperator,stilExpression
+execute 'syntax region stilSpecBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+      \ . s:declarationEnd . ' contains=@stilSpecTokens,stilSpecRows'
+unlet s:declarationEnd
+syntax keyword stilBlock Category containedin=@stilSpecContexts nextgroup=@stilReference skipwhite skipnl skipempty
+syntax keyword stilProperty Variable containedin=@stilSpecContexts
+" A complete assignment, limit block or selection cannot change the next
+" line's nesting. Two steps allow a comment on either side of division.
+" Check the remaining divisions in one pass to bound the regex stack.
+let s:part = '\%([^''"{/]*\%(' . s:protected . '\|/[*/]\@!\)\@>\)\='
+let s:value = '''' . s:part . s:part . '\%([^'']*/[*/]\)\@![^''"{]*''\s*;'
+let s:limits = '{\s*\%(\%(Min\|Typ\|Max\)\>\s*' . s:value . '\s*\)\{1,3}}'
+let s:line = '\%(' . s:rowName . '\%(=\s*' . s:value . '\|' . s:limits
+      \ . '\|\<\%(Min\|Typ\|Max\|Meas\)\s*;\)' . s:padding . '\)\{1,32}'
+call s:BatchRows('stilSpec', s:line, '@stilSpecTokens')
+unlet s:line s:limits s:value s:part
 " A procedure or macro name may be spelled like any vendor statement.
 syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/
       \ matchgroup=NONE end=/[;}]/ contains=@stilNames,stilRoutineList

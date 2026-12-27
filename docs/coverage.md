@@ -346,6 +346,47 @@ event rows 73% less and dotted pins 50% less. Plain pins and DefaultState
 rows took 7–8% more time and commented mappings took 6% more. Both
 vector workloads and jumps stayed within 2% of the baseline.
 
+### Spec and Selector replay
+
+| Rule | Printed pages | Result |
+|---|---|---|
+| Define values by Category or by Variable | 1999 §19.1 pp. 94–95 and 2023 §19.2 pp. 103–104 | Fixed a hidden closing brace after Min, Typ and Max. A following UserKeywords list retains its include color after a complete row. |
+| Select Min, Typ, Max or Meas | 1999 §§19.1–19.2 pp. 94–96 and 2023 §§19.2–19.3 pp. 103–105 | Checked the field colors and identifiers such as Fixed and ScanEnable across a 32-line boundary. |
+| Reference a Selector in PatternExec | 1999 §16.1 p. 81 and 2023 §16.2 p. 88 | Fixed recovery after a long Selector definition or a reference with a hidden semicolon. The following Selector and Timing retain block colors. A subsequent Pattern keeps Tessent ANN, IddqTestPoint and vector data distinct. |
+
+In each editor, 66,900 visible positions across both modes and column
+limits 0, 26, 48 and 3000 matched unlimited replay at `b9b856a`. Cases
+included multiline names, comments, annotations and split expressions.
+Across those limits each editor also passed 451 token checks per edition
+on the published examples (1999 pp. 96–97 and 2023 pp. 104–105), with
+normalized quotes and a PatternExec reference based on the figures.
+The vocabulary, Siemens example and pragma checks above passed again.
+
+The [benchmark setup](codex-handoff.md#benchmark-reference) used Vim 9.2
+patches 1–1514 on CPU 4. Repeat each entry with two leading spaces 3,000
+times inside `Spec s { Category slow {` or `Selector fast {`, close the
+blocks and query `Stop;` on the next line. Cells show median replay ms /
+process wall s / peak KiB for 13 alternating pairs, 15 for vectors and jumps.
+
+| Workload | b9b856a | Updated |
+|---|---:|---:|
+| `delay = '2ns';` | 44.95 / 0.05 / 12508 | 10.28 / 0.02 / 12564 |
+| `delay { Min '1ns'; Typ '2ns'; Max '3ns'; }` | 172.92 / 0.18 / 12740 | 30.90 / 0.04 / 12668 |
+| `delay Max; clk Typ; pin Meas;` | 39.43 / 0.05 / 12476 | 22.98 / 0.03 / 12496 |
+| `delay = 'clk / 2'; /* note */` | 91.40 / 0.10 / 12700 | 11.42 / 0.02 / 12640 |
+| `delay = 'clk /* note */ / 2';` | 103.71 / 0.11 / 12620 | 10.60 / 0.02 / 12668 |
+| `delay = 'clk / 2 /* note */';` | 94.14 / 0.10 / 12660 | 11.14 / 0.02 / 12624 |
+| `delay = 'clk / 2 / 3 /* note */';` | 107.20 / 0.12 / 12732 | 118.60 / 0.13 / 12744 |
+| 20,000 vectors | 65.57 / 0.08 / 13588 | 62.79 / 0.07 / 13628 |
+| 20,000 wrapped vectors | 95.65 / 0.11 / 15212 | 99.01 / 0.11 / 15364 |
+| 3,000 event rows | 9.90 / 0.02 / 12688 | 10.62 / 0.02 / 12656 |
+| 100 vector jumps | 10.45 / 0.02 / 13556 | 9.68 / 0.02 / 13772 |
+
+Batched entries took 42–90% less replay time. A comment after two divisions
+required contextual matching and took 11% longer. Event rows took 7% longer,
+jumps took 7% less time and vectors stayed within 5%. Peak RSS changed
+by at most 216 KiB. The matcher reads no additional files.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with
