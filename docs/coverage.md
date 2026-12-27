@@ -548,10 +548,66 @@ plain vectors and jumps.
 Complete routine rows with table selections or shifts took 91–95% less
 replay time. The four-line case took 42% less. The block comment and jump
 cases took 13% longer. Median peak RSS rose by at most 308 KiB. The
-matcher reads no extra files. If commented routines dominate a workload,
-profile them separately before extending the shortcut. Recovery checks
-the immediately preceding opener. With an intervening W or extra vector,
-the next routine named LoopData may still look like an extension block.
+matcher reads no extra files. The [next audit](#multiline-and-annotated-routines)
+addresses the commented case and the reliance on an adjacent opener.
+
+### Multiline and annotated routines
+
+| Rule | 1999 clause and pages | 2023 clause and pages | Highlighting result |
+|---|---|---|---|
+| Comments between statements | §6.5 p. 58 | §6.6 p. 65 | Fixed the next routine after a comment containing a brace. Checked comments after the header, selection and vector. A split block comment still uses the nested regions. |
+| Quoted names | §6.8 p. 59 | §6.9 p. 66 | Reused the vector rule in scan steps. A brace inside a quoted pin such as `"so}"` no longer interferes with finding the end of the routine. |
+| Ann and Tessent ANN | §13 p. 74 | §13 p. 81 | Preserved an IEEE annotation and the local Tessent `TESSENT_PRAGMA procedure` fixture before W. Tested the option and the following substitution. The vendor spelling is an extension. |
+| Table selection in a routine | §§22.2, 24.2–3 pp. 104, 111 | §§22.2, 24.3–4 pp. 112, 120 | Fixed a sibling named LoopData after W or WaveformTable separated the opener from the last vector. A LoopData block inside a routine retains its extension role. |
+| Standalone Call and Macro | §§22.4–5 p. 105 | §§22.4–5 p. 113 | Preserved the following routine name after a semicolon call with a qualified target. Calls with arguments keep their separate rules. |
+| Shift, labels and scan data | §§24.4–5 pp. 111–115 | §§24.5–8 pp. 120–126 | Matched a complete shift with an intervening labeled vector when the closing braces are hidden. ShiftMultiple uses this rule only in 2023. |
+
+The greedy match covers a multiline body of up to 16 items and up to
+32 steps in a multiline shift. For a complete shift or routine on one
+line, Vim consumes groups of up to 128 steps repeatedly. This removes
+the old 32-vector cutoff. Incomplete bodies and nested loops use the
+contextual rules. Hidden braces can still be ambiguous outside the
+matched forms, especially if a jump skips the opener.
+
+Vim and gVim each matched unlimited replay at `d3cd21c` at 99,026 visible
+positions in routine cases and 265,404 in earlier workloads across both
+editions at column limits 0, 26, 48 and 3000. Each editor passed 432
+checks around the two multiline limits, 108 dense-row checks through
+8,192 vectors at a 256 KiB regex budget and 420 jumps in 400 annotated
+routines. The clause examples, vocabulary, Siemens examples and 12
+Tessent pragma kinds also passed.
+
+Vim 9.2 patches 1–1514 on CPU 4 with the [same workload setup](#pattern-and-scan-routines)
+and nine alternating pairs, eleven for plain vectors and jumps. Each
+routine is repeated 3,000 times. A slash between code spans marks a line
+break. Cells show median replay ms / process wall s / peak KiB.
+
+| Workload | d3cd21c | Updated |
+|---|---:|---:|
+| `load { V { si=#; en=%; } }` | 9.89 / 0.02 / 12692 | 11.41 / 0.02 / 12676 |
+| `load { W tp1; V { si=#; en=%; } }` | 10.84 / 0.02 / 12744 | 13.68 / 0.02 / 12732 |
+| `"load" { WaveformTable lib."tp"; V { si=H; } }` | 12.39 / 0.02 / 12748 | 14.75 / 0.03 / 12684 |
+| `load { W tp1; C { en=1; } Shift { v1: V { si=#; so=###; } V { clk=P; } } V { en=%; } }` | 20.10 / 0.03 / 12804 | 23.01 / 0.03 / 12800 |
+| `load { Shift { V { si=#; clk=P; } } }` | 13.19 / 0.02 / 12688 | 15.28 / 0.03 / 12592 |
+| `load { ShiftMultiple { V { si=#; so=#; } V { si=#; so=X; } } }` | 15.77 / 0.03 / 12832 | 18.09 / 0.03 / 12700 |
+| `load { W tp1; /* setup */ V { si=1; } }` | 182.61 / 0.20 / 12780 | 14.75 / 0.03 / 12732 |
+| `load {` / `W tp1;` / `Shift { V { si=#; } }` / `}` | 116.18 / 0.13 / 12844 | 65.43 / 0.08 / 12876 |
+| `load { Call setup; V { p=L; } }` | 275.20 / 0.29 / 12676 | 13.96 / 0.02 / 12660 |
+| `load {` / `Shift {` / `V { clk=P; }` / `V { si=#; } } }` | 204.19 / 0.21 / 13008 | 63.74 / 0.08 / 12828 |
+| `load {` / `ANN {* TESSENT_PRAGMA procedure -type "foo" *}` / `W tp1;` / `V { x=1; }` / `}` | 412.46 / 0.43 / 13348 | 51.38 / 0.06 / 12912 |
+| `load { // setup` / `W tp1; // table` / `Shift {` / `V { si=#; } // data` / `}` / `}` | 375.45 / 0.39 / 13224 | 86.96 / 0.10 / 13172 |
+| 20,000 vectors | 71.47 / 0.08 / 13552 | 68.56 / 0.08 / 13732 |
+| 20,000 wrapped vectors | 110.12 / 0.12 / 15184 | 115.72 / 0.14 / 15300 |
+| 3,000 event rows | 12.79 / 0.02 / 12844 | 12.42 / 0.02 / 12856 |
+| 100 vector jumps | 12.10 / 0.03 / 13628 | 11.69 / 0.02 / 13700 |
+
+The table shows the second of two runs. Across both runs, commented
+and annotated cases took 77–92% less replay time and standalone calls
+took 95–96% less. Multiline shifts took 44–69% less. Already batched
+single-line routines took 6–31% longer, up to 4.8 ms more per 3,000
+routines. Plain vectors took 4–6% less time and wrapped vectors took
+5–10% more. Event and jump results varied in direction. Median peak
+RSS increased by at most 196 KiB. The matcher reads no extra files.
 
 ### Examples from the local guides
 
