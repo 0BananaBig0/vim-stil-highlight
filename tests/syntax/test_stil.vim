@@ -962,6 +962,11 @@ for g:stil_version in [1999, 2023]
       call s:Example(['PatternBurst b {', ' ' . domain . ' "' . repeat('x', 60) . ';"',
             \ '  . ScanEnable;', ' ScanStructures scan;', ' PatList { p; }', '}'],
             \ [[2, 'ScanEnable', 'Name'], [3, 'ScanStructures', 'Block']])
+      call s:Example(['PatternBurst b {', ' ' . domain . ' "part', repeat('x', 60) . '";',
+            \ ' ScanStructures scan;', ' PatList { p {', '  ' . domain . ' lib /* note',
+            \ repeat('y', 60) . ' ; */ ;', '  ScanStructures other;', ' } } }'],
+            \ [[2, 'xxx', 'String'], [3, 'ScanStructures', 'Block'], [5, 'lib', 'Name'],
+            \  [6, 'yyy', 'BlockComment'], [7, 'ScanStructures', 'Block']])
     endfor
     call s:Example(['PatternBurst b {',
           \ ' Termination { ScanEnable TerminateHigh; chip.other TerminateOff; }',
@@ -982,6 +987,17 @@ for g:stil_version in [1999, 2023]
           \  [33, 'x}', 'String'], [34, 'ScanEnable', 'Name'], [34, 'pin', 'BlockComment'],
           \  [34, 'TerminateUnknown', 'Constant'], [34, 'done', 'LineComment'],
           \  [35, 'open', 'LineComment'], [36, 'TerminateOff', 'Constant'], [38, 'PatList', 'Block']])
+    for indent in ['', '  ']
+      let expr = indent . "'pin + \"" . repeat('x', 60) . "\"' TerminateHigh;"
+      for ending in [[expr, '}'], [expr . ' }']]
+        call s:Example(['PatternBurst b {', 'Termination {'] + ending
+              \ + ['PatList { p; }', '}', 'Pattern p { V { a=1; } }'],
+              \ [[2, 'pin', 'Name'], [2, 'xxx', 'String'], [2 + len(ending), 'PatList', 'Block'],
+              \  [4 + len(ending), 'Pattern', 'Block'], [4 + len(ending), '1;', 'Data']])
+      endfor
+    endfor
+    call s:Example(['PatternBurst b {', ' Termination {', repeat('''a + "b"'' TerminateOff; ', 33),
+          \ ' }', ' PatList { p; }', '}'], [[2, 'b"', 'String'], [4, 'PatList', 'Block']])
   endfor
 endfor
 let &l:synmaxcol = saved_limit
@@ -2116,6 +2132,14 @@ for header in ['SignalGroups { alias = pin; }', "Waveforms { clk { C { '0ns' U; 
   setlocal syntax=stil
   call s:Check(line('$'), 'Stop', 'Statement')
 endfor
+
+" Label lookahead must not retry every suffix of a long domain.
+enew!
+setlocal synmaxcol=48 syntax=stil
+call s:Example(['PatternBurst b {', ' Procedures lib.' . repeat('a.', 10000) . 'b;',
+      \ ' ScanStructures other;', ' PatList { p; }', '}', 'Pattern p { chip.first: V { x=H; } }'],
+      \ [[1, 'lib', 'Name'], [2, 'ScanStructures', 'Block'], [5, 'chip', 'Label'],
+      \  [5, 'first', 'Label'], [5, 'H;', 'Data']])
 
 if !empty(v:errors)
   call writefile(v:errors, '/dev/stderr')

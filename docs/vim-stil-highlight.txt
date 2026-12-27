@@ -164,6 +164,8 @@ ScanSlaveClock and references to Selector, SignalGroups, MacroDefs or
 Procedures. It also checks for a hidden closing brace in Termination
 overrides and Tessent ScanCellType or ScanCells blocks. A complete Ann
 or ANN annotation can follow the hidden delimiter on the same line.
+If a domain name or comment spans lines, a new burst statement at the
+start of a line can also end a reference with a hidden semicolon.
 Vim recognizes a braced ScanCells list even when its opening brace is
 beyond the limit and the keyword is visible.
 On a wrapped vector, Vim checks the preceding line for a closing brace
@@ -181,8 +183,8 @@ a named reference such as SignalGroups pins; can also restore context
 if the previous line contains the hidden brace.
 Vim replays up to 32 complete lines at a time in Signals, PatList,
 Spec, Selector, Termination, ScanCells, Waveforms, Procedures and
-MacroDefs. This includes dotted
-names, simple signal attributes, spec assignments, Min/Typ/Max blocks,
+MacroDefs. This includes dotted names, simple signal attributes,
+spec assignments, Min/Typ/Max blocks,
 selector entries, numeric timing rows and single-line routines made of
 vectors and conditions. Split declarations and more complex statements
 use the contextual matches. Hidden delimiters in those forms can still

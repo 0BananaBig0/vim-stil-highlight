@@ -187,9 +187,12 @@ let s:line = '\%(' . s:entry . '\%(;\|' . s:direction
       \ . '\%(;\|{[A-Za-z0-9_; \t]*}\)\)\s*\)\{1,32}'
 call s:BatchRows('stilDeclaration', s:line, '@stilDeclarationTokens,stilAttributes')
 unlet s:line s:direction
-" A named domain may also be referenced by a simple SignalGroups statement.
+" A burst reference can end after a multiline quote or comment. In that
+" case the previous line alone may not identify the hidden semicolon.
+let s:burstEnd = &l:synmaxcol ? s:listEnd . ' end=~^\ze\s*\%(SignalGroups\|MacroDefs\|Procedures'
+      \ . '\|ScanStructures\|Start\|Stop\|Termination\|PatList\)\>~' : ''
 execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:listEnd . s:declarationEnd . s:semiEnd
+      \ . ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:declarationEnd . s:semiEnd
       \ . ' contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia'
 execute 'syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/'
       \ . s:declarationEnd . s:semiEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilExpression,stilAttributes,@stilTrivia'
@@ -231,14 +234,6 @@ syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@
 let s:part = '\%([^''"{/]*\%(' . s:protected . '\|/[*/]\@!\)\@>\)\='
 let s:expression = '''' . s:part . s:part . '\%([^'']*/[*/]\)\@![^''"{]*''\s*'
 unlet s:part
-" Clause 17 termination overrides apply to a pin or a signal expression.
-syntax cluster stilTerminationTokens contains=@stilNames,stilExpression,stilOperator
-execute 'syntax region stilTermination contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:braceEnd . ' contains=@stilTerminationTokens,stilTerminationRows'
-let s:line = '\%(\%(' . s:entry . '\|' . s:expression . '\)' . s:comments
-      \ . '\<Terminate\%(High\|Low\|Off\|Unknown\)\s*;\s*\)\{1,32}'
-call s:BatchRows('stilTermination', s:line, '@stilTerminationTokens')
-unlet s:comments s:line
 " Clause 19 permits either category or variable first. Vendor verbs such
 " as Fixed can be ordinary names at either level and in a Selector.
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
@@ -255,10 +250,11 @@ let s:limits = '{\s*\%(\%(Min\|Typ\|Max\)\>\s*' . s:value . '\s*\)\{1,3}}'
 let s:line = '\%(' . s:rowName . '\%(=\s*' . s:value . '\|' . s:limits
       \ . '\|\<\%(Min\|Typ\|Max\|Meas\)\s*;\)' . s:padding . '\)\{1,32}'
 call s:BatchRows('stilSpec', s:line, '@stilSpecTokens')
-unlet s:line s:limits s:value s:expression
+unlet s:line s:limits s:value
 " A procedure or macro name may be spelled like any vendor statement.
 execute 'syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:listEnd . ' contains=@stilNames,stilRoutineList'
+      \ . ' matchgroup=NONE end=/[;}]/' . s:burstEnd . ' contains=@stilNames,stilRoutineList'
+unlet s:burstEnd
 syntax region stilRoutineList contained transparent matchgroup=stilDelimiter start=/{/ end=/\ze}/
       \ contains=@stilNames,stilRoutineBody,stilRoutineRows
 syntax region stilRoutineBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/ contains=TOP containedin=stilRoutineBody
@@ -574,7 +570,7 @@ execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCe
       \ . '\%(\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!\|[Ii]f\>' . s:gap . '(\)'
       \ . '# matchgroup=NONE end=#}#' . s:braceEnd
       \ . ' contains=stilName,stilNumber,stilString,stilOperator,@stilTrivia'
-unlet s:cellInclude s:braceEnd
+unlet s:cellInclude
 execute 'syntax match stilStatement contained containedin=stilCell #\<[Ii]f\>\ze' . s:gap . '(#'
       \ . ' nextgroup=@stilFormula skipwhite skipnl skipempty'
 syntax keyword stilProperty contained containedin=stilCell CellIn CellOut
@@ -621,9 +617,12 @@ if get(g:, 'stil_version', 2023) ==# '1999'
   let s:substitute = '\%(' . s:substitute . '\|' . s:legacy . '\)'
   unlet s:legacy
 endif
-" Labels such as DATA: take precedence over a sequence of event characters.
-execute 'syntax match stilLabel ~\%#=1' . s:boundedName . '\ze' . s:boundedGap . ':=\@!~'
+" Labels take precedence over events. A segment immediately after a dot
+" cannot start a new label, so never retry every suffix of a long domain.
+let s:label = '\%(\.\@<!' . s:segment . '\)\@>' . s:RepeatBatches(s:boundedGap . '\.' . s:boundedGap . s:segment)
+execute 'syntax match stilLabel ~\%#=1' . s:label . '\ze' . s:boundedGap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
+unlet s:label
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax cluster stilExprTokens contains=@stilNames,stilUnit,stilOperator,stilFunction,stilQualifier
 syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/
@@ -641,6 +640,20 @@ if &l:synmaxcol
   execute 'syntax region stilWaveTime contained' . s:quoted
   unlet s:quoted
 endif
+
+" Give complete clause 17 rows priority over an expression at column one.
+" If the row also closes the block, contain just the quoted expression.
+syntax cluster stilTerminationTokens contains=@stilNames,stilExpression,stilOperator
+execute 'syntax region stilTermination contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+      \ . s:braceEnd . ' contains=@stilTerminationTokens,stilTerminationValue,stilTerminationRows'
+if &l:synmaxcol
+  execute 'syntax match stilTerminationValue contained transparent keepend'
+        \ . ' ~\%#=1' . s:expression . '~ contains=stilExpression'
+endif
+let s:line = '\%(\%(' . s:entry . '\|' . s:expression . '\)' . s:comments
+      \ . '\<Terminate\%(High\|Low\|Off\|Unknown\)\s*;\s*\)\{1,32}'
+call s:BatchRows('stilTermination', s:line, '@stilTerminationTokens')
+unlet s:comments s:line s:braceEnd s:expression
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty

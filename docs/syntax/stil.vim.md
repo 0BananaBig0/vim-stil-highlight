@@ -92,6 +92,14 @@ the closing brace check. The braced list starts at the ScanCells keyword
 so a hidden opening brace cannot leave the list in IEEE mode. Check both
 the second record and the property after the list when changing this rule.
 
+Keep `stilTerminationRows` after `stilExpression` so a signal expression
+in column one can use the complete row. A closing brace on the same
+line or extra entries can prevent batching. In that case
+`stilTerminationValue` confines a complete expression to its own span.
+For split domain references, `s:burstEnd` also recognizes the next
+burst statement at the start of a line. Label matching commits the
+first segment before scanning dotted suffixes in bounded groups.
+
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
 `:setlocal synmaxcol=48` with `:setlocal synmaxcol=0`, running
