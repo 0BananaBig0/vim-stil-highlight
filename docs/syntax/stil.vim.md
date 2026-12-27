@@ -68,8 +68,9 @@ off screen. `stilFlatContents` handles visible tokens. Complex rows use
 the general vector rules. A change affecting both paths needs examples
 for each, including the token after the vector.
 
-For declarations, Spec and Selector, waveform mappings, event lists and short routines,
-`s:BatchRows` matches up to 32 complete lines. Each row must be safe to
+`s:BatchRows` matches up to 32 complete lines in declarations, Spec,
+Selector, termination overrides, scan lists, waveform mappings, event
+lists and short routines. Each row must be safe to
 skip during replay. Vim commits the match at each line end to avoid
 stacking backtracking choices across dense rows. Visible lines use the
 corresponding fields, such as `stilDeclarationFields`, with their normal
@@ -85,8 +86,19 @@ match per operator. More complex rows use the nested
 regions. A new declaration header can end a stale header or body when
 Vim misses a brace beyond `synmaxcol`.
 
-A hidden semicolon in a Base mapping uses the same preceding-line check as scan
-lists. ScanCellType shares the braced ScanCells check.
+Base mappings, scan lists and burst domain references share a check for
+hidden semicolons. Termination, ScanCellType and braced ScanCells share
+the closing brace check. The braced list starts at the ScanCells keyword
+so a hidden opening brace cannot leave the list in IEEE mode. Check both
+the second record and the property after the list when changing this rule.
+
+Keep `stilTerminationRows` after `stilExpression` so a signal expression
+in column one can use the complete row. A closing brace on the same
+line or extra entries can prevent batching. In that case
+`stilTerminationValue` confines a complete expression to its own span.
+For split domain references, `s:burstEnd` also recognizes the next
+burst statement at the start of a line. Label matching commits the
+first segment before scanning dotted suffixes in bounded groups.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
