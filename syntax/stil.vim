@@ -156,8 +156,10 @@ execute 'syntax region stilBase transparent matchgroup=stilConstant start=/\<Hex
 function! s:BatchRows(group, row, fields, scope = '') abort
   " Commit each complete line so dense rows cannot accumulate backtracking.
   let line = '\%(\%(\s*\)\@>' . a:row . '\%(//.*\)\=$\)\@>'
-  execute 'syntax match ' . a:group . 'Rows contained transparent keepend ~\%#=1^'
-        \ . line . '\%(\n' . line . '\)\{0,31}~ contains=' . a:group . 'Fields'
+  " Use the row pattern once to fit Vim's limit on counted groups. The
+  " first row must start here, subsequent rows follow the preceding $.
+  execute 'syntax match ' . a:group . 'Rows contained transparent keepend ~\%#=1^.\@='
+        \ . '\%(\n\=' . line . '\)\{1,32}~ contains=' . a:group . 'Fields'
         \ . (empty(a:scope) ? '' : ' containedin=' . a:scope)
   execute 'syntax match ' . a:group . 'Fields contained display transparent keepend /^.*$/ contains=' . a:fields
 endfunction
@@ -175,8 +177,6 @@ let s:callName = s:part . '\%(\%(' . s:comment . '\|\n\s*\)\=\.\s*' . s:rowName 
 " segments in bounded runs, including comments on either side of a dot.
 let s:destination = s:part . s:RepeatBatches('\%(' . s:comment . '\|\.\s*' . s:comments . s:part . '\)')
 let s:entry = s:rowName . '\%(\[[0-9. -]*]\s*\)\='
-" Keep the routine table reference to two parts for Vim's counted group limit.
-let s:select = 'W\%(aveformTable\)\=\>\s*' . s:part . '\%(\.\s*' . s:part . '\)\=;\s*'
 unlet s:part
 " If synmaxcol hid a closing brace, a new block header can restore context.
 " Require the opening brace so references in PatList attributes stay local.
@@ -296,7 +296,7 @@ if &l:synmaxcol
 endif
 execute 'syntax region stilRoutineList contained transparent' . s:listStart
       \ . ' matchgroup=stilDelimiter start=/{/ end=/\ze}/' . s:declarationEnd
-      \ . ' contains=@stilNames,stilRoutineHead,stilRoutineBody,stilRoutineRows'
+      \ . ' contains=@stilNames,stilRoutineHead,stilRoutineBody,stilRoutineRows,stilRoutineSpan'
 syntax cluster stilRoutineScopes contains=stilRoutineBody,stilRoutineTail,stilRoutineNested
 execute 'syntax region stilRoutineBody contained transparent matchgroup=stilDelimiter start=/{/'
       \ . s:bodyEnd . ' contains=TOP'
@@ -768,14 +768,14 @@ execute 'syntax match stilCallTarget contained transparent ~\%#=1' . s:target . 
 " only the preceding line, ignoring braces in names, comments and notes.
 let s:recover = ''
 let s:vectorEnd = ''
+" Share the inline annotation rule with complete procedure and macro rows.
+let s:gapOnLine = '\s*\%(' . s:comment . '\)\='
+let s:note = 'A\%(nn\|NN\)\>' . s:gapOnLine . '\%({\*.\{-}\*}\)\@>'
 if &l:synmaxcol
   " Accept one complete trailing statement. A pin assignment after a
   " multi-bit block must leave the enclosing vector open.
   let s:verbs = 'W\%(aveformTable\)\=\|Call\|Macro\|Goto\|ScanChain'
   let s:standalone = 'Stop\|BreakPoint\|IddqTestPoint'
-  " Limit the two extra gaps to one comment to stay within Vim's
-  " counted-subexpression budget for the entire vector end pattern.
-  let s:gapOnLine = '\s*\%(' . s:comment . '\)\='
   let s:operand = s:destination
   if get(g:, 'stil_version', 2023) ==# '1999'
     let s:standalone .= '\|IDDQ' . s:gapOnLine . 'TestPoint'
@@ -785,12 +785,11 @@ if &l:synmaxcol
     let s:operand = '\%(' . s:destination . '\%(\[[0-9. -]*]\)\=\|' . s:expression . '\)'
   endif
   let s:named = '\<\%(' . s:verbs . '\)\>' . s:padding . '\%(' . s:operand . '\)\@>'
-  let s:note = 'A\%(nn\|NN\)\>' . s:gapOnLine . '\%({\*.\{-}\*}\)\@>'
   let s:trailer = '\%(\%(\%(' . s:named . '\|' . s:standalone . '\)'
         \ . s:padding . ';\|' . s:note . '\)' . s:padding . '\)\='
   let s:closed = s:hiddenBrace . '\%(\s*}\)\='
         \ . s:padding . s:trailer . '\%(//.*\)\=\n\)\@<='
-  unlet s:verbs s:standalone s:gapOnLine s:operand s:named s:note s:trailer
+  unlet s:verbs s:standalone s:operand s:named s:trailer
   let s:recover = ' end=~\%#=1^' . s:closed . '~'
   " A pin or signal expression can follow comments and line breaks.
   " Exclude statement openers before accepting another multi-bit value.
@@ -815,7 +814,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
-unlet s:target s:suffix s:destination s:comment s:expression s:notes
+unlet s:target s:suffix s:destination s:expression s:notes s:gapOnLine
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -839,16 +838,31 @@ execute 'syntax match stilCallRows contained transparent keepend ~\%#=1' . s:fir
 syntax match stilCallFields contained display transparent keepend /.\+$/ contains=stilCallTarget,stilCallHead,stilLineComment,stilDelimiter,stilVector
 syntax match stilCallHead contained display transparent /^\s*\%(Call\|Macro\)\>/ contains=stilStatement
 unlet s:call s:first s:callName s:args
-" Replay complete routines with an optional table selection and one level
-" of scan shifts. Check for scan labels only inside a shift.
+" Match complete references, vectors and scan shifts inside routine bodies.
+let s:routineRef = '\%(W\%(aveformTable\)\=\|Call\|Macro\)\>\s*' . s:rowName . ';\s*'
 let s:step = '\%([VC]\|Vector\|Condition\)\s*{'
-" Commit each shift before matching another 32 vectors on the same line.
-let s:scan = '\%(' . s:shift . '\s*{\s*\%(\%(\h\w*\s*:\s*\)\=' . s:step . s:run . '}\s*\)\{1,32}}\s*\)\@>'
-let s:routine = s:rowName . '{\s*\%(' . s:select . '\)\=\%(' . s:step . s:row . '}\s*\|' . s:scan . '\)\{1,32}}\s*'
+let s:flat = s:step . s:row . '}\s*'
+let s:scanStep = '\%(\h\w*\s*:\s*\)\=' . s:flat
+" Finish dense single-line shifts and routines in chunks without a statement cutoff.
+let s:scan = s:shift . '\s*{\s*' . s:RepeatBatches(s:scanStep) . '}\s*'
+let s:item = '\%(' . s:flat . '\|' . s:scan . '\|' . s:routineRef . '\|' . s:comment . '\|' . s:note . '\s*\)\@>'
+let s:routine = s:rowName . '{\s*' . s:RepeatBatches(s:item) . '}\s*'
 call s:BatchRows('stilRoutine', s:routine, '@stilNames,stilRoutineBody')
 " Routine bodies contain TOP, so attach scan rows to those scopes directly.
-call s:BatchRows('stilScan', '\%(' . s:scan . '\|' . s:select . '\)', 'TOP', '@stilRoutineScopes')
-unlet s:routine s:rowName s:select s:step s:shift s:scan
+call s:BatchRows('stilScan', '\%(' . s:scan . '\|' . s:routineRef . '\)', 'TOP', '@stilRoutineScopes')
+" A complete multiline body ends at its own brace even beyond synmaxcol.
+" Limit lookahead to 16 items and 32 rows in each multiline shift.
+let s:break = '\%(//.*\)\=\n\s*'
+let s:wrap = '\%(' . s:break . '\)\='
+let s:scanSpan = '\%(' . s:shift . '\s*{\s*' . s:break
+      \ . '\%(' . s:scanStep . s:wrap . '\)\{1,32}}\s*\)\@>'
+execute 'syntax match stilRoutineSpan contained transparent keepend ~\%#=1{\s*' . s:break
+      \ . '\%(\%(' . s:item . '\|' . s:scanSpan . '\)' . s:wrap . '\)\{1,16}}~ contains=stilScanFields,stilFlatComment'
+" Color unmatched braces on displayed lines without adding braces to @stilNames.
+syntax region stilRoutineBrace contained display transparent matchgroup=stilDelimiter
+      \ start=/[{}]/ end=/\ze.\|$/ containedin=stilRoutineSpan,stilScanFields
+unlet s:routine s:rowName s:routineRef s:step s:shift s:scan s:flat s:scanStep
+unlet s:comment s:note s:break s:wrap s:scanSpan s:item
 " Try ordinary vectors first. Integer operations and raw events are
 " also safe when the entire unquoted vector fits on one line.
 let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'

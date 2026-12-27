@@ -198,12 +198,18 @@ is specific to 2023. Complete table selections and shifts on their own
 indented lines can also be grouped inside a routine.
 
 In Procedures and MacroDefs, Vim can recognize a hidden opening brace at
-the end of a domain or routine header. For hidden closing braces it checks
-the vector and its preceding opener. A new declaration such as Pattern
-can restore context. Deeper nesting or intervening lines can make a hidden
-routine end ambiguous. Split declarations and more complex statements
-use the contextual matches. Hidden delimiters in those forms can still
-affect the following lines.
+the end of a domain or routine header. When the routine's opening brace
+ends the header line, Vim can match a complete body of up to 16 items.
+These include table selections, standalone Call and Macro statements,
+simple vectors and conditions, scan shifts with quoted or unquoted
+pins, inline block comments and complete Ann or ANN annotations.
+A shift split across lines can have up to 32 simple steps. Single-line
+routines and shifts are processed in chunks of up to 128 items.
+Line comments can follow statements. This preserves the
+next routine name even when the last vector hides the closing braces.
+For more complex bodies, Vim checks the last vector and its preceding
+opener. Deeper nesting or intervening lines can still make a hidden end
+ambiguous. A new declaration such as Pattern can restore context.
 The rules for recovering hidden boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 

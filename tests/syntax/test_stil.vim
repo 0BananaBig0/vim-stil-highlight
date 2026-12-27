@@ -1114,6 +1114,48 @@ for g:stil_version in [1999, 2023]
       call s:Example([block . ' {', ' load {', ' V { x=' . repeat('1', 64) . '; } }',
             \ ' LoopData /* scan */ { V { x=LH; } }', '}', 'Pattern p { Stop; }'],
             \ [[3, 'LoopData', 'Name'], [3, 'LH', 'Data'], [5, 'Pattern', 'Block']])
+      for table in [' W tp1;', ' WaveformTable lib."tp"; // setup']
+        setlocal syntax=stil
+        call s:Example([block . ' {', ' load {', table,
+              \ ' V { x=' . repeat('1', 64) . '; } }',
+              \ ' LoopData { V { p=LH; } }', '}', 'Pattern p { Stop; }'],
+              \ [[2, 'W', 'Statement'], [3, 'V', 'Statement'], [3, '11', 'Data'],
+              \  [4, 'LoopData', 'Name'], [4, 'LH', 'Data'], [6, 'Pattern', 'Block']])
+      endfor
+      for vectors in [32, 33, 129]
+        call s:Example([block . ' {', ' load { W tab; ' . repeat('V { p=HL; } ', vectors) . '}',
+              \ ' LoopData { V { p=HH; } }', '}', 'Pattern p { Stop; }'],
+              \ [[1, 'W', 'Statement'], [1, 'HL', 'Data'], [2, 'LoopData', 'Name'],
+              \  [2, 'HH', 'Data'], [4, 'Pattern', 'Block']])
+      endfor
+      call s:Example([block . ' {',
+            \ ' load { W tp1; /* } */ V { si=' . repeat('H', 64) . '; } }',
+            \ ' LoopData { V { p=LH; } }', '}', 'Pattern p { Stop; }'],
+            \ [[1, '/*', 'BlockComment'], [1, 'HH', 'Data'], [2, 'LoopData', 'Name'],
+            \  [2, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+      call s:Example([block . ' {', ' load { // setup', ' W tp1; // table',
+            \ ' Shift {', ' V { si=#; } // data', ' }', ' }', '}', 'Pattern p { Stop; }'],
+            \ [[1, '{', 'Delimiter'], [1, 'setup', 'LineComment'], [2, 'table', 'LineComment'],
+            \  [3, '{', 'Delimiter'], [4, '#', 'Substitution'], [4, 'data', 'LineComment'],
+            \  [5, '}', 'Delimiter'], [6, '}', 'Delimiter'], [8, 'Pattern', 'Block']])
+      call s:Example([block . ' {', ' load {', ' Ann {* } *}',
+            \ ' ANN {* TESSENT_PRAGMA procedure -type "foo" *}', ' W tp1;',
+            \ ' V { si=' . repeat('H', 64) . '; } }', ' LoopData { V { p=%; } }',
+            \ '}', 'Pattern p { Stop; }'],
+            \ [[2, 'Ann', 'Statement'], [2, '}', 'Annotation'], [3, 'ANN', 'Statement'],
+            \  [3, 'procedure', 'PragmaKind'], [3, '-type', 'PragmaOption'],
+            \  [4, 'W', 'Statement'], [5, 'HH', 'Data'], [6, 'LoopData', 'Name'],
+            \  [6, '%', 'Substitution'], [8, 'Pattern', 'Block']])
+      call s:Example([block . ' {', ' load { W tp1; /* }', ' V { dummy=1; } } */',
+            \ ' LoopData { V { p=HL; } }', ' }', '}', 'Pattern p { Stop; }'],
+            \ [[2, 'dummy', 'BlockComment'], [3, 'LoopData', 'Block'], [3, 'HL', 'Data'],
+            \  [6, 'Pattern', 'Block']])
+      for verb in ['Call', 'Macro']
+        call s:Example([block . ' {', ' load {', ' W tp1;', ' ' . verb . ' lib.more."setup";',
+              \ ' V { p=' . repeat('H', 64) . '; } }', ' LoopData { V { p=LH; } }', '}'],
+              \ [[3, verb, 'Statement'], [3, 'setup', 'String'], [4, 'HH', 'Data'],
+              \  [5, 'LoopData', 'Name'], [5, 'LH', 'Data']])
+      endfor
       setlocal syntax=stil
       call s:Example([block . ' lib."' . repeat('d', 64) . '" {',
             \ ' Fixed { W tp1; V { si=#; } }', ' LoopData { V { so=%; } }',
@@ -1139,6 +1181,21 @@ for g:stil_version in [1999, 2023]
             \ 'Pattern pat { V { x=H; } }', 'Stop;'],
             \ [[1, 'Shift', 'Statement'], [2, 'Pattern', 'Block'], [3, 'Stop', 'Statement']])
       for shift in g:stil_version == 2023 ? ['Shift', 'ShiftMultiple'] : ['Shift']
+        call s:Example([block . ' {', ' load {', ' W tp;', ' ' . shift . ' {',
+              \ ' V { "si"=#; }', ' V { "so}"=' . repeat('H', 64) . '; } } }',
+              \ ' LoopData { V { p=LH; } }', '}'],
+              \ [[4, 'si', 'String'], [4, '#', 'Substitution'], [5, 'so}', 'String'],
+              \  [5, 'HH', 'Data'], [6, 'LoopData', 'Name'], [6, 'LH', 'Data']])
+        call s:Example([block . ' {', ' load { W tp1; ' . shift . ' { '
+              \ . repeat('V { p=HL; } ', 129) . '} }', ' LoopData { V { p=HH; } }', '}'],
+              \ [[1, shift, 'Statement'], [1, 'HL', 'Data'], [2, 'LoopData', 'Name']])
+        setlocal syntax=stil
+        call s:Example([block . ' {', ' load {', ' W tp1;', ' ' . shift . ' {',
+              \ ' v1: V { clk=P; }', ' V { si=' . repeat('#', 64) . '; } } }',
+              \ ' LoopData { V { p=LH; } }', '}', 'Pattern p { Stop; }'],
+              \ [[2, 'W', 'Statement'], [3, shift, 'Statement'], [4, 'v1', 'Label'],
+              \  [4, 'P;', 'Data'], [5, '#', 'Substitution'], [6, 'LoopData', 'Name'],
+              \  [6, 'LH', 'Data'], [8, 'Pattern', 'Block']])
         call s:Example([block . ' {', ' load {', shift . ' { V { x=' . repeat('L', 64) . '; } }',
               \ ' Fixed { p=H; }', ' }', ' LoopData { V { p=LH; } }', '}', 'Pattern p { Stop; }'],
               \ [[2, shift, 'Statement'], [2, 'LL', 'Data'], [3, 'Fixed', 'Statement'],

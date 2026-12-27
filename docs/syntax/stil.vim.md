@@ -89,6 +89,18 @@ Keep nested blocks separate from the outer body. The same three braces
 can end a vector and two loops or a vector, a shift and a routine. The
 outer end checks the previous opener before leaving the routine.
 
+For a complete multiline body, `stilRoutineSpan` starts at the routine
+brace and uses `keepend` to stop at the matched close. It accepts up to
+16 items. A shift split across lines can have up to 32 flat steps.
+Single-line shifts and routines use `s:RepeatBatches` to process up
+to 128 steps at a time. Both paths share `s:item`. Table selections and
+standalone Call and Macro statements reuse the same dotted name rule.
+Block comments and annotations must close on the line where they begin.
+Incomplete matches, loops and more complex statements fall
+back to the nested regions. Keep `stilRoutineBrace` local to the display
+rules. Adding braces to `stilDelimiter` would affect all uses of
+`@stilNames`.
+
 `s:BatchRows` matches up to 32 complete lines in declarations, Spec,
 Selector, termination overrides, scan lists, waveform mappings, event
 lists and short routines. Each row must be safe to
