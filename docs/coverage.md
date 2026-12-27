@@ -352,11 +352,14 @@ vector workloads and jumps stayed within 2% of the baseline.
 |---|---|---|
 | Define values by Category or by Variable | 1999 §19.1 pp. 94–95 and 2023 §19.2 pp. 103–104 | Fixed a hidden closing brace after Min, Typ and Max. A following UserKeywords list retains its include color after a complete row. |
 | Select Min, Typ, Max or Meas | 1999 §§19.1–19.2 pp. 94–96 and 2023 §§19.2–19.3 pp. 103–105 | Checked the field colors and identifiers such as Fixed and ScanEnable across a 32-line boundary. |
-| Reference a Selector in PatternExec | 1999 §16 p. 81 and 2023 §16 pp. 88–89 | Fixed recovery at a new block header after a long Selector name or body. A subsequent Pattern keeps Tessent ANN, IddqTestPoint and vector data distinct. |
+| Reference a Selector in PatternExec | 1999 §16.1 p. 81 and 2023 §16.2 p. 88 | Fixed recovery after a long Selector definition or a reference with a hidden semicolon. The following Selector and Timing retain block colors. A subsequent Pattern keeps Tessent ANN, IddqTestPoint and vector data distinct. |
 
-In each editor, 63,876 visible positions across both modes and column
+In each editor, 66,900 visible positions across both modes and column
 limits 0, 26, 48 and 3000 matched unlimited replay at `b9b856a`. Cases
 included multiline names, comments, annotations and split expressions.
+Across those limits each editor also passed 451 token checks per edition
+on the published examples (1999 pp. 96–97 and 2023 pp. 104–105), with
+normalized quotes and a PatternExec reference based on the figures.
 The vocabulary, Siemens example and pragma checks above passed again.
 
 The [benchmark setup](codex-handoff.md#benchmark-reference) used Vim 9.2
@@ -367,21 +370,22 @@ process wall s / peak KiB for 13 alternating pairs, 15 for vectors and jumps.
 
 | Workload | b9b856a | Updated |
 |---|---:|---:|
-| `delay = '2ns';` | 46.04 / 0.06 / 12508 | 9.46 / 0.02 / 12616 |
-| `delay { Min '1ns'; Typ '2ns'; Max '3ns'; }` | 187.47 / 0.20 / 12636 | 28.01 / 0.04 / 12684 |
-| `delay Max; clk Typ; pin Meas;` | 39.41 / 0.05 / 12460 | 22.47 / 0.03 / 12504 |
-| `delay = 'clk / 2'; /* note */` | 93.85 / 0.10 / 12544 | 12.02 / 0.02 / 12752 |
-| `delay = 'clk /* note */ / 2';` | 126.19 / 0.14 / 12652 | 13.44 / 0.03 / 12624 |
-| `delay = 'clk / 2 /* note */';` | 97.86 / 0.11 / 12636 | 107.38 / 0.12 / 12720 |
-| 20,000 vectors | 72.67 / 0.09 / 13564 | 73.89 / 0.09 / 13696 |
-| 20,000 wrapped vectors | 96.18 / 0.11 / 15248 | 95.85 / 0.11 / 15324 |
-| 3,000 event rows | 9.81 / 0.02 / 12676 | 10.12 / 0.02 / 12696 |
-| 100 vector jumps | 9.12 / 0.02 / 13580 | 9.76 / 0.02 / 13724 |
+| `delay = '2ns';` | 44.95 / 0.05 / 12508 | 10.28 / 0.02 / 12564 |
+| `delay { Min '1ns'; Typ '2ns'; Max '3ns'; }` | 172.92 / 0.18 / 12740 | 30.90 / 0.04 / 12668 |
+| `delay Max; clk Typ; pin Meas;` | 39.43 / 0.05 / 12476 | 22.98 / 0.03 / 12496 |
+| `delay = 'clk / 2'; /* note */` | 91.40 / 0.10 / 12700 | 11.42 / 0.02 / 12640 |
+| `delay = 'clk /* note */ / 2';` | 103.71 / 0.11 / 12620 | 10.60 / 0.02 / 12668 |
+| `delay = 'clk / 2 /* note */';` | 94.14 / 0.10 / 12660 | 11.14 / 0.02 / 12624 |
+| `delay = 'clk / 2 / 3 /* note */';` | 107.20 / 0.12 / 12732 | 118.60 / 0.13 / 12744 |
+| 20,000 vectors | 65.57 / 0.08 / 13588 | 62.79 / 0.07 / 13628 |
+| 20,000 wrapped vectors | 95.65 / 0.11 / 15212 | 99.01 / 0.11 / 15364 |
+| 3,000 event rows | 9.90 / 0.02 / 12688 | 10.62 / 0.02 / 12656 |
+| 100 vector jumps | 10.45 / 0.02 / 13556 | 9.68 / 0.02 / 13772 |
 
-Complete entries took 43–89% less replay time. A comment after division
-inside the expression required contextual matching and took 10% longer.
-Jumps took 7% longer. Other controls stayed within 4%. Peak RSS changed
-by at most 208 KiB. The matcher reads no additional files.
+Batched entries took 42–90% less replay time. A comment after two divisions
+required contextual matching and took 11% longer. Event rows took 7% longer,
+jumps took 7% less time and vectors stayed within 5%. Peak RSS changed
+by at most 216 KiB. The matcher reads no additional files.
 
 ### Examples from the local guides
 

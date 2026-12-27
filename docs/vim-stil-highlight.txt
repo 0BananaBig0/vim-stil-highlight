@@ -159,8 +159,8 @@ buffer at the cost of slower jumps, use >
     :syntax sync fromstart
 <
 Very long lines respect 'synmaxcol'. For Base Hex, Base Dec, ScanCells,
-ScanMasterClock and ScanSlaveClock, Vim checks the preceding line for a
-hidden semicolon. It also checks for the closing brace of a Tessent
+ScanMasterClock, ScanSlaveClock and Selector references, Vim checks the
+preceding line for a hidden semicolon. It also checks for the closing brace of a Tessent
 ScanCellType or ScanCells block. A complete Ann or ANN annotation can
 follow the hidden delimiter on the same line.
 On a wrapped vector, Vim checks the preceding line for a closing brace
@@ -174,8 +174,8 @@ statements beyond the limit can still interfere with recovery.
 
 After a hidden closing brace in Signals, SignalGroups, PatList, Spec or
 Selector, Vim can resume at a new block header. In declaration lists,
-a named reference such as SignalGroups pins;
-can also restore context if the previous line contains the hidden brace.
+a named reference such as SignalGroups pins; can also restore context
+if the previous line contains the hidden brace.
 Vim replays up to 32 complete lines at a time in Signals, PatList,
 Spec, Selector, Waveforms, Procedures and MacroDefs. This includes dotted
 names, simple signal attributes, spec assignments, Min/Typ/Max blocks,

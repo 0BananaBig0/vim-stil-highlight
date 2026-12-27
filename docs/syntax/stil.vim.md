@@ -78,9 +78,10 @@ changing the patterns.
 
 `stilSpecBody` and `stilSpecFields` share the clause 19 token rules.
 The greedy match accepts up to 32 assignments, limit blocks or selections
-per line. Inside each expression it can skip one closed string, annotation
-or block comment before division. The remaining comment check avoids
-one regex stack entry per division. More complex rows use the nested
+per line. Inside each expression it can skip two strings, annotations,
+block comments or division signs in any combination. A single check for
+comment openers handles any remaining divisions without stacking a regex
+match per operator. More complex rows use the nested
 regions. A new declaration header can end a stale header or body when
 Vim misses a brace beyond `synmaxcol`.
 

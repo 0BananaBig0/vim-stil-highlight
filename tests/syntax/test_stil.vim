@@ -969,6 +969,10 @@ for g:stil_version in [1999, 2023]
             \  [2, 'Pattern p', 'Block'], [2, 'Pattern:0', 'Annotation'],
             \  [2, 'IddqTestPoint', 'Statement'], [3, 'H;', 'Data']])
     endfor
+    call s:Example(['PatternExec main {', ' Selector "' . repeat('x', 60) . '";',
+          \ ' Selector ' . repeat('y', 60) . ';', ' Timing fast;', '}'],
+          \ [[1, 'xxx', 'String'], [2, 'Selector', 'Block'], [2, 'yyy', 'Name'],
+          \  [3, 'Timing', 'Block'], [3, 'fast', 'Name']])
     call s:Example(['Spec s { Category slow {'] + repeat(["  delay = '2ns';"], 31)
           \ + ["  Fixed { Min '200ns'; Typ '300ns'; Max '400ns'; }",
           \    '  chip."x}" = ''delay.Typ + 1ns''; // note', '  /*', 'Pattern p {', '  */',
@@ -990,6 +994,10 @@ for g:stil_version in [1999, 2023]
     " A match per division exhausts maxmempattern on generated expressions.
     call s:Example(['Spec { Category fast {', " delay = 'a" . repeat('/b', 10000) . "';",
           \ '} }', 'Stop;'], [[1, '/', 'Operator'], [3, 'Stop', 'Statement']])
+    call s:Example(['Spec { Category fast {', " delay = 'clk / 2 /* divided clock */" . repeat(' ', 48) . "';",
+          \ " offset = 'clk // not closed';", " + 2ns';", '} }', 'Pattern p { V { a=H; } }'],
+          \ [[1, 'divided', 'BlockComment'], [2, 'not closed', 'LineComment'],
+          \  [3, '2ns', 'Unit'], [5, 'Pattern', 'Block'], [5, 'H;', 'Data']])
   endfor
 endfor
 let &l:synmaxcol = saved_limit
