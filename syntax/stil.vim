@@ -113,9 +113,10 @@ endfunction
 let s:padding = '\%(\s*\)\@>' . s:RepeatBatches('\%(/\*.\{-}\*/\s*\)\@>')
 " A list or vector terminator may be hidden beyond synmaxcol. Inspect
 " the preceding line, skipping quoted names, annotations and comments.
+let s:protected = '"[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/'
 function! s:HiddenTerminator(separator) abort
   let chunk = '\%([^{"/' . a:separator . ']*\)\@>'
-  let part = '\%("[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/\|/[*/]\@!'
+  let part = '\%(' . s:protected . '\|/[*/]\@!'
         \ . '\|\%<' . &l:synmaxcol . 'c' . a:separator . '\)'
   let prefix = '\%(\s*\*/\)\=' . chunk . s:RepeatBatches(part . chunk)
   " A multiline annotation can end on this line without its opening {*.
@@ -130,8 +131,8 @@ if &l:synmaxcol
   let s:hiddenBrace = s:HiddenTerminator('}')
   " A stray */ or *} after a candidate means it may still be inside
   " a comment or annotation that started on a previous line.
-  let s:plain = '\%([^*/"]*\)\@>'
-  let s:lineEnd = s:plain . s:RepeatBatches('\%("[^"]*"\|/\*.\{-}\*/\)' . s:plain)
+  let s:plain = '\%([^*/"{]*\)\@>'
+  let s:lineEnd = s:plain . s:RepeatBatches('\%(' . s:protected . '\)' . s:plain)
         \ . '\%(//.*\)\=\n\)\@<=~'
   let s:listEnd = ' end=~\%#=1^' . s:HiddenTerminator(';') . s:lineEnd
   let s:cellEnd = ' end=~\%#=1^' . s:hiddenBrace . s:lineEnd

@@ -255,6 +255,7 @@ rows, which took 8.4% longer. Wrapped vectors took 3.5% longer in this run.
 | End a Base Hex or Dec mapping at its semicolon | 1999 §§14.1, 15.1, pp. 75, 77 and 2023 §§14.2, 15.2, pp. 82, 85 | Fixed the next attribute, pin or group when the semicolon is past the column limit. A semicolon inside a comment leaves the mapping open. |
 | End a signal's attributes before the next pin | 1999 §14.1, p. 75 and 2023 §14.2, p. 82 | Fixed a split declaration starting with a name such as ScanEnable after a complete flat row with a hidden closing brace. |
 | End a ScanCellType definition before the next cell or chain | Tessent scan fixtures and STARC SSTAG 6.20, PDF p. 143 | Fixed a hidden closing brace. Braces in quoted pins and comments leave CellOut visible. This is an extension check. |
+| Recognize a complete annotation after a hidden delimiter | 1999 §13, p. 74 and 2023 §13, p. 81 for Ann, Tessent fixtures for ANN | Fixed the next Alignment property or ScanChain block after an annotation on the same line as the hidden delimiter. |
 
 In Vim and gVim 9.2, local probes checked all 115 and 125 reserved-word
 entries in the respective editions, 168 token positions per mode in the
@@ -280,18 +281,18 @@ Cells show median replay ms / process wall s / peak KiB.
 
 | Workload | 7e03d7d | Updated |
 |---|---:|---:|
-| `pin In { DefaultState U; }` | 780.10 / 0.79 / 14204 | 67.70 / 0.09 / 13924 |
-| `pin In { Base Hex 01; Alignment LSB; }` | 1149.47 / 1.16 / 14148 | 146.55 / 0.16 / 14100 |
-| `ScanCellType ff { CellIn SI; CellOut ! Q; }` | 1053.64 / 1.07 / 14588 | 1029.70 / 1.04 / 14696 |
-| `pin In;` | 49.91 / 0.07 / 13420 | 51.70 / 0.07 / 13404 |
-| 20,000 plain vectors | 71.56 / 0.08 / 13552 | 74.03 / 0.09 / 13624 |
-| 20,000 wrapped vectors | 108.13 / 0.13 / 15176 | 112.95 / 0.13 / 15340 |
-| 3,000 waveform rows | 40.27 / 0.05 / 12544 | 41.17 / 0.05 / 12648 |
-| 100 vector jumps | 9.76 / 0.02 / 13524 | 9.71 / 0.02 / 13696 |
+| `pin In { DefaultState U; }` | 726.11 / 0.74 / 14192 | 62.50 / 0.08 / 14080 |
+| `pin In { Base Hex 01; Alignment LSB; }` | 994.48 / 1.01 / 14072 | 122.89 / 0.14 / 14024 |
+| `ScanCellType ff { CellIn SI; CellOut ! Q; }` | 924.27 / 0.94 / 14536 | 932.65 / 0.95 / 14628 |
+| `pin In;` | 45.96 / 0.06 / 13388 | 46.47 / 0.06 / 13360 |
+| 20,000 plain vectors | 60.47 / 0.07 / 13576 | 60.28 / 0.07 / 13656 |
+| 20,000 wrapped vectors | 93.89 / 0.11 / 15212 | 94.21 / 0.11 / 15288 |
+| 3,000 waveform rows | 36.75 / 0.05 / 12560 | 36.45 / 0.05 / 12632 |
+| 100 vector jumps | 9.02 / 0.02 / 13568 | 9.20 / 0.02 / 13640 |
 
-The two attribute workloads took 91% and 87% less replay time. Plain
-declarations, vectors and waveforms took 2–5% longer in the repeated run.
-Short timings varied between runs, especially for wrapped vectors.
+The two attribute workloads took 91% and 88% less replay time. The other
+listed workloads changed by at most 2% in this run. Short timings varied
+between runs, especially for wrapped vectors.
 
 ### Examples from the local guides
 

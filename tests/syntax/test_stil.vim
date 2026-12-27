@@ -884,6 +884,8 @@ for g:stil_version in [1999, 2023]
             \ ' Alignment MSB; }', ' bus = pin { ' . mapping . '/* ; */ ; }',
             \ ' IddqTestPoint = pin;', '}'],
             \ [[2, 'Alignment', 'Property'], [4, 'IddqTestPoint', 'Name']])
+      call s:Example(['Signals {', ' p In { ' . mapping . '; Ann {* note *}',
+            \ ' Alignment MSB; }', '}'], [[2, 'Alignment', 'Property']])
     endfor
     call s:Example(['PatternBurst suite {' . repeat(' ', 48) . 'PatList {',
           \ ' "entry' . repeat('x', 64) . '"; } }', 'Timing fast { }'],
@@ -943,6 +945,8 @@ for g:stil_version in [1999, 2023]
     setlocal syntax=stil
     " Tessent cell fields must stop at the closing brace, even off screen.
     let cell = ' ScanCellType ff { CellIn SI;' . repeat(' ', 56)
+    call s:Example(['ScanStructures {', cell . ' CellOut Q; } ANN {* Pattern:0 *}',
+          \ ' ScanChain c { ScanLength 2; }', '}'], [[2, 'ScanChain', 'Block']])
     call s:Example(['ScanStructures {', cell . ' CellOut ! Q; }',
           \ ' ScanCellType latch { CellIn "a' . repeat('x', 56) . '}"; /* } */',
           \ ' CellOut ! Q; ' . repeat(' ', 56) . '} // end',

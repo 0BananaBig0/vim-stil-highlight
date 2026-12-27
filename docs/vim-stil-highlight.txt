@@ -161,7 +161,8 @@ buffer at the cost of slower jumps, use >
 Very long lines respect 'synmaxcol'. For Base Hex, Base Dec, ScanCells,
 ScanMasterClock and ScanSlaveClock, Vim checks the preceding line for a
 hidden semicolon. It also checks for the closing brace of a Tessent
-ScanCellType or ScanCells block.
+ScanCellType or ScanCells block. A complete Ann or ANN annotation can
+follow the hidden delimiter on the same line.
 On a wrapped vector, Vim checks the preceding line for a closing brace
 beyond this limit, including after timed or multi-bit data. That brace
 can be followed by a table selection, Stop, IDDQTestPoint or
