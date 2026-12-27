@@ -1264,6 +1264,53 @@ for g:stil_version in [1999, 2023]
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
     call s:Example(['V {', ' clk=P;', 'si=' . repeat('0', 80) . '; } /* end } */',
           \ 'Stop;'], [[3, 'Stop', 'Statement']])
+    " Clause 22 statements can follow the hidden end of argument data.
+    call s:Example(repeat(['Call setup;', ' Macro lib."load" { si=01HX; }'], 8)
+          \ + ['Call lib', ' .Fixed { si=LH; }', 'Macro lib /* target */ .load { clk=P; }',
+          \    'Call reset', ' { si=HL; }', 'Macro do_reset; // done', 'Stop;'],
+          \ [[0, 'Call', 'Statement'], [14, 'setup', 'Name'], [15, 'Macro', 'Statement'],
+          \  [15, 'load', 'String'], [15, '01HX', 'Data'], [16, 'lib', 'Name'],
+          \  [17, '.', 'Delimiter'], [17, 'Fixed', 'Name'], [17, 'LH', 'Data'],
+          \  [18, 'target', 'BlockComment'], [18, 'P;', 'Data'], [20, 'HL', 'Data'],
+          \  [21, 'done', 'LineComment'], [22, 'Stop', 'Statement']])
+    call s:Example(['Call lib.load { si=1; /* note */ clk=P; }', 'Macro reset',
+          \ ' { @10 pin=DU; }', 'Call load {', ' bus { ' . repeat('H', 60) . '; } ANN {* note *}',
+          \ ' next=HL; }', 'Stop;'],
+          \ [[0, 'note', 'BlockComment'], [0, 'P;', 'Data'], [1, 'Macro', 'Statement'],
+          \  [2, '{', 'Delimiter'], [2, 'DU', 'Event'], [4, 'HH', 'Data'],
+          \  [5, 'next', 'Name'], [5, 'HL', 'Data'], [6, 'Stop', 'Statement']])
+    call s:Example(['Call lib."' . repeat('x', 64) . '" {',
+          \ ' si=01HX;', ' clk=P; }', 'Macro ' . repeat('a', 62) . ' {',
+          \ ' @5 pin=DU;', ' other[-2..1]=HL; }', 'V { x=H; }'],
+          \ [[0, 'lib', 'Name'], [0, '.', 'Delimiter'], [0, 'xxx', 'String'],
+          \  [1, '01HX', 'Data'], [2, 'P;', 'Data'], [3, 'aaa', 'Name'],
+          \  [4, 'DU', 'Event'], [5, '-', 'Operator'], [5, '..', 'Operator'],
+          \  [5, 'HL', 'Data'], [6, 'V', 'Statement']])
+    call s:Example(['Macro top.' . repeat('m', 64) . ' /* start */ {',
+          \ ' ANN {* Pattern:0 *}', ' "bus"=\r2 LL; }',
+          \ 'Call "x' . repeat('x', 64) . '{";', 'Goto done;', 'done: Stop;'],
+          \ [[1, 'ANN', 'Statement'], [1, 'Pattern:0', 'Annotation'], [2, '\r2', 'Flag'],
+          \  [2, 'LL', 'Data'], [4, 'Goto', 'Statement'], [5, 'done', 'Label']])
+    let trailers = ['Goto done;', 'Call setup;', 'Macro lib."reset}"; // note',
+          \ 'W lib /* table */ . /* group */ fast;', 'Call lib /* path */ .foo;', 'BreakPoint;',
+          \ 'ScanChain /* chain */ scan;', 'Ann {* note } *}', 'ANN /* note */ {* Pattern:0 *}']
+    if g:stil_version == 1999
+      call extend(trailers, ['IDDQ TestPoint;', 'IDDQ /* measurement */ TestPoint;'])
+    else
+      call extend(trailers, ['FreeRunningClockStart clk;', 'FreeRunningClockStop lib.clk;',
+            \ 'FreeRunningClockStart clk[0];', "FreeRunningClockStop 'clk1 + clk2';"])
+    endif
+    for tail in trailers
+      setlocal syntax=stil
+      call s:Example(['Call load {', ' clk=P;', ' si=' . repeat('H', 80) . '; } ' . tail,
+            \ ' IddqTestPoint;', 'done: V { x=H; }'],
+            \ [[2, 'HH', 'Data'], [3, 'IddqTestPoint', 'Statement'], [4, 'done', 'Label'],
+            \  [4, 'V', 'Statement'], [4, 'H;', 'Data']])
+      call s:Example(['Macro lib.reset {', ' clk=P;', ' @10 { p=' . repeat('DU', 36) . '; } } ' . tail,
+            \ ' Call Fixed { si=LH; }', ' Stop;'],
+            \ [[2, 'DU', 'Event'], [3, 'Call', 'Statement'], [3, 'Fixed', 'Name'],
+            \  [3, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+    endfor
     for tail in ['W fast;', 'WaveformTable lib."a}b"; // end', 'IddqTestPoint;', 'Stop;',
           \ 'W fast; // /*', '// /*']
       setlocal syntax=stil
@@ -2136,6 +2183,10 @@ endfor
 " Label lookahead must not retry every suffix of a long domain.
 enew!
 setlocal synmaxcol=48 syntax=stil
+call s:Example(['Call load {', ' clk=P;', ' si=' . repeat('x', 80) . '; } Call lib.'
+      \ . repeat('x.', 10000) . 'last;', 'Stop;'], [[3, 'Stop', 'Statement']])
+call s:Example(['Macro ' . repeat('a . /*x*/ ', 2000) . 'load', ' { si=LH; }', 'Stop;'],
+      \ [[1, 'LH', 'Data'], [2, 'Stop', 'Statement']])
 call s:Example(['PatternBurst b {', ' Procedures lib.' . repeat('a.', 10000) . 'b;',
       \ ' ScanStructures other;', ' PatList { p; }', '}', 'Pattern p { chip.first: V { x=H; } }'],
       \ [[1, 'lib', 'Name'], [2, 'ScanStructures', 'Block'], [5, 'chip', 'Label'],

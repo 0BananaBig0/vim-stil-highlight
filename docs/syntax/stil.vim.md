@@ -68,6 +68,19 @@ off screen. `stilFlatContents` handles visible tokens. Complex rows use
 the general vector rules. A change affecting both paths needs examples
 for each, including the token after the vector.
 
+`stilCallRows` starts at the target after Call or Macro. It groups up
+to 16 complete calls. The first dot and opening brace can each start
+a new line. `stilCallFields` restores the visible target and argument
+roles one line at a time. Leave split argument lists to the vector
+regions. `stilCallBody` starts at a visible target when the opening
+brace is hidden. It shares `@stilVectorTokens` with `stilVector` so
+ordinary vectors never search for procedure names.
+
+The hidden closing brace check accepts one trailing statement or
+annotation. Keep the next-pin guard separate so closing a multi-bit
+value does not end its parent. Check both editions after changing the
+pattern. Vim limits the number of counted groups in each regex.
+
 `s:BatchRows` matches up to 32 complete lines in declarations, Spec,
 Selector, termination overrides, scan lists, waveform mappings, event
 lists and short routines. Each row must be safe to
