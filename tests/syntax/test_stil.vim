@@ -872,6 +872,11 @@ for g:stil_version in [1999, 2023]
     call s:Example(['Signals {', ' p In { DefaultState U; ' . repeat(' ', 56) . '}',
           \ ' Variables In;', ' ScanCellType Out;', '}'],
           \ [[2, 'Variables', 'Name'], [3, 'ScanCellType', 'Name']])
+    " A qualified pin can start after an attribute block with a hidden end.
+    call s:Example(['Signals {', ' p In { DefaultState U; /* high */' . repeat(' ', 56) . '}',
+          \ ' top."a}".ScanEnable In;', ' chip.data[7..0] Out;', '}', 'Timing { }'],
+          \ [[2, 'a}', 'String'], [2, 'ScanEnable', 'Name'], [2, 'In', 'Type'],
+          \  [3, '..', 'Operator'], [3, 'Out', 'Type'], [5, 'Timing', 'Block']])
     " IEEE 14 and 15. Only a real semicolon ends a Base mapping.
     for base in ['Hex', 'Dec']
       let mapping = 'Base ' . base . ' LH' . repeat(' ', 56)
@@ -904,6 +909,9 @@ for g:stil_version in [1999, 2023]
           \ [[1, 'SignalGroups', 'Block'], [2, 'Procedures', 'Block'],
           \  [3, 'Start', 'Statement'], [4, 'IddqTestPoint', 'Name']])
     " Check both sides of a batch boundary and fallback to nested syntax.
+    " Dense qualified names must not exhaust 'maxmempattern' during replay.
+    call s:Example(['Signals {'] + repeat([repeat('foo.x In; ', 32)], 32) + ['}', 'Stop;'],
+          \ [[33, '}', 'Delimiter'], [32, 'x', 'Name'], [34, 'Stop', 'Statement']])
     call s:Example(['Signals {'] + repeat([' pin In { DefaultState U; }'], 31)
           \ + [' "p}"[3..0] InOut { Base Hex LH; } clk In; // tail',
           \    ' q Out { ScanOut 4; ' . repeat(' ', 56) . '}',
@@ -934,6 +942,48 @@ for g:stil_version in [1999, 2023]
             \ '}', 'Timing { }'], [[0, 'FreeRunningClock', 'Property'], [1, 'D;', 'Event'],
             \ [2, 'SignalGroups', 'Block'], [3, 'ScanClock', 'Property'], [5, 'Timing', 'Block']])
     endif
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
+" Complete waveform definitions must release the next pin even when both
+" closing braces are beyond the column limit.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    " Long pin names must fall back without trying every split as a waveform name.
+    call s:Example(['Waveforms {', repeat('a', 4000), " { HL { '0ns' H/L; } }",
+          \ repeat('b', 128) . " { 01 { '0ns' D/U; /*event*/ '5ns' U/D; } }", '}', 'Stop;'],
+          \ [[2, 'HL', 'WaveformChar'], [3, 'bbb', 'Name'], [5, 'Stop', 'Statement']])
+    call s:Example(['Waveforms {'] + repeat([" pin { 01 { '0ns' D/U; '40ns' Z/Z; '60ns' D/U; } }"], 32)
+          \ + [' "other}" { HL { ''10ns'' H/L; } }', ' split { 01 {', " '0ns' D/U;",
+          \    ' } }', '}', 'Pattern pat { V { pin=H; } }'],
+          \ [[1, '01', 'WaveformChar'], [32, 'D/U', 'Event'], [33, 'other}', 'String'],
+          \  [33, 'HL', 'WaveformChar'], [33, 'H/L', 'Event'], [34, '01', 'WaveformChar'],
+          \  [35, '0ns', 'Unit'], [38, 'Pattern', 'Block'], [38, 'H;', 'Data']])
+    call s:Example(['Waveforms {',
+          \ " pin shape { 01 { '0ns' D/U; } Z { '12ns' ForceOff; } } // done",
+          \ " next { HL { '5ns' H/L; } }",
+          \ " split { 01 { '1ns' D/U; // '2ns' D/U; } }", " '4ns' U/D; } }", '}'],
+          \ [[1, 'shape', 'Name'], [1, 'Z', 'WaveformChar'], [2, 'HL', 'WaveformChar'],
+          \  [3, '2ns', 'LineComment'], [4, 'U/D', 'Event']])
+    call s:Example(['Waveforms { pin { 01 {'] + repeat([" '0ns' D/U; '5ns' L/H;"], 33)
+          \ + [" '6ns' D/ // gap", ' U;', '} } }', 'Stop;'],
+          \ [[1, 'D/U', 'Event'], [32, '5ns', 'Unit'], [33, 'H;', 'Event'],
+          \  [34, 'gap', 'LineComment'], [35, 'U;', 'Event'], [37, 'Stop', 'Statement']])
+    for block in ['Procedures', 'MacroDefs']
+      call s:Example([block . ' {', ' Fixed { V { si=H; } // }', ' V { io=L; }', ' }',
+            \ ' IddqTestPoint { V { pin=1; } }', '}', 'Pattern pat { V { pin=0; } }'],
+            \ [[1, '//', 'LineComment'], [2, 'L;', 'Data'], [4, 'Iddq', 'Name'],
+            \  [6, 'Pattern', 'Block']])
+      call s:Example([block . ' {', ' Fixed { V { si=#; }' . repeat(' ', 56) . '}',
+            \ '}', 'Pattern pat { ANN {* Pattern:0 *} IddqTestPoint;',
+            \ ' V { pin=H; } }', 'Stop;'],
+            \ [[1, 'Fixed', 'Name'], [1, 'V', 'Statement'], [1, '#', 'Substitution'],
+            \  [3, 'Pattern', 'Block'], [3, 'ANN', 'Statement'], [3, 'Iddq', 'Statement'],
+            \  [4, 'H;', 'Data'], [5, 'Stop', 'Statement']])
+    endfor
   endfor
 endfor
 let &l:synmaxcol = saved_limit

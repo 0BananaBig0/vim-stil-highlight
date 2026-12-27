@@ -175,10 +175,12 @@ statements beyond the limit can still interfere with recovery.
 After a hidden closing brace in Signals, SignalGroups or PatList, Vim can
 resume at a new block header. A named reference such as SignalGroups pins;
 can also restore context if the previous line contains the hidden brace.
-Signals and PatList rows that fit on complete lines are replayed in greedy
-runs of up to 32 rows. This includes simple signal attributes such as
-DefaultState and Base. Nested blocks, block comments and split declarations
-use the contextual matches.
+Vim replays up to 32 complete lines at a time in Signals, PatList,
+Waveforms, Procedures and MacroDefs. This includes dotted names, simple
+signal attributes, numeric timing rows and single-line routines made of
+vectors and conditions. Split declarations, block comments and more complex
+statements use the contextual matches. Hidden braces in those forms can
+still affect the following lines.
 The rules for recovering hidden boundaries read 'synmaxcol' when syntax
 loads. After changing the limit, run :setlocal syntax=stil in that buffer.
 
