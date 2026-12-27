@@ -387,6 +387,56 @@ required contextual matching and took 11% longer. Event rows took 7% longer,
 jumps took 7% less time and vectors stayed within 5%. Peak RSS changed
 by at most 216 KiB. The matcher reads no additional files.
 
+### PatternBurst and scan lists
+
+| Rule | Evidence | Result in both modes |
+|---|---|---|
+| Resolve a domain reference at burst or PatList entry level | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Fixed ScanStructures after a hidden semicolon on SignalGroups, MacroDefs or Procedures. A semicolon in a quoted name leaves the reference open. |
+| Override termination for a signal or expression | 1999 §17.1 p. 82 and 2023 §17.2 p. 90 | Fixed PatList after a hidden brace and termination values after a long quoted operand. Checked all four constants, signed indices, comments and a split expression. |
+| End the IEEE cell list at a semicolon | 1999 §§20.1–2 pp. 98–99 and 2023 §§20.2–3 pp. 106–107 | Kept inversion marks and the next scan property. Included dotted and indexed names in fast replay. |
+| End a braced cell list at its closing brace | Tessent fixtures and STARC SSTAG 6.20 PDF p. 143 | Fixed the second cell type when the opening brace is hidden. Tests combine Ann and ANN before the brace. This combination is a plugin check and vendor acceptance remains unverified. |
+
+Vim and gVim each passed 230 token checks per edition across column limits
+0, 26, 48 and 3000 on the published PatternExec, PatternBurst and scan
+examples (1999 pp. 81, 83, 99 and 2023 pp. 89, 91, 107). In each editor
+48,654 visible positions matched unlimited replay at `d645241` across
+both modes. Another 294 checks per editor covered delimiters near and
+beyond the column limit. The vocabulary, Siemens example and pragma
+probes also passed. With `maxmempattern=256`, 33 lines of 32 inverted
+typed cells previously triggered E363. Committing each line independently
+keeps that workload within the same budget.
+
+Vim 9.2 patches 1–1514 on CPU 4, using the [handoff setup](codex-handoff.md#benchmark-reference)
+and the [scan workloads](#scan-lists-against-8f59796). Use 20,000 scan
+rows except for the block comment case. For the last four STIL snippets
+use 3,000 rows with one leading space inside PatternBurst, within
+Termination for the three overrides. Close the blocks with a PatList
+and query a separate `Stop;`. Cells show median replay ms / process
+wall s / peak KiB over 11 alternating pairs, 13 for plain vectors and jumps.
+
+| Workload | d645241 | Updated |
+|---|---:|---:|
+| `chip.ff[-1] ! chip.q[7..0]` | 130.59 / 0.15 / 14028 | 56.07 / 0.07 / 14152 |
+| `foo bar ! baz` | 48.01 / 0.06 / 13416 | 45.60 / 0.06 / 13400 |
+| `"a" "b" ! "c"` | 58.63 / 0.07 / 13384 | 55.07 / 0.07 / 13408 |
+| `"a" CT1; // note` | 51.46 / 0.06 / 13436 | 51.19 / 0.06 / 13480 |
+| `! "a" CT1; "b" CT2; "c" CT3;` | 68.58 / 0.08 / 14100 | 67.84 / 0.08 / 14192 |
+| 3,000 rows of `"a" CT1; /* note */` | 33.51 / 0.04 / 12440 | 32.50 / 0.04 / 12488 |
+| `pin TerminateHigh; chip.ctl TerminateOff;` | 21.42 / 0.03 / 12364 | 13.19 / 0.02 / 12580 |
+| `'pin[0..3] + ctrl' TerminateOff;` | 76.94 / 0.09 / 12780 | 17.83 / 0.03 / 12540 |
+| `pin /* note */ TerminateHigh;` | 25.16 / 0.03 / 12484 | 9.60 / 0.02 / 12644 |
+| `Procedures lib.base;` | 44.29 / 0.05 / 12368 | 46.60 / 0.06 / 12396 |
+| 20,000 vectors | 61.23 / 0.07 / 13588 | 61.72 / 0.07 / 13660 |
+| 20,000 wrapped vectors | 100.14 / 0.12 / 15180 | 102.85 / 0.12 / 15380 |
+| 3,000 event rows | 10.85 / 0.02 / 12584 | 10.38 / 0.02 / 12636 |
+| 100 vector jumps | 10.37 / 0.02 / 13560 | 9.76 / 0.02 / 13708 |
+| 100 scan jumps | 8.15 / 0.02 / 13388 | 8.38 / 0.02 / 13384 |
+
+Indexed cells took 57% less replay time and overrides took 38–77% less.
+Procedure references took 5% longer, scan jumps and wrapped vectors
+about 3% longer. Peak RSS increased by at most 216 KiB. No additional
+files are read during highlighting.
+
 ### Examples from the local guides
 
 The Siemens STILVerify v2023.4 manual shows `stest.stil` starting with

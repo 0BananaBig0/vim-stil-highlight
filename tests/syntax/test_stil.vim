@@ -946,6 +946,46 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Clause 17 allows the same references and overrides in a burst and
+" on an individual PatList entry.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    for domain in ['SignalGroups', 'MacroDefs', 'Procedures']
+      call s:Example(['PatternBurst b {', ' ' . domain . ' "' . repeat('x', 60) . '";',
+            \ ' ScanStructures scan;', ' PatList { run {', '  ' . domain . ' ' . repeat('y', 60) . ';',
+            \ '  ScanStructures other;', '  Start where;', ' } }', '}'],
+            \ [[1, domain, 'Block'], [1, 'xxx', 'String'], [2, 'ScanStructures', 'Block'],
+            \  [3, 'PatList', 'Block'], [4, 'yyy', 'Name'], [5, 'ScanStructures', 'Block'],
+            \  [6, 'Start', 'Statement']])
+      call s:Example(['PatternBurst b {', ' ' . domain . ' "' . repeat('x', 60) . ';"',
+            \ '  . ScanEnable;', ' ScanStructures scan;', ' PatList { p; }', '}'],
+            \ [[2, 'ScanEnable', 'Name'], [3, 'ScanStructures', 'Block']])
+    endfor
+    call s:Example(['PatternBurst b {',
+          \ ' Termination { ScanEnable TerminateHigh; chip.other TerminateOff; }',
+          \ ' PatList { run {', '  Termination {', '   "pin' . repeat('x', 48) . '}" TerminateOff;',
+          \ '   Fixed TerminateLow; /* ' . repeat(' ', 48) . '} */',
+          \ '   ctl TerminateHigh;' . repeat(' ', 48) . '} ANN {* note *}',
+          \ ' }', ' IddqTestPoint;', ' } }', 'Pattern p { IddqTestPoint; V { a=L; } }'],
+          \ [[1, 'ScanEnable', 'Name'], [1, 'TerminateHigh', 'Constant'], [2, 'PatList', 'Block'],
+          \  [4, 'pin', 'String'], [5, 'Fixed', 'Name'], [5, 'TerminateLow', 'Constant'],
+          \  [6, 'TerminateHigh', 'Constant'], [8, 'IddqTestPoint', 'Name'],
+          \  [10, 'IddqTestPoint', 'Statement'], [10, 'L;', 'Data']])
+    call s:Example(['PatternBurst b {', ' Termination {']
+          \ + repeat(['  pin[-2..4] TerminateLow; chip.ctl TerminateHigh;'], 31)
+          \ + ['  ''pin[0..3] + "x}' . repeat('a', 48) . '"'' TerminateOff;',
+          \    '  ScanEnable /* pin */ TerminateUnknown; // done',
+          \    "  'pin + // open", "    ctrl' TerminateOff;", ' }', ' PatList { p; }', '}'],
+          \ [[2, '-', 'Operator'], [32, '..', 'Operator'], [32, 'TerminateLow', 'Constant'],
+          \  [33, 'x}', 'String'], [34, 'ScanEnable', 'Name'], [34, 'pin', 'BlockComment'],
+          \  [34, 'TerminateUnknown', 'Constant'], [34, 'done', 'LineComment'],
+          \  [35, 'open', 'LineComment'], [36, 'TerminateOff', 'Constant'], [38, 'PatList', 'Block']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Clause 19 permits either ordering. A hidden brace must not turn the
 " following block or its Tessent statements into specification names.
 for g:stil_version in [1999, 2023]
@@ -1049,6 +1089,31 @@ for g:stil_version in [1999, 2023]
   for limit in [48, 0]
     let &l:synmaxcol = limit
     setlocal syntax=stil
+    " A dense batch must fit a reduced regex budget without changing it.
+    let saved_memory = &maxmempattern
+    set maxmempattern=256
+    try
+      call s:Example(['ScanCells {'] + repeat([repeat(' ! "a" CT1;', 32)], 33)
+            \ + [' "end}" IddqTestPoint; /* note */', '} ScanOut so;'],
+            \ [[1, '!', 'Operator'], [32, 'CT1', 'Name'], [33, 'a"', 'String'],
+            \  [34, 'Iddq', 'Name'], [35, 'ScanOut', 'Property']])
+    finally
+      let &maxmempattern = saved_memory
+    endtry
+    call s:Example(['ScanCells'] + repeat([' chip.ff[-1] ! chip.q[7..0] // note'], 33)
+          \ + [' "a;}" ! ScanEnable;', 'ScanOut so;'],
+          \ [[1, '-', 'Operator'], [31, '!', 'Operator'], [32, '..', 'Operator'],
+          \  [33, 'note', 'LineComment'], [34, 'ScanEnable', 'Name'], [35, 'ScanOut', 'Property']])
+    call s:Example(['ScanCells /* records */' . repeat(' ', 48) . '{',
+          \ ' "a" CT1;', ' "b" IddqTestPoint;', ' } ScanOut so;',
+          \ 'ScanCells /* names */ "a" "b";', 'ScanIn si;'],
+          \ [[0, 'ScanCells', 'Property'], [0, 'records', 'BlockComment'],
+          \  [2, 'IddqTestPoint', 'Name'], [3, 'ScanOut', 'Property'],
+          \  [4, 'names', 'BlockComment'], [5, 'ScanIn', 'Property']])
+    call s:Example(['ScanCells ANN {* note *} // list', ' Ann {* two *} {',
+          \ ' "a" CT1;', ' "b" IddqTestPoint;', ' } ScanOut so;'],
+          \ [[0, 'ANN', 'Statement'], [0, 'note', 'Annotation'], [1, 'Ann', 'Statement'],
+          \  [3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
     " Tessent cell fields must stop at the closing brace, even off screen.
     let cell = ' ScanCellType ff { CellIn SI;' . repeat(' ', 56)
     call s:Example(['ScanStructures {', cell . ' CellOut Q; } ANN {* Pattern:0 *}',
