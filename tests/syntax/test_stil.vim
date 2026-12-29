@@ -1195,6 +1195,53 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Spec boundaries can fall beyond synmaxcol at all three nesting levels.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    call s:Example(['Selector mode' . gap . '{', ' Fixed Max;', ' ScanEnable Typ;', '}',
+          \ 'PatternExec main { Selector mode; Category slow;', ' Timing t; }'],
+          \ [[0, 'mode', 'Name'], [1, 'Max', 'Property'], [2, 'ScanEnable', 'Name'],
+          \  [2, 'Typ', 'Property'], [3, '}', 'Delimiter'], [4, 'mode', 'Name'],
+          \  [4, 'slow', 'Name'], [5, 'Timing', 'Block']])
+    call s:Example(['Spec m' . gap . '{', ' Variable Fixed {', " slow = '1ns';", ' }', '}'],
+          \ [[1, 'Variable', 'Property'], [1, 'Fixed', 'Name'], [2, '1ns', 'Unit'],
+          \  [3, '}', 'Delimiter'], [4, '}', 'Delimiter']])
+    call s:Example(['Spec {', ' Category "a}b" /* { */' . gap . '{', ' Fixed' . gap . '{',
+          \ " Min '1ns';", " Typ '2ns';", " Max '3ns';", ' }', ' }', ' Category fast {',
+          \ " ScanEnable = '2ns';", ' }', '}'],
+          \ [[1, 'a}b', 'String'], [1, '/*', 'BlockComment'], [2, 'Fixed', 'Name'],
+          \  [3, 'Min', 'Property'], [4, 'Typ', 'Property'], [5, '3ns', 'Unit'],
+          \  [6, '}', 'Delimiter'], [7, '}', 'Delimiter'], [8, '{', 'Delimiter'],
+          \  [9, 'ScanEnable', 'Name'], [11, '}', 'Delimiter']])
+    call s:Example(['Selector mode {', ' chip.Fixed Meas; /* } */' . gap . '}',
+          \ 'ANN {* TESSENT_PRAGMA variable x *}', 'UserKeywords aux;'],
+          \ [[1, 'Meas', 'Property'], [2, 'variable', 'PragmaKind'], [3, 'UserKeywords', 'Include']])
+    call s:Example(['Spec m { Category slow {', " Fixed { Min '1ns';" . gap . '}',
+          \ " ScanEnable = '2ns';" . gap . '} }', 'UserKeywords aux;'],
+          \ [[1, 'Min', 'Property'], [2, 'ScanEnable', 'Name'], [3, 'UserKeywords', 'Include']])
+    call s:Example(['Selector "long' . gap . 'name" {', ' Fixed Min;', ' ScanEnable Meas;', '}',
+          \ 'IddqTestPoint;'], [[0, 'long', 'String'], [1, 'Min', 'Property'],
+          \ [2, 'ScanEnable', 'Name'], [3, '}', 'Delimiter'], [4, 'IddqTestPoint', 'Statement']])
+    call s:Example(['Selector "long' . gap . 'name" { ANN {* note *}', ' ScanEnable', ' Max;',
+          \ ' Fixed Meas;' . gap . '}', ' // after', 'IddqTestPoint;'],
+          \ [[1, 'ScanEnable', 'Name'], [2, 'Max', 'Property'], [3, 'Meas', 'Property'],
+          \ [4, 'after', 'LineComment'], [5, 'IddqTestPoint', 'Statement']])
+    call s:Example(['Selector s /* a */' . gap . '{ /* split', ' comment */ ScanEnable Typ;',
+          \ ' Fixed Max;' . gap . '}', 'IddqTestPoint;'], [[0, '/*', 'BlockComment'],
+          \ [1, 'comment', 'BlockComment'], [1, 'ScanEnable', 'Name'], [2, 'Max', 'Property'],
+          \ [3, 'IddqTestPoint', 'Statement']])
+    call s:Example(['Spec { Variable v {', " slow = '1ns';" . gap . '}',
+          \ ' Variable w {', " fast = '2ns';" . gap . '} }', 'Environment context { }'],
+          \ [[2, 'Variable', 'Property'], [2, '{', 'Delimiter'], [3, '2ns', 'Unit'],
+          \ [4, 'Environment', 'Block']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Waveform inheritance has distinct operands at pin and character level.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
