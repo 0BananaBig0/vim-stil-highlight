@@ -1330,6 +1330,12 @@ for g:stil_version in [1999, 2023]
           \ " + 3ns';", ' } }', 'Stop;'],
           \ [[1, '/*', 'BlockComment'], [1, "a'b", 'String'], [1, '//', 'LineComment'],
           \  [2, '3ns', 'Unit'], [4, 'Stop', 'Statement']])
+    for value in ['"' . repeat('t', 64) . "' // x\"",
+          \ 'clk /* "' . repeat('t', 64) . "' // x */"]
+      call s:Example(['Spec { Category slow {', " x = 'delay +", value,
+            \ " + 3ns';", " y = '4ns';", ' } }', 'Stop;'],
+            \ [[3, '3ns', 'Unit'], [4, '4ns', 'Unit'], [6, 'Stop', 'Statement']])
+    endfor
     for [opening, closing] in [['/*', '*/'], ['"', '"']]
       let operand = opening ==# '/*' ? ' clk' : ''
       call s:Example(['Spec { Category slow {', " x = 'delay + " . opening,

@@ -827,9 +827,12 @@ if &l:synmaxcol
   let s:prefix = '\%(' . s:run . s:RepeatBatches('[*/]/\@!' . s:run) . '\%("\|\*/\)\)\='
   let s:plain = '\%([^*/"{]*\)\@>'
   let s:after = s:plain . s:RepeatBatches('\%(' . s:protected . '\|/[*/]\@!\|\*/\@!\)' . s:plain)
-  let s:timeEnd = ' end=~\%#=1^\%(^' . s:prefix . s:timeTerms . '\%>' . &l:synmaxcol . 'c'''
+  " Prefer complete tokens over a possible split name. Otherwise a
+  " literal // in a quoted name can hide its closing quote.
+  let s:continued = '\%(' . s:timeTerms . '\%($\|//\)\)\@!'
+  let s:timeEnd = ' end=~\%#=1^\%(^' . s:continued . s:prefix . s:timeTerms . '\%>' . &l:synmaxcol . 'c'''
         \ . s:after . '\%(//.*\)\=\n\)\@<=~'
-  unlet s:run s:prefix s:plain s:after
+  unlet s:run s:prefix s:plain s:after s:continued
 endif
 execute "syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/" . s:timeEnd . s:exprEnd
       \ . ' contains=@stilExprTokens nextgroup=@stilEvent skipwhite skipnl skipempty'

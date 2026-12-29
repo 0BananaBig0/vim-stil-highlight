@@ -29,38 +29,37 @@ assignment or continuation and the next pattern statement at limit 48.
 | Split quoted names and block comments | 48 | 34 | 0 |
 
 Both editors handled runs of 10,000 divisions, comments, quoted operands
-and mixed divisions and comments at `maxmempattern=256` KiB. Recovery
+and mixed divisions and comments at `maxmempattern=256` KiB. A literal
+`//` inside a name or block comment leaves the continuation open. Recovery
 uses one preceding line. Multiple unfinished statements past the column
 limit or a fragment that could also be the end of a comment can remain
 ambiguous. The [suite](../tests/syntax/test_stil.vim) checks token roles
 independently of the width comparisons.
 
-Vim 9.2 median replay milliseconds across nine alternating pairs.
+Vim 9.2 median replay milliseconds across nine alternating pairs on CPU 4.
 The Spec cases repeat `delay = '…';` 3,000 times in one category.
 The remaining cases use the [vector and timing workloads](#timed-data-and-pattern-boundaries-against-36e2065).
 
 | Workload | 081c8fa | Updated |
 |---|---:|---:|
-| Spec with `2ns` | 13.56 | 10.96 |
-| Spec with `clk/2 + 1ns` | 13.99 | 14.02 |
-| Spec with `min("clk'fast", "period") /* scale */ / 2 + 1ns` | 394.33 | 19.25 |
-| 20,000 vectors | 93.22 | 90.55 |
-| 20,000 wrapped vectors | 139.21 | 141.29 |
-| 3,000 waveform rows | 15.50 | 13.48 |
-| 3,000 single-line definitions | 24.42 | 21.01 |
-| 3,000 timed subwaveform rows | 12.44 | 13.26 |
-| 1,000 timed calls | 175.00 | 178.43 |
-| 3,000 offset rows | 9.42 | 13.00 |
-| 100 vector jumps | 12.73 | 13.69 |
-| 100 signal jumps | 13.55 | 13.40 |
-| 100 typed cell jumps | 12.15 | 10.67 |
-| 100 indexed cell jumps | 14.45 | 14.21 |
+| Spec with `2ns` | 12.59 | 12.35 |
+| Spec with `clk/2 + 1ns` | 14.06 | 12.79 |
+| Spec with `min("clk'fast", "period") /* scale */ / 2 + 1ns` | 370.75 | 19.46 |
+| 20,000 vectors | 79.93 | 76.37 |
+| 20,000 wrapped vectors | 133.47 | 135.78 |
+| 3,000 waveform rows | 12.46 | 13.47 |
+| 3,000 single-line definitions | 19.82 | 22.32 |
+| 3,000 timed subwaveform rows | 13.43 | 12.53 |
+| 1,000 timed calls | 172.81 | 169.38 |
+| 3,000 offset rows | 9.49 | 9.02 |
+| 100 vector jumps | 13.49 | 12.28 |
+| 100 signal jumps | 12.13 | 12.17 |
+| 100 typed cell jumps | 9.98 | 10.74 |
+| 100 indexed cell jumps | 14.28 | 13.71 |
 
-Median wall time fell from 1.08 to 0.70 seconds and median peak RSS
-from 16,608 to 16,232 KiB. Only the mixed Spec case showed a large
-speedup. Offset timings varied. An isolated repeat on CPU 4 using
-the median of 11 replays per process over nine alternating pairs gave
-9.99 and 10.20 ms respectively.
+Median wall time fell from 1.01 to 0.65 seconds. Median peak RSS was
+16,600 and 16,592 KiB respectively. The mixed Spec case was 19× faster.
+Wrapped vectors and single-line definitions took about 2–3 ms longer.
 
 ## Timed data and pattern boundaries against 36e2065
 

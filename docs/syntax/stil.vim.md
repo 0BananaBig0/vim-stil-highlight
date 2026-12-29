@@ -175,9 +175,10 @@ For a complete expression, `s:quoted` checks the same tokens from the
 opening apostrophe for both the start and the end. This protects an
 apostrophe inside a name or comment even when the real end is beyond
 `synmaxcol`. For a continuation, `s:timeEnd` looks for a hidden closing
-apostrophe on the preceding line. The line can begin inside a name or
-comment. Scan forward to the first closing double quote or `*/` and
-check that the suffix has no unmatched terminator. Avoid a lookbehind
+apostrophe on the preceding line. Prefer complete names and comments so
+a literal `//` inside one cannot hide the closing delimiter. If the line
+begins inside a name or comment, scan forward to the closing double quote
+or `*/` and check the suffix for unmatched terminators. Avoid a lookbehind
 at every slash in a long division chain. A new declaration header can
 also end a stale header or body if Vim missed a closing brace.
 
