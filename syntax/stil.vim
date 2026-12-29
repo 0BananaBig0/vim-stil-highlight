@@ -16,7 +16,7 @@ syntax keyword stilBlock PatternExec Pattern PatternBurst Timing ScanStructures
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilInclude Include IfNeed
 syntax keyword stilType In Out InOut Supply Pseudo
-syntax keyword stilProperty Title Date Source Base Alignment DataBitCount
+syntax keyword stilProperty Title Date Source Alignment DataBitCount
       \ ScanLength ScanOutLength ScanInversion InheritWaveform
 " Avoid searching for labels and unrelated statements inside a known time value.
 syntax keyword stilProperty Period TimeUnit containedin=stilClockList,stilClockFields,stilClockLine
@@ -258,11 +258,15 @@ unlet s:fragment
 let s:clockItem = '\h\w*\>\s*\%(' . s:expression . '\|\h\w*\s*\)\=;'
 let s:fields = '{\s*\%(' . s:clockItem . '\s*\)\{1,5}}'
 let s:clock = '{\s*FreeRunningClock\s*' . s:fields . '\s*}'
+" Flat attributes may contain comments with apparent closing braces.
+let s:words = '\%([A-Za-z0-9_; \t]*\)\@>'
+let s:attributes = '{' . s:words . s:RepeatBatches(s:comment . s:words) . '}'
+unlet s:words
 syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
 execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:declarationEnd . s:semiEnd . s:patEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
 let s:line = '\%(' . s:comment . '\|' . s:entry . '\%(;\|' . s:direction
-      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\|' . s:clock . '\)\|' . s:comments . '{\*\@!' . s:patBody . '}\)\s*\)\{1,32}'
+      \ . '\%(;\|' . s:attributes . '\|' . s:clock . '\)\|' . s:comments . '{\*\@!' . s:patBody . '}\)\s*\)\{1,32}'
 call s:BatchRows('stilDeclaration', s:line, '@stilDeclarationTokens,stilAttributes')
 unlet s:line s:direction s:patEnd s:patBody s:inner s:literal s:patPrefix s:patSuffix
 " A split domain name or comment can hide the reference terminator.
@@ -297,9 +301,9 @@ if &l:synmaxcol
         \ . '\%([A-Za-z0-9_; \t]*;\s*\)\=' . s:comments . '\%(//.*\)\=\n\)\@<=~'
 endif
 let s:clock = '{\s*FreeRunning\s*' . s:fields . '\s*}'
-let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|{[A-Za-z0-9_; \t]*}\|' . s:clock . '\)\s*\)\{1,32}'
+let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|' . s:attributes . '\|' . s:clock . '\)\s*\)\{1,32}'
 call s:BatchRows('stilGroup', s:line, '@stilGroupTokens')
-unlet s:part s:terms s:value s:line s:clock
+unlet s:part s:terms s:value s:line s:clock s:attributes
 " FreeRunningClock can introduce another block inside signal attributes.
 execute 'syntax region stilAttributes contained transparent start=/{/' . s:attributeStart . ' end=/}/'
       \ . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP containedin=stilAttributes'
@@ -543,8 +547,8 @@ syntax keyword stilConstant contained containedin=stilIntegerFields Test
 syntax region stilSignalVariable contained transparent matchgroup=stilType start=/\<SignalVariable\>/
       \ matchgroup=NONE end=/;/ end=/\ze[{}]/ contains=@stilNames,stilOperator nextgroup=stilSignalFields
 syntax region stilSignalFields contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilBase,stilInitialData
-syntax keyword stilProperty contained containedin=stilSignalFields Base Alignment
+      \ contains=@stilNames,stilBase,stilBaseLead,stilInitialData
+syntax keyword stilProperty contained containedin=stilSignalFields Alignment
 syntax keyword stilConstant contained containedin=stilSignalFields MSB LSB
 syntax region stilInitialData contained transparent matchgroup=stilProperty start=/\<InitialValue\>/
       \ matchgroup=NONE end=/;/ end=/\ze}/ contains=@stilPayload
@@ -1338,6 +1342,35 @@ syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 " Adjacent block comments create false // candidates at each boundary.
 " Commit the first terminator of each comment and cap the regex stack.
 syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=stilTodo,@Spell
+
+" Start before the gap so a hidden radix still selects waveform characters.
+" Keep the terminator ahead of any following multiline comment or Ann.
+syntax keyword stilProperty Base containedin=stilSignalFields nextgroup=stilBaseMapping skipnl skipempty
+let s:base = s:boundedGap . '\%(Hex\|Dec\)\>' . s:boundedGap
+      \ . s:RepeatBatches('\%([A-Za-z0-9]\+\)\@>' . s:boundedGap) . ';'
+let s:baseTokens = '~ contains=stilRadix,stilBaseComment,stilBaseLine'
+execute 'syntax match stilBaseMapping contained transparent keepend ~\%#=1' . s:base . s:baseTokens
+if &l:synmaxcol
+  " A comment can hide Base itself. Check the previous byte before
+  " scanning the prefix and prefer this match over a standalone comment.
+  execute 'syntax match stilBaseLead transparent keepend ~\%#=1\%(^\|[;{]\@1<=\)\@='
+        \ . s:padding . '\<Base\>\%>' . &l:synmaxcol . 'c' . s:base . s:baseTokens . ',stilProperty'
+endif
+" A complete mapping with optional alignment needs no label or block searches.
+syntax cluster stilDeclarationTokens add=stilBaseAttributes
+syntax cluster stilGroupTokens add=stilBaseAttributes
+execute 'syntax match stilBaseAttributes contained transparent keepend ~\%#=1{\s*Base\>'
+      \ . s:base . '\_s*\%(Alignment\s\+\%(MSB\|LSB\)\s*;\s*\)\=}~'
+      \ . ' contains=stilProperty,stilConstant,stilBaseLead'
+unlet s:base s:baseTokens
+" Bound split comments separately so they cannot inherit the mapping's end.
+let s:baseComment = '\%(\s*/\*\_.\{-}\*/\)\@>'
+execute 'syntax match stilBaseComment contained transparent keepend ~\%#=1\%(\s\@1<!\)\@='
+      \ . s:baseComment . s:RepeatBatches(s:baseComment) . '~ contains=stilBlockComment'
+unlet s:baseComment
+syntax match stilBaseLine contained transparent keepend +\%#=1//.*+ contains=stilLineComment
+syntax region stilRadix contained transparent matchgroup=stilConstant start=/Hex/ start=/Dec/
+      \ matchgroup=NONE end=/;/ contains=stilWaveformChar,stilBaseComment,stilBaseLine
 
 " Match the extension declaration together. The version or either brace
 " may be beyond synmaxcol. Skip braces in comments, strings and Ann.

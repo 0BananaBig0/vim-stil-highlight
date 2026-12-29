@@ -1195,6 +1195,69 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" A Base mapping can cross the column limit before its radix or semicolon.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    for head in ['Signals { pin In { ', 'SignalGroups { group=pin { ']
+      for radix in ['Hex', 'Dec']
+        call s:Example([head . 'Base ' . radix . ' LH' . gap . '; /* split',
+              \ ' note */ Alignment MSB; } }'],
+              \ [[1, 'note', 'BlockComment'], [1, 'Alignment', 'Property'], [1, 'MSB', 'Constant']])
+        call s:Example([head . 'Base ' . gap . radix, ' Dec Hex; Alignment LSB; } }'],
+              \ [[1, 'Dec', 'WaveformChar'], [1, 'Hex', 'WaveformChar'], [1, 'LSB', 'Constant']])
+        call s:Example([head . 'Base ' . radix . '/* a */L/* b */', ' H; ScanIn; } }'],
+              \ [[0, '/* a', 'BlockComment'], [0, '/* b', 'BlockComment'], [1, 'H', 'WaveformChar']])
+        call s:Example([head . 'Base /* split', ' */' . gap . radix, ' L H; ScanIn; } }'],
+              \ [[1, '*/', 'BlockComment'], [2, 'L', 'WaveformChar'], [2, 'ScanIn', 'Property']])
+        call s:Example([head . gap . 'Base ' . radix, ' L H; ScanIn; } }'],
+              \ [[1, 'L', 'WaveformChar'], [1, 'ScanIn', 'Property']])
+        call s:Example([head[:-2] . '/*' . gap . '; */Base ' . radix, ' L H; ScanIn; } }'],
+              \ [[0, '/*', 'BlockComment'], [1, 'H', 'WaveformChar'], [1, 'ScanIn', 'Property']])
+        call s:Example([head . repeat(' ', 46 - len(head)) . 'Base ' . radix, ' L H; ScanIn; } }'],
+              \ [[0, 'Base', 'Property'], [1, 'H', 'WaveformChar'], [1, 'ScanIn', 'Property']])
+        call s:Example([head . 'Base ' . radix . ' L' . gap . '// ;', ' X; Alignment LSB; } }'],
+              \ [[1, 'X', 'WaveformChar'], [1, 'Alignment', 'Property']])
+        call s:Example([head . 'Base ' . radix . ' L' . gap . '/* ;', ' note */ H; ScanIn; } }'],
+              \ [[1, 'note', 'BlockComment'], [1, 'H', 'WaveformChar'], [1, 'ScanIn', 'Property']])
+        call s:Example([head . 'Base ' . radix . ' L' . gap . '/* ; */ /* split',
+              \ ' note */ H; Alignment MSB; } }'],
+              \ [[1, 'note', 'BlockComment'], [1, 'H', 'WaveformChar'], [1, 'Alignment', 'Property']])
+        for pad in [gap, ' /*' . gap . '; } */ ', ' /* gap */ ' . gap]
+          call s:Example([head . 'Base' . pad . radix . ' L', ' H X; Alignment MSB; } }'],
+                \ [[0, 'Base', 'Property'], [1, 'H', 'WaveformChar'], [1, 'X', 'WaveformChar'],
+                \  [1, 'Alignment', 'Property'], [1, 'MSB', 'Constant']])
+        endfor
+        for [before, after, role] in [['/* trailing', 'note */', 'BlockComment'],
+              \ ['ANN {* TESSENT_PRAGMA variable', 'note *}', 'Annotation']]
+          call s:Example([head . 'Base ' . radix . ' L /* ; */ H' . gap . '; ' . before,
+                \ ' ' . after . ' Alignment LSB; ScanIn; } }', 'Pattern p { Stop; }'],
+                \ [[0, radix, 'Constant'], [0, 'L ', 'WaveformChar'], [0, 'H' . gap, 'WaveformChar'],
+                \  [1, 'note', role], [1, 'Alignment', 'Property'], [1, 'LSB', 'Constant'],
+                \  [1, 'ScanIn', 'Property'], [2, 'Stop', 'Statement']])
+        endfor
+        call s:Example([head . 'Base ' . radix . ' L // ' . gap . ';',
+              \ ' H; ANN {* TESSENT_PRAGMA variable *}', ' Alignment MSB; } }'],
+              \ [[1, 'H;', 'WaveformChar'], [1, 'ANN', 'Statement'],
+              \  [1, 'variable', 'PragmaKind'], [2, 'MSB', 'Constant']])
+      endfor
+    endfor
+    call s:Example(['Signals { p In { Base Hex Ann; } }', 'V { p=\hLH F; q=\d01 9; }'],
+          \ [[0, 'Ann', 'WaveformChar'], [1, 'LH', 'WaveformChar'], [1, 'F;', 'Data'],
+          \  [1, '01', 'WaveformChar'], [1, '9;', 'Data']])
+    for [header, entry] in [['Signals {', ' p In '], ['SignalGroups {', ' g=p ']]
+      let row = entry . '{ Base Hex L /* ; } */ H; Alignment MSB; }'
+      call s:Example([header] + repeat([row], 33) + ['}', 'Pattern p { Stop; }'],
+            \ [[1, 'Hex', 'Constant'], [31, '/*', 'BlockComment'], [32, 'H;', 'WaveformChar'],
+            \  [33, 'Alignment', 'Property'], [35, 'Stop', 'Statement']])
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Clock fields end at their own brace, even before the next visible statement.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

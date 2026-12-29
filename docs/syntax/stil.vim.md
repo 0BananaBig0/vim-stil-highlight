@@ -288,8 +288,26 @@ opener. In `/**//**/` the two middle slashes belong to different block
 comments. Commit each closing delimiter before matching the next block
 and keep the single-comment region for multiline text.
 
-Base mappings, scan lists, nested includes and burst domain references
-share a check for hidden semicolons. For a multiline filename,
+After Base, `stilBaseMapping` matches the radix and the complete list
+through its semicolon. Start before the whitespace so a hidden Hex or
+Dec can still select waveform characters on the next line. The first
+radix starts `stilRadix`. Later occurrences of Hex and Dec are data.
+The enclosing match stops at the semicolon even when a multiline
+comment or annotation follows on the same line.
+
+When the end of Base itself is hidden, `stilBaseLead` checks the start
+of the line or the text after a brace or semicolon. Check this position
+before scanning comments. A deferred lookbehind retried long prefixes.
+Define the rule after the comment rules so a leading comment can be
+part of the match. `stilBaseComment` and `stilBaseLine` keep comment
+ends separate from the end of the mapping. Complete flat declarations
+with inline block comments can use the usual batches of up to 32 lines.
+For a block with only a mapping and optional Alignment,
+`stilBaseAttributes` skips searches for labels and other statements.
+A comment after the mapping uses the general attribute rules.
+
+The fallback `stilBase` region, scan lists, nested includes and burst
+domain references share a check for hidden semicolons. For a multiline filename,
 `s:includeEnd` also checks the remaining quoted segments and optional
 IfNeed clause after a closing quote. Ignore apparent terminators inside
 comments after Include, a dot or IfNeed. A line starting with a comment
