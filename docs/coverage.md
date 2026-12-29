@@ -7,6 +7,64 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Waveform inheritance and wrapped clauses against 3673424
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Pin and character inheritance | 1999 §§18.1, 18.3 pp. 84–85, 89–90 and 2023 §§18.2, 18.4 pp. 92–94, 98–99 | At pin level, the final segment of InheritWaveform names a waveform. Inside a character definition it selects one or more waveform characters. Match each complete reference through its semicolon. |
+| Opening a character definition | 1999 §§6.15, 18.1 pp. 64–65, 84–86 and 2023 §§6.16, 18.2 pp. 71, 92–95 | A brace beyond the column limit still opens an event list. Keep the character color for a list spelled InheritWaveform before a brace. |
+| Protected text | 1999 §§6.5, 6.8 pp. 58–59 and 2023 §§6.6, 6.9 pp. 65–66 | Quoted semicolons, split names and comments leave the reference intact. The next label or time keeps its own role. |
+| Annotations | 1999 §13 p. 74 and 2023 §13 p. 81, plus [Tessent forms](#tool-forms) | Preserve Ann and ANN between references, including a marker crossing the column limit. A suffix spelled Ann can still be a character list. |
+| Wrapped event lists and repeats | 1999 §18.1 pp. 84–86 and 2023 §18.2 pp. 92–95 | Batch simple pairs of lines ending the first line at a slash or repeat count. Preserve numeric event indices, repeated names and the substitution marker. |
+
+Vim and terminal gVim each compared 5,736 layouts per edition against
+unlimited highlighting at 3673424. The cases varied the lengths of
+gaps, position of comments, quoting, successive statements and the
+following event or block. At a limit of 48 the baseline differed on
+2,401 layouts per edition. The updated plugin matched the reference
+at both 48 and unlimited. These comparisons test visible token roles.
+
+At limits 0, 48 and 3000 each editor checked 96 combinations of
+timing clauses with all 12 Tessent pragma kinds per edition. These
+are plugin fixtures. Vendor acceptance is unverified. Another 61
+checks per setting covered batch boundaries and the following Stop.
+Stress cases with a 256 KiB regex budget included a 10,000-segment
+path, 10,000 comments, a 20,000-space gap and 129 inheritance rows.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs pinned to
+CPU 4. The inheritance and character cases use 1,000 entries and
+query the final entry and the following Stop with synchronization
+from the start. Hidden markers use a limit of 48 and other new cases
+use 3000. The remaining cases repeat the [timing continuation
+benchmarks](#timing-event-continuations-against-c8a72a4).
+
+| Workload | 3673424 | Updated |
+|---|---:|---:|
+| Pin inheritance | 17.90 | 14.48 |
+| Character inheritance | 49.69 | 16.06 |
+| Hidden inheritance semicolon | 119.74 | 163.38 |
+| Hidden character opener | 102.65 | 123.01 |
+| Complete character blocks | 4.22 | 4.44 |
+| Split after a visible slash | 186.84 | 33.32 |
+| Hidden repeat | 412.09 | 51.77 |
+| Hidden separator | 534.52 | 53.47 |
+| Two time clauses | 27.81 | 30.83 |
+| Two time clauses in SubWaveforms | 25.84 | 26.54 |
+| Trailing comment in Waveforms | 33.82 | 34.83 |
+| Trailing comment in SubWaveforms | 28.40 | 28.66 |
+| Dense rows with trailing comments | 13.33 | 15.17 |
+| 40 wrapped scan calls | 20.28 | 18.98 |
+| 20,000 vectors | 87.36 | 84.52 |
+| 20,000 wrapped vectors | 132.17 | 134.26 |
+| 3,000 waveform rows with repeats | 15.56 | 15.25 |
+| 100 vector jumps | 14.97 | 13.60 |
+
+Median process wall time was 2.01 s before and 1.02 s after. Median
+peak RSS was 16,108 and 15,928 KiB respectively. The two hidden
+inheritance boundaries cost more because the old plugin skipped
+required context. The new matches add no file reads or persistent
+per-line state. The 1,024-line synchronization window is unchanged.
+
 ## Timing event continuations against c8a72a4
 
 | Rule | Evidence (printed pages) | Result |

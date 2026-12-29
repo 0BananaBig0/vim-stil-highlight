@@ -41,7 +41,7 @@ syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,sti
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,@stilSpecContexts,stilClockList,stilClockFields,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
-syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
+syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable,stilWaveInherit,stilCharInherit
 " Once Ann is known, avoid searching the payload for labels and blocks.
 syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
       \ nextgroup=@stilAnnotations skipwhite skipnl skipempty
@@ -946,22 +946,37 @@ syntax cluster stilCharItems contains=stilWaveformChar,stilWaveInherit,stilEvent
 execute 'syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:mapEnd . ' contains=@stilCharItems,stilCharRows'
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
-" A character list can follow a hidden inheritance or event terminator.
+" A character list can follow a hidden event terminator.
 " Ignore annotation openers such as Ann {*.
 let s:eventEnd = s:mapEnd
 if &l:synmaxcol
   let s:eventEnd .= ' end=~^\ze\s*[A-Za-z0-9]\+' . s:gap . '{\*\@!~'
 endif
-execute 'syntax region stilWaveInherit contained transparent matchgroup=stilProperty'
-      \ . ' start=#\<InheritWaveform\>\ze' . s:gap . s:name . s:gap . ';# matchgroup=NONE end=#;#'
-      \ . s:eventEnd . ' contains=stilName,stilString,stilNumber,stilOperator,@stilTrivia'
+" Match complete inheritance clauses so a hidden semicolon cannot
+" swallow the next time or annotation. Keep the line break with the
+" next clause so the 33rd can start a new batch at column one.
+syntax match stilInheritKey contained transparent /\<InheritWaveform\>/ contains=stilProperty
+let s:lead = '~\%#=1\%(^\|[;{}/]\zs\|\<'
+let s:between = '\s*\%(A\%(nn\|NN\)\s*' . s:inlineNote . '\s*\)\='
+if &l:synmaxcol
+  " A character list can hide both its brace and the first keyword.
+  let s:lead .= '\|\>\s*\%>' . &l:synmaxcol . 'c{\*\@!'
+endif
+let s:lead .= '\)' . s:padding
+let s:inherit = 'InheritWaveform\>' . s:boundedGap
+let s:path = s:RepeatBatches(s:segment . s:boundedGap . '\.' . s:boundedGap)
+let s:tokens = '~ms=s,lc=1 contains=@stilNames,stilInheritKey,stilInheritQuote'
+for [s:group, s:operand, s:extra] in [['stilWaveInherit', s:target, ''],
+      \ ['stilCharInherit', s:path . '[A-Za-z0-9]\+', ',stilInheritedChar']]
+  let s:clause = '\%(\n\s*\)\=' . s:inherit . s:operand . s:boundedGap . ';'
+  execute 'syntax match ' . s:group . ' contained transparent ' . s:lead
+        \ . '\%(' . s:clause . s:between . '\)\{1,32}' . s:tokens . s:extra
+endfor
+unlet s:between s:lead s:inherit s:path s:tokens s:group s:operand s:extra s:clause
 " Inside a character block the inherited suffix can be a list, as in
 " wft1.bbus_aliases.lh (1999 §18.3 and 2023 §18.4). Keep the waveform name
 " in the outer InheritWaveform statement, even with the same spelling.
-execute 'syntax region stilCharInherit contained transparent matchgroup=stilProperty'
-      \ . ' start=/\<InheritWaveform\>/ matchgroup=NONE end=/;/'
-      \ . s:eventEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilInheritedChar,@stilTrivia'
-execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\+\ze'
+execute 'syntax match stilInheritedChar contained display transparent #\<[A-Za-z0-9]\+\ze'
       \ . s:gap . ';# contains=stilWaveformChar'
 syntax cluster stilSubwaveItems contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia
 execute 'syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -992,21 +1007,40 @@ if &l:synmaxcol
   unlet s:stamp s:space s:lead s:code s:codes s:slash s:operand
 endif
 unlet s:timeTerms
-execute 'syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:eventEnd . ' contains=@stilWaveItems,stilWaveRows,stilRepeatLead,stilEventLead'
 " Try complete time clauses first, including labels and relative times.
 " A comment can hide a semicolon. Leave trailing // to BatchRows.
-let s:time = '''\%([^;]*/[*/]\)\@![][a-zA-Z0-9_ \t.,@()+*/?:=!<>-]*''[][a-zA-Z0-9_ \t.\\#?/]*;'
+let s:stamp = '''\%([^;]*/[*/]\)\@![][a-zA-Z0-9_ \t.,@()+*/?:=!<>-]*'''
+let s:time = s:stamp . '[][a-zA-Z0-9_ \t.\\#?/]*;'
 let s:times = '\%(\s*\%(\h\w*\s*:\s*\)\=' . s:time . '\)\{1,32}\s*'
 call s:BatchRows('stilWave', s:times, '@stilWaveItems')
 " SubWaveforms defines event sequences. Only Waveforms can invoke them.
 syntax cluster stilSubwaveTokens contains=@stilNames,stilExpression,stilEvent,stilEventSlash,stilLabel
 call s:BatchRows('stilSubwaveEvent', s:times, '@stilSubwaveTokens')
+" Replay complete two-line clauses in batches. Restrict the split to
+" an unambiguous separator or repeat count, so each display line has
+" a single operand role. Leave comments between tokens to the regions.
+let s:stamp .= '\s*'
+let s:index = '\s*\%(\[\s*\d\+\s*\]\s*\)\=;\s*'
+call s:BatchRows('stilEventPair', s:stamp . '[A-Za-z?]\s*/\s*\n\s*[A-Za-z?]' . s:index, '@stilSubwaveTokens')
+call s:BatchRows('stilRepeatPair', s:stamp . '\\r\d\+\s*\n\s*' . s:substitute . '\s*\%(\[\s*#\s*\]\s*\)\=;\s*',
+      \ '@stilNames,stilWaveTime,stilFlag,stilSubstitution')
+unlet s:stamp s:index
 " Keep braces inside complete strings, annotations and comments inert.
 " Leave unfinished rows to the multiline regions.
 let s:plain = '\%([^{}"''/]*\)\@>'
 let s:token = '\%(' . s:expression . '\|"[^"]*"\|' . s:inlineNote . '\|' . s:comment . '\|/[*/]\@!\)'
 let s:body = s:plain . s:RepeatBatches(s:token . s:plain)
+let s:eventStart = ''
+if &l:synmaxcol
+  " If the brace is hidden, start at the character list. Leave complete
+  " blocks on the same line to the batch and ordinary character rules.
+  let s:eventStart = ' matchgroup=stilWaveformChar start=~\%#=1\<[a-zA-Z0-9]\+\>\ze' . s:boundedGap
+        \ . '\%>' . &l:synmaxcol . 'c{\*\@!\%(' . s:body . '}\)\@!~'
+endif
+execute 'syntax region stilEvents contained transparent' . s:eventStart
+      \ . ' matchgroup=stilDelimiter start=/{/ end=/}/'
+      \ . s:eventEnd . ' contains=@stilWaveItems,stilWaveRows,stilEventPairRows,stilRepeatPairRows,stilRepeatLead,stilEventLead'
+unlet s:eventStart
 " A long Duration expression can hide the opener of a multiline definition.
 " Require an unfinished body so a complete row never opens another region.
 let s:subwaveStart = ''
@@ -1420,6 +1454,8 @@ if &l:synmaxcol
   let s:hidden = s:HiddenTerminator('"', s:prior) . '[^"]*\n\)\@<='
   execute 'syntax region stilExtensionQuote contained transparent matchgroup=stilString'
         \ . ' start=~\%#=1^' . s:hidden . '\_[^"}]*\%("\|}[^"{]*"\ze' . s:fields . '}\)~ end=/\ze.\|$/'
+  execute 'syntax region stilInheritQuote contained transparent matchgroup=stilString'
+        \ . ' start=~\%#=1^\%(' . s:hidden . '\)\@=\_[^"]*"~ end=/\ze.\|$/'
   unlet s:prior s:hidden
 endif
 execute 'syntax match stilExtensions transparent ~\%#=1' . s:lead . s:version

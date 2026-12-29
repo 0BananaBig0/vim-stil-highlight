@@ -258,12 +258,23 @@ or `*/` and check the suffix for unmatched terminators. Avoid a lookbehind
 at every slash in a long division chain. A new declaration header can
 also end a stale header or body if Vim missed a closing brace.
 
-In timing definitions, `s:eventEnd` recognizes a new character list
-after an unfinished event or inheritance clause. Exclude the annotation
+In timing definitions, `s:eventStart` can open the event list at the
+waveform characters when the opening brace lies past the column limit.
+Check for a complete block on that line first. `s:eventEnd` recognizes
+a new character list after an unfinished event. Exclude the annotation
 opener `{*`. Two adjacent hidden braces can end both an event list and
 its pin mapping. Only `s:mapEnd` releases the pin at the next name.
 The outer `s:waveEnd` waits for a declaration header. This keeps a
 following pin in Waveforms. SubWaveforms can also end at Waveforms.
+
+Match up to 32 complete InheritWaveform statements together. At pin
+level `stilWaveInherit` expects a waveform name. Inside a character
+definition `stilCharInherit` uses `stilInheritedChar` for the final
+character list. The two matches include the semicolon, even when it
+falls beyond the column limit. An inline Ann or ANN may separate the
+statements. `stilInheritQuote` handles a quoted name whose opening
+quote was hidden. The newline belongs to the following statement so
+a new batch can start before its indentation.
 
 Inside SubWaveforms, `stilSubwaveEvents` checks the preceding line for a
 hidden opening brace followed by an unfinished event list. A hidden
@@ -283,6 +294,12 @@ The last slash selects an event, while a repeat selects a name.
 The lookahead limits this recovery to spellings that could take either
 role in the selected edition. Keep `stilLeadTime` active during replay
 so a quoted comment opener cannot affect the next statement.
+
+For two-line clauses, `stilEventPairRows` handles a single event code
+on each side of a slash and `stilRepeatPairRows` handles a repeat
+followed by a name that could also be an event. Match up to 32 pairs
+and color each line on display. Comments between the operands and
+more complex references still use the rules above.
 
 Timing replay can start at a pin mapping, a character block or an event
 line. Try up to 32 simple time clauses first, including labels and
