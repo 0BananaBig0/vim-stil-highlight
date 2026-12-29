@@ -7,6 +7,53 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timed offsets against b462594
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signal references and comments | 1999 §§6.5, 6.8, 6.14, pp. 58–59, 63 and 2023 §§6.6, 6.9, 6.15, pp. 65–66, 70 | Skip punctuation in quoted pins and comments when looking for an offset or pair boundary. |
+| Ordinary data | 1999 §21.1, pp. 100–101 and 2023 §21.2, pp. 108–109 | A completed timed pair releases the next ordinary pin even if the offset alone was visible. The next equals sign can wrap or precede a comment containing braces. |
+| Single timed pair | 1999 §21.3, p. 102 and 2023 §21.4, p. 110 | Recover a hidden @ before the time, pin or equals sign. An equals sign at column one still introduces events. |
+| Timed block | Same clauses | Keep the offset through multiple pairs. Release the inner block before the next offset or ordinary assignment. |
+| Annotations | 1999 §13, p. 74 and 2023 §13, p. 81, plus [Tessent examples](#tool-forms) | An intervening ANN can contain an apparent offset inside a pragma option. Only the offset outside the annotation starts events. |
+
+At `synmaxcol=48`, 64 of 150 split layouts differed from unlimited
+highlighting in each edition before the fix. All 150 now agree in Vim
+and terminal-mode gVim. Additional sweeps per editor and edition compared
+the continuation and following statement in 2,754 offset placements,
+1,296 semicolon placements, 600 layouts starting on the vector header
+and 108 layouts with intervening Tessent annotations. No mismatches.
+Each editor also passed 100 jumps through 100 split vectors at column
+limits 48 and 3000 in both editions. The same vector opener and offset
+inside an annotation, block comment or quoted signal kept its text role.
+For complete timed vectors, visible groups matched b462594 on 2,560
+lines per edition at both 48 and unlimited columns. With
+`maxmempattern=256` KiB, checks included 3,000 repeated pairs, blocks,
+comments, annotations or name segments and a 32,768-character payload.
+
+Vim 9.2 median replay times in milliseconds for nine alternating runs
+per revision on CPU 4. The [scan workloads](#scan-and-event-continuations-against-266fb3d)
+and [timed workloads](#timed-data-and-pattern-boundaries-against-36e2065)
+use the same sizes and role assertions. The timed call ends with a
+complete braced offset containing 80 events at a column limit of 48.
+
+| Workload | b462594 | Updated |
+|---|---:|---:|
+| 1,000 timed calls | 147.94 | 58.26 |
+| 3,000 offset rows | 8.68 | 9.09 |
+| 20,000 vectors | 71.08 | 69.37 |
+| 20,000 wrapped vectors | 115.07 | 112.28 |
+| Hidden operator, 512 characters per row | 107.56 | 93.41 |
+| 3,000 waveform rows | 11.52 | 11.99 |
+| 100 vector jumps | 12.18 | 11.78 |
+
+Median wall time for the combined workloads fell from 0.70 to 0.60
+seconds and median peak RSS from 16,604 to 16,496 KiB. The complete
+timed call workload was 2.5× faster. Offset and waveform rows took
+about 0.4–0.5 ms longer. Split or complex offsets still use the individual
+syntax regions. The editor's column and synchronization limits still
+apply.
+
 ## Scan and event continuations against 266fb3d
 
 | Rule | Evidence (printed pages) | Result |

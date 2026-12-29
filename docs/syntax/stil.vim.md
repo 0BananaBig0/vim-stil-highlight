@@ -111,7 +111,9 @@ inner pairs. More deeply nested parentheses crossing the column limit
 can remain ambiguous.
 
 After a hidden brace, `s:recover` releases timed and multi-bit data
-when a new assignment follows. A second block can continue on the next
+when a new assignment follows. It accepts a pin alone before a wrapped
+equals sign and ignores braces inside comments on either side.
+A second block can continue on the next
 line. The enclosing vector uses `s:closed` to skip text terminated by a
 semicolon, closing brace or annotation end. The `s:inner` check keeps
 the vector open when a line starts and ends just one nested block.
@@ -127,8 +129,22 @@ regex stack usage even with thousands of comments.
 `stilTimedRows` groups up to 32 complete lines of simple offset data.
 One line can carry a single assignment or up to 32 assignments in braces.
 The display rule includes `stilTimed` and trailing line comments.
+The flat vector rule accepts one final complete offset using the same
+grammar. For a braced offset it must find both the inner and outer
+closing braces. This avoids replaying each hidden end separately.
+
 For split rows, ordinary and timed assignments share `s:assignmentEnd`
 to detect a new pin or offset after a hidden semicolon.
+`s:pairEnd` also releases a visible offset whose assignment finished
+past the limit. While looking for a new offset, `s:priorOffset` skips
+an earlier timed block through its closing brace. Stopping at the first
+semicolon would lose the remaining pairs in that block.
+
+`s:Resume` checks the preceding line before looking across up to 1,024
+empty lines. Its region starts at column one. The first character keeps
+its usual color and the previous pair's hidden terminator cannot also
+end this region. Define `stilTimed` after `stilAssignment` to give a
+column-one equals sign after a hidden offset the correct role.
 Define `stilTimedTail` after `stilTail` so a wrapped event list
 following a hidden `@20 io=` takes precedence over ordinary data.
 `stilTimedWrap` restores the block around an event list when Vim misses
@@ -307,6 +323,11 @@ or an entry sharing a line with PatList or an annotation. `s:patEnd` checks for
 the list's own closing brace. Commit leading comments before testing
 the first word. Otherwise a comment before Termination can hide its
 role and two closing braces can end the list one level too early.
+
+When a vector opener is alone on its line, a timed assignment or
+timed block immediately below can confirm a restart. Check for a
+closing comment, annotation or quoted signal after the timed row so
+an embedded example does not change the enclosing highlight.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
