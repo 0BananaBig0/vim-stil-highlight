@@ -957,12 +957,17 @@ endif
 " next clause so the 33rd can start a new batch at column one.
 syntax match stilInheritKey contained transparent /\<InheritWaveform\>/ contains=stilProperty
 let s:lead = '~\%#=1\%(^\|[;{}/]\zs\|\<'
-let s:between = '\s*\%(A\%(nn\|NN\)\s*' . s:inlineNote . '\s*\)\='
+let s:between = '\%(\s*\)\@>' . s:RepeatBatches('\%(' . s:comment . '\|A\%(nn\|NN\)\s*' . s:inlineNote . '\s*\)')
 if &l:synmaxcol
   " A character list can hide both its brace and the first keyword.
-  let s:lead .= '\|\>\s*\%>' . &l:synmaxcol . 'c{\*\@!'
+  let s:lead .= '\|\%(^\|\>\|/\zs\)' . s:padding . '\%>' . &l:synmaxcol . 'c{\*\@!'
+  " A split name may close before the next segment opens out of view.
+  " Only skip complete dotted segments between the two quotes.
+  let s:joined = '\%(^\%([^"]*\<InheritWaveform\>\)\@![^"]*"' . s:padding . '\.' . s:padding
+        \ . s:RepeatBatches(s:rowSegment . s:padding . '\.' . s:padding)
+        \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<='
 endif
-let s:lead .= '\)' . s:padding
+let s:lead .= '\)' . s:between
 let s:inherit = 'InheritWaveform\>' . s:boundedGap
 let s:path = s:RepeatBatches(s:segment . s:boundedGap . '\.' . s:boundedGap)
 let s:tokens = '~ms=s,lc=1 contains=@stilNames,stilInheritKey,stilInheritQuote'
@@ -1032,10 +1037,19 @@ let s:token = '\%(' . s:expression . '\|"[^"]*"\|' . s:inlineNote . '\|' . s:com
 let s:body = s:plain . s:RepeatBatches(s:token . s:plain)
 let s:eventStart = ''
 if &l:synmaxcol
-  " If the brace is hidden, start at the character list. Leave complete
-  " blocks on the same line to the batch and ordinary character rules.
+  " If the brace is hidden, start at the character list. Skip complete
+  " blocks before checking whether the last list continues below.
+  let s:nextChar = s:body . '}' . s:padding . '[a-zA-Z0-9]\+' . s:padding . '{\*\@!'
   let s:eventStart = ' matchgroup=stilWaveformChar start=~\%#=1\<[a-zA-Z0-9]\+\>\ze' . s:boundedGap
-        \ . '\%>' . &l:synmaxcol . 'c{\*\@!\%(' . s:body . '}\)\@!~'
+        \ . '\%>' . &l:synmaxcol . 'c{\*\@!' . s:RepeatBatches(s:nextChar) . '\%(' . s:body . '}\)\@!~'
+  " The preceding brace can be visible while the next list is hidden.
+  " Skip only visible braces outside strings, annotations and comments.
+  let s:prior = s:RepeatBatches(s:body . '\%<' . (&l:synmaxcol + 1) . 'c[{}]\*\@!')
+  let s:eventStart .= ' matchgroup=NONE start=~\%#=1^\%(^\%(.*\%>' . &l:synmaxcol . 'c{\)\@='
+        \ . s:prior . s:padding . '\%>' . &l:synmaxcol . 'c[A-Za-z0-9]\+' . s:padding
+        \ . '{\*\@!' . s:body . '\%(//.*\)\=\n\)\@<=~'
+  unlet s:prior
+  unlet s:nextChar
 endif
 execute 'syntax region stilEvents contained transparent' . s:eventStart
       \ . ' matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -1455,8 +1469,8 @@ if &l:synmaxcol
   execute 'syntax region stilExtensionQuote contained transparent matchgroup=stilString'
         \ . ' start=~\%#=1^' . s:hidden . '\_[^"}]*\%("\|}[^"{]*"\ze' . s:fields . '}\)~ end=/\ze.\|$/'
   execute 'syntax region stilInheritQuote contained transparent matchgroup=stilString'
-        \ . ' start=~\%#=1^\%(' . s:hidden . '\)\@=\_[^"]*"~ end=/\ze.\|$/'
-  unlet s:prior s:hidden
+        \ . ' start=~\%#=1^\%(' . s:hidden . '\|' . s:joined . '\)\@=\_[^"]*"~ end=/\ze.\|$/'
+  unlet s:prior s:hidden s:joined
 endif
 execute 'syntax match stilExtensions transparent ~\%#=1' . s:lead . s:version
       \ . '~ contains=stilNumber,stilName,stilRevision,stilRoutineBrace,stilString,stilExtensionQuote,@stilTrivia'

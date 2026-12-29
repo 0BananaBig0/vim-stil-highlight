@@ -1224,7 +1224,27 @@ for g:stil_version in [1999, 2023]
             \ . '; ' . intro . ' {* desc *} InheritWaveform', ' t.pin.X;',
             \ ' 01 { InheritWaveform t.pin.Ann; } } }'],
             \ [[1, intro, 'Statement'], [2, 'X', 'Name'], [3, 'Ann;', 'WaveformChar']])
+      call s:Example(['Waveforms { pin {', ' InheritWaveform t.pin.LH;' . gap
+            \ . '/* c */ ' . intro . ' {* desc *} InheritWaveform', ' t.pin.X;',
+            \ ' 01 /* a */' . gap . '{ ' . intro . ' {* a *} InheritWaveform',
+            \ ' t.pin.HL;' . gap . '/* b */ InheritWaveform', ' wft.shape.LH; } } }'],
+            \ [[2, 'X', 'Name'], [4, 'HL', 'WaveformChar'], [5, 'LH', 'WaveformChar']])
     endfor
+    call s:Example(['Waveforms { pin {', ' 01' . gap . "{ '1ns' D/U; } HL {",
+          \ " '2ns' H/L; } } }", 'Stop;'], [[2, '2ns', 'Unit'], [2, 'L', 'Event'], [3, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' 01' . repeat(' ', 31) . "{ '1ns' D/U; } LH {",
+          \ " '2ns' H/L; }", gap . '01 {', " '3ns' D/U; } } }", 'Stop;'],
+          \ [[2, 'H', 'Event'], [4, 'U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' 01', gap . '{ InheritWaveform t.pin.', ' LH;',
+          \ ' InheritWaveform t.pin.01;' . gap . 'Ann {* a *} Ann {* b *} InheritWaveform t.pin.',
+          \ ' HL; } } }'], [[3, 'LH', 'WaveformChar'], [5, 'HL', 'WaveformChar']])
+    call s:Example(['Waveforms { pin { 01 {', ' InheritWaveform "abc', 'def".' . gap . '"xyz',
+          \ 'zzz".LH;', "edge: '1ns' D/U; } } }", 'Stop;'],
+          \ [[2, 'def', 'String'], [3, 'zzz', 'String'], [3, 'LH', 'WaveformChar'],
+          \  [4, 'edge', 'Label'], [4, 'U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin { 01 {', ' InheritWaveform ".foo' . gap . '".',
+          \ ' LH;', " '1ns' D/U; } } }", 'Stop;', 'Signals { "a" In; }'],
+          \ [[2, 'LH', 'WaveformChar'], [4, 'Stop', 'Statement'], [5, 'Signals', 'Block']])
     call s:Example(['Waveforms { pin {', ' 01' . gap . '{ InheritWaveform t.pin.',
           \ ' LH;' . gap . 'InheritWaveform "first', ' part".01; /* split',
           \ ' */ InheritWaveform wft.shape.X;', " '1ns' L/H; } } }"],

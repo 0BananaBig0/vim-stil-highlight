@@ -260,7 +260,9 @@ also end a stale header or body if Vim missed a closing brace.
 
 In timing definitions, `s:eventStart` can open the event list at the
 waveform characters when the opening brace lies past the column limit.
-Check for a complete block on that line first. `s:eventEnd` recognizes
+Skip complete blocks on that line first. If the whole list is hidden,
+check the preceding line for an unfinished block after visible braces
+or indentation. `s:eventEnd` recognizes
 a new character list after an unfinished event. Exclude the annotation
 opener `{*`. Two adjacent hidden braces can end both an event list and
 its pin mapping. Only `s:mapEnd` releases the pin at the next name.
@@ -271,9 +273,10 @@ Match up to 32 complete InheritWaveform statements together. At pin
 level `stilWaveInherit` expects a waveform name. Inside a character
 definition `stilCharInherit` uses `stilInheritedChar` for the final
 character list. The two matches include the semicolon, even when it
-falls beyond the column limit. An inline Ann or ANN may separate the
-statements. `stilInheritQuote` handles a quoted name whose opening
-quote was hidden. The newline belongs to the following statement so
+falls beyond the column limit. Comments and successive inline Ann or
+ANN records may separate statements. `stilInheritQuote` handles a
+quoted name whose opening quote was hidden, including a segment
+following another split name. The newline belongs to the next statement so
 a new batch can start before its indentation.
 
 Inside SubWaveforms, `stilSubwaveEvents` checks the preceding line for a

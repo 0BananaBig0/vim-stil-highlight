@@ -24,6 +24,13 @@ following event or block. At a limit of 48 the baseline differed on
 2,401 layouts per edition. The updated plugin matched the reference
 at both 48 and unlimited. These comparisons test visible token roles.
 
+Independent review prompted 2,578 more checks per edition. They
+covered consecutive split quoted segments, comments before hidden
+braces, a hidden list after a visible closer, and comments or multiple
+annotations between references. Both editors matched the unlimited
+reference throughout. Five combined examples also passed at 3000
+with padding beyond that limit.
+
 At limits 0, 48 and 3000 each editor checked 96 combinations of
 timing clauses with all 12 Tessent pragma kinds per edition. These
 are plugin fixtures. Vendor acceptance is unverified. Another 61
@@ -40,30 +47,31 @@ benchmarks](#timing-event-continuations-against-c8a72a4).
 
 | Workload | 3673424 | Updated |
 |---|---:|---:|
-| Pin inheritance | 17.90 | 14.48 |
-| Character inheritance | 49.69 | 16.06 |
-| Hidden inheritance semicolon | 119.74 | 163.38 |
-| Hidden character opener | 102.65 | 123.01 |
-| Complete character blocks | 4.22 | 4.44 |
-| Split after a visible slash | 186.84 | 33.32 |
-| Hidden repeat | 412.09 | 51.77 |
-| Hidden separator | 534.52 | 53.47 |
-| Two time clauses | 27.81 | 30.83 |
-| Two time clauses in SubWaveforms | 25.84 | 26.54 |
-| Trailing comment in Waveforms | 33.82 | 34.83 |
-| Trailing comment in SubWaveforms | 28.40 | 28.66 |
-| Dense rows with trailing comments | 13.33 | 15.17 |
-| 40 wrapped scan calls | 20.28 | 18.98 |
-| 20,000 vectors | 87.36 | 84.52 |
-| 20,000 wrapped vectors | 132.17 | 134.26 |
-| 3,000 waveform rows with repeats | 15.56 | 15.25 |
-| 100 vector jumps | 14.97 | 13.60 |
+| Pin inheritance | 15.60 | 17.22 |
+| Character inheritance | 56.33 | 19.79 |
+| Hidden inheritance semicolon | 120.23 | 160.90 |
+| Hidden character opener | 93.74 | 127.23 |
+| Complete character blocks | 3.86 | 3.95 |
+| Split after a visible slash | 166.57 | 36.13 |
+| Hidden repeat | 389.97 | 50.21 |
+| Hidden separator | 521.91 | 53.48 |
+| Two time clauses | 28.20 | 28.71 |
+| Two time clauses in SubWaveforms | 23.97 | 25.67 |
+| Trailing comment in Waveforms | 30.79 | 35.31 |
+| Trailing comment in SubWaveforms | 28.18 | 28.51 |
+| Dense rows with trailing comments | 13.67 | 16.76 |
+| 40 wrapped scan calls | 19.97 | 19.25 |
+| 20,000 vectors | 80.34 | 80.11 |
+| 20,000 wrapped vectors | 131.89 | 135.36 |
+| 3,000 waveform rows with repeats | 14.52 | 15.89 |
+| 100 vector jumps | 14.16 | 13.62 |
 
-Median process wall time was 2.01 s before and 1.02 s after. Median
-peak RSS was 16,108 and 15,928 KiB respectively. The two hidden
-inheritance boundaries cost more because the old plugin skipped
-required context. The new matches add no file reads or persistent
-per-line state. The 1,024-line synchronization window is unchanged.
+Median process wall time was 1.9 s before and 1.02 s after. Median
+peak RSS was 16,132 and 15,912 KiB respectively. Hidden inheritance
+semicolons and character openers cost more because the previous
+version skipped required context. The new matches add no file reads
+or persistent per-line state. The 1,024-line synchronization window
+is unchanged.
 
 ## Timing event continuations against c8a72a4
 
