@@ -414,6 +414,23 @@ line. Use the same reserved words to end a stale unbraced list and
 to exclude statement headers from the row matcher. Keep braced
 ScanCells on the narrower scan-field check.
 
+For a hidden scan keyword or a ScanIn or ScanOut operand that starts
+past the column limit, inspect the previous line. Check its length
+first. Skip complete fields, names, comments and annotations in runs
+of up to 128 tokens. An unfinished field starts the appropriate list
+on the next line. Its start consumes a character so an earlier hidden
+semicolon cannot immediately end it. Define the regions after the
+extension matches so a column-one cell named IddqTestPoint stays a name.
+For a hidden ScanCells, check up to 16 following lines for a brace
+after whitespace, complete comments and annotations.
+
+In braced records, a cell and its type can occupy different lines.
+Batch complete lines even if the semicolon comes with the type. A cold
+jump needs stronger evidence. Require a second CT-prefixed record before
+restarting inside the list, and include type continuations when checking
+for a surrounding comment or annotation. A single pair of names can
+still end an ordinary IEEE list.
+
 `stilUserDecl` groups up to 16 declarations. Each must finish on its
 own line. The matcher reuses the name-list tokens so quotes and block
 comments can hide a semicolon. Only the gap between declarations can

@@ -490,27 +490,43 @@ if &l:synmaxcol
   let s:scanEnd .= ' end=~\ze\<\%(' . s:field . '\|Ann\>\|Include\>\|ANN\>' . s:gap . '{\*\)~'
   unlet s:headers
 endif
+let s:scanStart = ''
+let s:recordStart = ''
+let s:items = '\%([][.!A-Za-z0-9_ \t-]\+\|"[^"]*"\|' . s:comment . '\)\@>'
+if &l:synmaxcol
+  " A long statement can hide the next scan keyword and its first
+  " operands. Skip complete names, annotations and comments on that line.
+  let s:chunk = '\%([^"{/S]*\)\@>'
+  let s:fieldStart = '\%(\%>' . &l:synmaxcol . 'c\<Scan\%(Cells\|MasterClock\|SlaveClock\)\>'
+        \ . '\|\<Scan\%(In\|Out\)\>' . s:padding . '\%>' . &l:synmaxcol . 'c\)'
+  let s:operands = '\%(In\|Out\|Cells\|MasterClock\|SlaveClock\)\>' . s:RepeatBatches(s:items)
+  let s:records = s:RepeatBatches('\%(' . s:items . '\|' . s:inlineNote . '\);\=')
+  " Pass earlier complete fields. Only the unfinished one selects the list.
+  let s:part = '\%(' . s:protected . '\|/[*/]\@!\|' . s:fieldStart . '\@!S'
+        \ . '\|ScanCells\>' . s:between . '{\*\@!' . s:records . '}'
+        \ . '\|Scan' . s:operands . ';\)'
+  let s:lead = ' start=~\%#=1^\%(^\%(\%(.*\)\@>\%>' . &l:synmaxcol . 'c\)\@=' . s:chunk
+        \ . s:RepeatBatches(s:part . s:chunk) . '\<Scan'
+  " Consume one character so a hidden semicolon from the preceding
+  " statement cannot also end this region at column one.
+  let s:tail = '\%(//.*\)\=\n\)\@<=\_[^;}]~'
+  let s:scanStart = s:lead . s:operands . s:tail
+  let s:recordStart = s:lead . 'Cells\>' . s:between . '\%({\*\@!'
+        \ . s:records . '\|\%(\%(\%(//.*\)\=\n' . s:between . '\)\{1,16}{\*\@!\)\@=\)' . s:tail
+  unlet s:fieldStart s:chunk s:part s:lead s:tail s:records s:operands
+endif
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<' . s:user . '/'
       \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
       \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd . ' contains=stilScanNameRows,@stilNames'
-execute 'syntax region stilCells transparent matchgroup=stilProperty start=/\<ScanCells\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:scanEnd . ' contains=stilScanNameRows,@stilNames'
-" Select braced records at the keyword, even if the brace itself is hidden.
 let s:notes = '\%(A\%(nn\|NN\)\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
-" A restart inside a distant comment or incomplete pattern has no parent
-" list. Release it at a stray comment end or a new block such as V {.
-execute 'syntax region stilCellList transparent matchgroup=stilProperty start=~\<ScanCells\>\ze'
-      \ . s:gap . s:notes . '{\*\@!~ matchgroup=NONE end=/}/'
-      \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
-      \ . s:recordEnd . ' contains=stilScanRecordRows,@stilNames'
-
 " Batch complete list lines. A braced list can contain many terminated
 " records, but a semicolon ends an IEEE list. Keep the sync rule stricter.
-let s:items = '\%([][.!A-Za-z0-9_ \t-]\+\|"[^"]*"\|' . s:comment . '\)\@>'
 let s:record = '\%(!\s*\)\="[^"]*"\s*\%(\%("[^"]*"\|\h\w*\)\s*\)\=;'
 " Leave a possible statement or leading comment to the enclosing region.
 let s:names = '\%(' . s:field . '\|Ann\>\|ANN\>\|Include\>\|/\*\)\@!\%(' . s:items . '\)\{1,32}'
-let s:cellRow = '\%(' . s:record . '\|' . s:names . ';\)\s*'
+" A record may wrap between the cell and its type. Each quote or
+" comment must still close on the same line to batch it safely.
+let s:cellRow = '\%(' . s:record . '\|' . s:names . '\%(;\|$\)\)\s*'
 call s:BatchRows('stilScanName', s:names, '@stilNames,stilOperator')
 call s:BatchRows('stilScanRecord', '\%(\%(' . s:cellRow . '\)\@>\)\{1,32}', '@stilNames,stilOperator')
 " Clauses 11 and 12 allow successive declarations. Replay up to 16
@@ -519,7 +535,7 @@ let s:decl = '\<' . s:user . s:RepeatBatches(s:items) . ';'
 execute 'syntax match stilUserDecl transparent keepend ~\%#=1' . s:decl
       \ . '\%(\s*\%(//.*\)\=\n\s*' . s:decl . '\)\{0,15}~ contains=stilUserFields'
 syntax match stilUserFields contained display transparent keepend /\%#=1.\+$/ contains=stilInclude,@stilNames,stilOperator
-unlet s:user s:decl s:items s:cellRow s:names s:field s:scanEnd s:recordEnd
+unlet s:user s:decl s:items s:cellRow s:names s:field
 
 " A jump may resume at a vector in an earlier procedure, losing the list
 " opener. A pattern statement inside the next block identifies a routine.
@@ -825,6 +841,18 @@ if get(g:, 'stil_version', 2023) ==# '1999'
   execute 'syntax match stilStatement #\<IDDQ\>' . s:gap . '\<TestPoint\>\ze' . s:gap . ';#'
         \ . ' contains=stilLineComment,stilBlockComment'
 endif
+
+" A cell at column one can look like IddqTestPoint or ScanEnable.
+" Give the previous line's scan keyword priority over those extensions.
+execute 'syntax region stilCells transparent' . s:scanStart . ' matchgroup=stilProperty start=/\<ScanCells\>/'
+      \ . ' matchgroup=NONE end=/[;}]/' . s:scanEnd . ' contains=stilScanNameRows,@stilNames'
+" A restart inside a distant comment or incomplete pattern has no parent
+" list. Release it at a stray comment end or a new block such as V {.
+execute 'syntax region stilCellList transparent' . s:recordStart . ' matchgroup=stilProperty start=~\<ScanCells\>\ze'
+      \ . s:gap . s:notes . '{\*\@!~ matchgroup=NONE end=/}/'
+      \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
+      \ . s:recordEnd . ' contains=stilScanRecordRows,@stilNames'
+unlet s:scanStart s:recordStart s:scanEnd s:recordEnd
 
 " A V after a time expression is CompareValid. Elsewhere it can start a vector.
 syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
@@ -1353,7 +1381,7 @@ let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:
 execute 'syntax match stilFlatVector contained transparent keepend `\%#=1{\%('
       \ . s:rows . '\%(' . s:offset . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}' . s:rowEnd . '`'
       \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart,stilFlatComment'
-unlet s:rows s:wrapLimit s:comment
+unlet s:rows s:wrapLimit
 " Keep DAC captures separate so ordinary vectors do not search for Cap.
 syntax keyword stilStatement contained Cap
 let s:next = s:visible . s:rowEnd . '\n\s*Cap\>\s*{' . s:row
@@ -1661,8 +1689,8 @@ let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:line . '\{0,1023}\)\@>' . s:closer . '\
 " Rows without an asterisk have no closer. Otherwise skip whole records
 " and their own trailing comments, leaving an outer */ or *} visible.
 let s:row = '\%(\%([^*]*\)\@>$\|' . s:RepeatBatches(s:record . '\s*')
-      \ . s:padding . '\%(//.*\)\=\)'
-let s:moreRows = '\%(\n\s*\%(\%(!\s*\)\="\)\@=' . s:row . '\)\{0,15}'
+      \ . '\%(\%(!\s*\)\="[^"]*"\|CT\w\+\s*;\)\=' . s:padding . '\%(//.*\)\=\)'
+let s:moreRows = '\%(\n\s*\%(\%(!\s*\)\="\|CT\w\+\s*;\)\@=' . s:row . '\)\{0,15}'
 let s:recordEnd = '\%(\%(' . s:moreRows . '\)\@>\%(\n\%(' . s:line . '\{0,1008}\)\@>\)\='
       \ . s:text . '\*[}/]\)\@!'
 unlet s:text s:line s:closer s:moreRows
@@ -1688,15 +1716,19 @@ execute 'syntax sync match stilRestart grouphere stilDeclarations ~\%#=1^\s*\%("
 " Tessent emits CT-prefixed types and dense runs of escaped indexed cells.
 " One apparent record may be the last two names in an IEEE list. Require
 " another typed row, and never restart across an actual closing brace.
-let s:typed = '\s*\%(!\s*\)\="[^"]*"\s\+CT\w\+\s*;'
+" The type can follow the quoted cell on the next line. Keep the
+" continuation explicit so one record cannot skip an arbitrary gap.
+let s:typed = '\s*\%(!\s*\)\="[^"]*"\%(\s\+\|\s*\%(' . s:comment
+      \ . '\)\=\%(//.*\)\=\n\s*\)CT\w\+\s*;'
 execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^' . s:typed
-      \ . s:RepeatBatches('\s*' . s:record) . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@='
+      \ . s:RepeatBatches('\s*' . s:record) . '\%(' . s:typed . '\)\='
+      \ . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@='
       \ . s:recordEnd . '~'
 " Expand the pair at load time to stay below Vim's counted-group limit.
 let s:indexed = repeat('"\\[^"]*\] "\s*;\s*', 2)
 execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^\s*\%(' . s:indexed
       \ . '"\\[^{}]*;\s*$\)\@=' . s:row . s:recordEnd . '$~'
-unlet s:padding s:record s:typed s:row s:recordEnd s:indexed
+unlet s:padding s:comment s:record s:typed s:row s:recordEnd s:indexed
 
 highlight default link stilBlock Structure
 highlight default link stilInclude Include
