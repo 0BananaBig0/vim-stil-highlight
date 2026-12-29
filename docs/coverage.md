@@ -23,6 +23,10 @@ quoted signal), four sample lines (vector, SignalGroups and ScanLength
 with and without a trailing comment), and 1, 3, 10, 32 or 128 body lines.
 The next Pattern also matched in every case. Both editors passed the
 115 and 125 vocabulary checks and all 12 Tessent pragma kinds.
+Additional cases cover a direction on the line after a closing quote,
+inline and trailing comments, and isolated slashes and asterisks. With
+`maxmempattern=256` and `synmaxcol=0`, the suite checks a 12,000-character
+line followed by 940 lines of punctuated annotation text.
 
 Vim 9.2 medians in milliseconds over nine alternating pairs, using the
 [handoff workloads](codex-handoff.md#benchmark-reference) in fresh
@@ -30,14 +34,14 @@ Vim 9.2 medians in milliseconds over nine alternating pairs, using the
 
 | Workload | 3c26ac3 | Updated |
 |---|---:|---:|
-| 20,000 vectors | 69.12 | 74.10 |
-| 20,000 wrapped vectors | 113.58 | 114.32 |
-| 3,000 waveform rows | 11.17 | 11.84 |
-| 100 vector jumps | 11.33 | 11.36 |
+| 20,000 vectors | 71.73 | 71.53 |
+| 20,000 wrapped vectors | 111.92 | 113.20 |
+| 3,000 waveform rows | 11.37 | 11.89 |
+| 100 vector jumps | 11.25 | 12.16 |
 
 Median wall time for all four workloads went from 0.24 to 0.25 seconds
-and median peak RSS from 15,628 to 15,848 KiB. The extra context checks
-cost about 5 ms on the plain vectors. An earlier approach using
+and median peak RSS from 15,648 to 15,812 KiB. Plain vector times were
+similar, and 100 jumps took about 0.9 ms longer. An earlier approach using
 `containedin` for each clock field took about 150 ms on the same rows.
 The clock list now selects those matches locally. Recheck costs if adding
 more globally visible matches or expanding the synchronization window.

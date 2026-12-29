@@ -2736,6 +2736,7 @@ for g:stil_version in [1999, 2023]
         \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
     for sample in [[' sample', 'V { x=1; }'], [' sample', 'ScanLength 10;'],
           \ [' sample', 'SignalGroups { a=pin; }'], ['W init;', 'V { x=1; }'],
+          \ ['W init;', 'V { x=1; }', ' * example/test'],
           \ ['ScanChain example {', 'ScanLength 10;', '}']]
       enew!
       call setline(1, ['STIL 1.0;', open] + sample + repeat([' body'], 128)
@@ -2745,7 +2746,29 @@ for g:stil_version in [1999, 2023]
       call s:Check(line('$'), 'Pattern', 'Block')
     endfor
   endfor
+  for [prefix, tail] in [[['W init;', 'V { x=1; }'], ' end "'],
+        \ [['ScanChain example {', 'ScanLength 10;', '}'], ' end " /* direction */'],
+        \ [['W init;', 'V { x=1; }'], ' end " // direction']]
+    enew!
+    call setline(1, ['Signals { "'] + prefix + repeat([' body'], 128)
+          \ + ['Stop;', tail, 'In; }', 'Pattern run { Stop; }'])
+    setlocal syntax=stil
+    call s:Check(line('$') - 3, 'Stop', 'String')
+    call s:Check(line('$') - 1, 'In', 'Type')
+    call s:Check(line('$'), 'Pattern', 'Block')
+  endfor
 endfor
+
+" Punctuation inside an annotation must not exhaust the regex stack.
+enew!
+call setline(1, ['Ann {*', 'W init;', 'V { x=1; }', repeat('p/q*', 3000)]
+      \ + repeat([' * note/test'], 940) + ['Stop;', ' end *}', 'Pattern p { Stop; }'])
+let saved_budget = &maxmempattern
+set maxmempattern=256
+setlocal synmaxcol=0 syntax=stil
+call s:Check(line('$') - 2, 'Stop', 'Annotation')
+call s:Check(line('$'), 'Pattern', 'Block')
+let &maxmempattern = saved_budget
 
 " Label lookahead must not retry every suffix of a long domain.
 enew!

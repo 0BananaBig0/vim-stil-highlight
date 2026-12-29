@@ -1219,8 +1219,14 @@ syntax sync minlines=2 maxlines=1024
 " A sample may itself follow a semicolon. If the next run of plain
 " lines ends at a comment, annotation or quoted pin, keep looking back.
 " Stop at another block, assignment, quote or comment opener.
-let s:textEnd = '\%(\%(.*\)\@>\n\%(\%([^"{=*/]*\n\)\{0,1023}\)\@>'
-      \ . '[^"{=*/]*\%(\*[}/]\|"\s*\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)\)\@!'
+let s:text = '\%([^"{=*/]*\)\@>'
+let s:text .= s:RepeatBatches('\%(/[*/]\@!\|\*[}/]\@!\)' . s:text)
+" Commit whole lines so punctuation on earlier lines releases its stack.
+let s:lines = '\%(\%(' . s:text . '\n\)\@>\)\{0,1023}'
+let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:lines . '\)\@>'
+      \ . s:text . '\%(\*[}/]\|"' . s:padding . '\%(\%(//.*\)\=\n\s*\)\='
+      \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)\)\@!'
+unlet s:text s:lines
 " A Spec variable can look like a Fixed vector. A time expression or
 " Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
 let s:restart = '\%([;{}]\s*\)\@64<=\n\s*\%('
