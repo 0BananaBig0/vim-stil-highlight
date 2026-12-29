@@ -7,6 +7,56 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Split list headers against 0d586ad
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments and whitespace | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Keep the pending header across blank lines, line comments and block comments. An apparent brace in a comment cannot open the list. |
+| Signals | 1999 §14.1 p. 75 and 2023 §14.2 p. 82 | Restore the declaration list when the opening brace is on a later line beyond the column limit. Distinguish it from a pin attribute block with its own hidden opener. |
+| SignalGroups | 1999 §15.1 pp. 77–78 and 2023 §15.2 pp. 85–86 | Preserve the assignment, bus bounds and names after a split domain. Keep domain references and complete definitions from swallowing the next statement. |
+| PatList | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Keep entry names local. A closing override brace in column one can precede another entry. |
+| Annotation position | 1999 §13 p. 74 and 2023 §13 p. 81 | Check annotations at statement positions inside the list or attribute block. An Ann between a keyword and its opening brace has no such position. |
+| Extension names | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Check ANN, TESSENT_PRAGMA and IddqTestPoint. Test FreeRunning as a name separately from its use as an extension property. |
+
+The initial probes included 32 layouts with an annotation between a
+header and its brace. Excluding those left 64 layouts with ordinary
+whitespace and comments. In each edition, the new rules matched
+unlimited replay on those 64 and on two sets of 480 layouts varying
+entry names and leading comments or annotations. Another 42 cases
+checked real attributes and overrides. Some cases use isolated fragments.
+The stress checks used a 256 KiB regex budget with 50,000 spaces,
+a 60,000-space comment, 10,000 comments or 10,000 hidden entries.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4
+using `vim -Nu NONE -i NONE -n -es -S /dev/stdin` and in-memory buffers.
+Checks ran concurrently on other cores. For hidden openers the gap
+contained 56 spaces at a limit of 48, or 3,010 at a limit of 3,000.
+The baseline missed the affected list roles.
+
+| Workload | 0d586ad | Updated |
+|---|---:|---:|
+| 500 Signals lists with hidden braces | 32.24 | 34.60 |
+| 500 SignalGroups lists with hidden braces | 51.68 | 68.32 |
+| 500 PatList lists with hidden braces | 62.72 | 62.86 |
+| 500 qualified domains before hidden braces | 37.86 | 58.45 |
+| 50 Signals lists with 3,010 spaces | 78.40 | 55.09 |
+| 50 Signals lists with 2,048 spaces | 20.41 | 19.03 |
+| 10 Signals lists with 600 intervening comments | 161.55 | 181.94 |
+| 10,000 ordinary pin rows | 99.28 | 98.41 |
+| 10,000 ordinary group rows | 44.39 | 48.90 |
+| 20,000 vectors | 107.37 | 101.52 |
+| 20,000 wrapped vectors | 169.67 | 173.59 |
+| 3,000 waveform rows | 20.97 | 17.97 |
+| 100 jumps in 20,000 vectors | 17.08 | 17.42 |
+
+The combined workload took 1.25 and 1.27 seconds with median peak
+memory of 16,864 and 16,764 KiB. Restoring group context costs extra
+work. In nine separate pairs against the first corrected matcher,
+anchoring the search at column one or the first comment closer
+reduced the 2,048-space workload from 413.93 to 23.82 ms and the
+600-comment workload from 452.32 to 215.98 ms. The combined time in
+that comparison fell from 2.04 to 1.46 seconds.
+
 ## Signal and pattern lists against bdb06bb
 
 | Rule | Evidence (printed pages) | Result |

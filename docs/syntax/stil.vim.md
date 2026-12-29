@@ -587,7 +587,21 @@ to distinguish it from a reference. `s:blockOpen` accepts complete
 entries with semicolons or flat attribute blocks after that brace.
 The resumed regions share their normal end rules. The attribute rule
 must leave the list opener alone, even after a reference on the same
-line. A split header or deeper hidden nesting can still lose context.
+line. Deeper hidden nesting can still lose context.
+
+When the header is on an earlier line, use the pending declaration
+or SignalGroups region. Check only at column one and just after the
+first block comment closer. Separate start patterns let Vim skip
+unrelated characters. A single alternation can retry the full suffix
+at each space. Require the hidden brace and consume complete entries
+only through the end of the row.
+
+A bare brace or a single name before the brace can also introduce
+attributes. Look for a field or override after up to 16 gaps, allowing
+a comment or annotation to span up to three rows. Longer spans can
+fall back to attribute coloring. If a pin or pattern name precedes
+the gap and the next line immediately closes the attributes, start
+the region in the gap before that closer can end the list.
 
 For a jump near the end of Signals, require two to eight rows with
 directions and up to 32 declarations per row. The closing brace must
