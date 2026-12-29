@@ -1217,6 +1217,12 @@ for g:stil_version in [1999, 2023]
     call s:Example(["Waveforms { pin { 01 { '1ns' D" . gap . '/ /* split', ' */ s[0];',
           \ " '2ns' " . gap . '\r2 /* split', ' next', ' */ E; } } }'],
           \ [[1, 's', 'Event'], [3, 'next', 'BlockComment'], [4, 'E', 'Name']])
+    call s:Example(['Waveforms { pin { 01 {', " '1ns +", " 2ns' D" . gap . '/', ' S[0];',
+          \ " '2ns +", " 2ns' " . gap . '\r2', ' E;', ' edge: ' . gap . "'5ns' D/", ' s[0];',
+          \ " '6ns' U;" . gap . "'7ns' " . '\r2', ' S;', ' /* split', ' */' . gap . "'8ns' D/",
+          \ ' E[0];', "'9ns'D" . gap . '/', ' s[1]; } } }'],
+          \ [[2, '2ns', 'Unit'], [3, 'S', 'Event'], [6, 'E', 'Name'], [7, 'edge', 'Label'],
+          \  [8, 's', 'Event'], [10, 'S', 'Name'], [13, 'E', 'Event'], [15, 's', 'Event']])
     call s:Example(['Waveforms { pin { 01 {', " '1ns' " . gap . '\r3 /* count */',
           \ ' S;', " '2ns' " . gap . '\r2 // name', ' CompareSubstitute;',
           \ " '3ns' D" . gap . '/', ' s[0];', " '4ns' " . gap . '// \r3',

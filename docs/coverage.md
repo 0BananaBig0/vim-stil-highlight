@@ -25,9 +25,15 @@ plugin differed on 892 checks in 1999 mode and 832 in 2023 mode.
 Both limits now match the baseline throughout. The cases include
 lexical fragments and deliberate collisions.
 
+Independent review identified another boundary after a split time,
+a label or an earlier clause. A further 682 checks per edition covered
+these cases and adjacent tokens, with 304 discrepancies per edition
+before the fix and none after it.
+
 Each editor also checked 96 Tessent combinations per edition at
 limits 0, 48 and 3000. At each setting 60 jumps into 768 lines of
-timing data checked events, names and trailing comments. With a 256 KiB regex budget, stress cases
+timing data checked events, names and trailing comments. With a
+256 KiB regex budget, stress cases
 included 10,000 event separators, 10,000 block comments and a
 20,000-space gap.
 
@@ -40,24 +46,24 @@ follow the [timed offset checks](#timed-offsets-against-b462594).
 
 | Workload | c8a72a4 | Updated |
 |---|---:|---:|
-| Two time clauses | 23.63 | 27.82 |
-| Same with a trailing line comment | 327.80 | 29.91 |
-| Two clauses in SubWaveforms | 24.21 | 24.32 |
-| Same with a trailing line comment | 402.65 | 29.17 |
-| Dense rows with trailing comments | 285.95 | 12.83 |
-| Split after a visible slash | 134.35 | 172.86 |
-| Hidden repeat | 203.67 | 379.70 |
-| Hidden separator | 374.74 | 528.62 |
-| 40 wrapped scan calls | 20.89 | 17.22 |
-| 20,000 vectors | 84.71 | 78.15 |
-| 20,000 wrapped vectors | 137.84 | 131.31 |
-| 3,000 waveform rows with repeats | 12.74 | 14.25 |
-| 100 vector jumps | 14.16 | 13.06 |
+| Two time clauses | 43.09 | 45.12 |
+| Same with a trailing line comment | 527.08 | 52.49 |
+| Two clauses in SubWaveforms | 41.86 | 41.11 |
+| Same with a trailing line comment | 649.62 | 45.88 |
+| Dense rows with trailing comments | 437.47 | 19.59 |
+| Split after a visible slash | 232.21 | 279.09 |
+| Hidden repeat | 324.00 | 588.11 |
+| Hidden separator | 610.69 | 812.05 |
+| 40 wrapped scan calls | 31.07 | 33.13 |
+| 20,000 vectors | 122.63 | 123.44 |
+| 20,000 wrapped vectors | 225.79 | 212.50 |
+| 3,000 waveform rows with repeats | 22.26 | 24.77 |
+| 100 vector jumps | 23.77 | 21.29 |
 
 Batching now accepts a line comment after the final semicolon.
 Wrapped clauses cost more to resolve, particularly the two cases
 where the baseline gave the wrong role. Median process peak RSS
-was 15,856 and 15,912 KiB respectively. The change adds no file
+was 15,832 and 15,808 KiB respectively. The change adds no file
 reads or persistent per-line storage. The 1,024-line synchronization
 window and the configured column limit still apply.
 

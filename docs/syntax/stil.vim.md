@@ -275,8 +275,10 @@ shared with Waveforms and the display rules separate. In a definition,
 
 Both event lists accept a visible slash even when the previous event
 is beyond `synmaxcol`. In Waveforms, `stilEventLead` and `stilRepeatLead`
-start at the beginning of a line or at a time expression. They match
-through a hidden slash or repeat count and any following comments.
+start at the beginning of a line or after a delimiter. A one-byte
+lookback lets a label, a closing apostrophe, a comment terminator,
+an opening brace or a semicolon introduce a hidden clause. The rules
+match through a hidden slash or repeat count and any following comments.
 The last slash selects an event, while a repeat selects a name.
 The lookahead limits this recovery to spellings that could take either
 role in the selected edition. Keep `stilLeadTime` active during replay

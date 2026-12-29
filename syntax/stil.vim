@@ -977,13 +977,14 @@ if &l:synmaxcol
   " expression only when Vim displays the line.
   execute 'syntax match stilLeadTime contained transparent keepend ~\%#=1' . s:stamp . '~ contains=stilLeadTimeFields'
   syntax match stilLeadTimeFields contained transparent display /'.*/ contains=stilWaveTime
-  let s:lead = '~\%#=1\%(^' . s:padding . '\|''\@=\)'
-        \ . '\%(' . s:stamp . s:space . '\)\='
+  " lc=1 can see a preceding delimiter, including the end of a split
+  " expression or comment. Keep the match at column one on a fresh line.
+  let s:lead = '~\%#=1\%(^\|[/;:{'']\zs\)' . s:padding . '\%(' . s:stamp . s:space . '\)\='
   let s:code = '\%(\h\w*\|?\)' . s:space
   let s:slash = '/[*/]\@!'
   let s:codes = '\%(' . s:code . s:RepeatBatches(s:slash . s:space . s:code . '\%(' . s:slash . '\)\@=') . '\)\='
   let s:operand = '\%>' . &l:synmaxcol . 'c' . s:space . '\ze' . s:substitute
-        \ . '~ contains=stilLeadTime,stilEvent,stilEventSlash,stilFlag,@stilTrivia nextgroup='
+        \ . '~ms=s,lc=1 contains=stilLeadTime,stilEvent,stilEventSlash,stilFlag,@stilTrivia nextgroup='
   execute 'syntax match stilRepeatLead contained transparent '
         \ . s:lead . '\\r\d\+' . s:operand . 'stilName'
   execute 'syntax match stilEventLead contained transparent '
