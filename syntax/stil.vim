@@ -35,7 +35,7 @@ syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax cluster stilVectorBodies contains=stilVector,stilCallBody
-syntax cluster stilStatementBodies contains=@stilVectorBodies,stilWaves,stilDeclarations,stilGroupBody,
+syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilTimedWrap,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,@stilSpecContexts,stilClockList,stilEnvironmentBody,stilNameMapBody,
@@ -579,15 +579,6 @@ syntax keyword stilConstant contained containedin=stilClockBody Reference PLL In
 syntax region stilClockProcedure contained transparent containedin=stilClockBody matchgroup=stilBlock
       \ start=/\<ClockingProcedure\>/ matchgroup=NONE end=/}/ contains=@stilNames,stilAssignment
 syntax keyword stilProperty contained containedin=stilClockProcedure UnspecifiedClockValue
-" Scope the optional extension list to the version header.
-syntax keyword stilBlock STIL nextgroup=@stilVersion skipwhite skipnl skipempty
-syntax match stilVersion contained transparent /\d\+\.\d\+/ contains=stilNumber
-      \ nextgroup=@stilExtensions skipwhite skipnl skipempty
-syntax region stilExtensions contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=stilNumber,stilName,stilRevision,@stilTrivia
-syntax keyword stilProperty contained containedin=stilExtensions Extension Design TRC DCLevels CTL CTLMode AMD
-syntax match stilRevision contained /\<P\%(7\|\d\{4}\%(\.\d\+\)\=\)\>/
-
 " STARC SSTAG 6.20 proposals. Match statement forms, leaving declarations,
 " routine calls and labels free to use the same names. PDF 83 spells the
 " loop differently in its declaration and example.
@@ -876,7 +867,7 @@ unlet s:line s:braceEnd
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
 " Literal openers preserve the expected token even beyond synmaxcol.
-for s:body in ['stilVersion', 'stilExtensions', 'stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
+for s:body in ['stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
       \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList',
       \ 'stilEvent', 'stilEventSlash', 'stilFormula', 'stilRecords', 'stilCount', 'stilTermination',
       \ 'stilBistOutput', 'stilRelationList']
@@ -1105,7 +1096,7 @@ if &l:synmaxcol
         \ . '\%(' . s:boundedGap . s:notes . '\%([@'']\|' . s:pin . '\)\)\@!~'
   unlet s:prior s:priorOffset s:hiddenBrace s:closed s:statement s:part s:pin s:inner
 endif
-unlet s:body s:entry s:gapToken
+unlet s:body s:entry
 syntax cluster stilVectorTokens contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,
       \stilIntegerAssignment,stilMultiData,stilTimed,stilTail,@stilTrivia
 execute 'syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -1264,7 +1255,7 @@ let s:index = s:boundedGap . '-\=\d\+' . s:boundedGap
 execute 'syntax match stilReadback contained transparent !\%#=1\\[CDESUW]' . s:boundedGap . s:readName
       \ . '\%(' . s:boundedGap . '\[' . s:index . '\%(\.\.' . s:index . '\)\=]\)\=!'
       \ . ' contains=stilFlag,stilAttached,@stilNames,stilOperator'
-unlet s:index s:readName s:boundedName s:boundedGap
+unlet s:index s:readName s:boundedName
 " IEEE 1450.1 Table 13. Only the first contiguous event list is raw.
 let s:raw = '[UDZNHhLlTtXxSs?]'
 execute 'syntax match stilRawEvents contained transparent #\\e' . s:gap . s:raw . '\+#'
@@ -1302,6 +1293,33 @@ syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 " Adjacent block comments create false // candidates at each boundary.
 " Commit the first terminator of each comment and cap the regex stack.
 syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=stilTodo,@Spell
+
+" Match the extension declaration together. The version or either brace
+" may be beyond synmaxcol. Skip braces in comments, strings and Ann.
+syntax match stilBlock /\<STIL\>/
+let s:plain = '\%(\_[^/{}"]*\)\@>'
+let s:fields = s:plain . s:RepeatBatches('\%(' . s:gapToken . '\|"\_[^"]*"\|{\*\_.\{-}\*}\)' . s:plain)
+let s:version = 'STIL\>' . s:boundedGap . '\d\+\.\d\+' . s:boundedGap . '{' . s:fields . '}\='
+" A leading comment may hide STIL itself. Only check such prefixes when
+" a column limit is in force. Define after comments to win at column one.
+let s:lead = '\<'
+if &l:synmaxcol
+  let s:lead = '\%(\<\|^\%(\s*\)\@>' . s:RepeatBatches('\%(/\*\_.\{-}\*/\s*\)\@>') . '\)'
+  " A hidden quote can close an earlier value. If recovery would cross
+  " a brace, require a complete list suffix after the apparent string.
+  let s:prior = s:HiddenTerminator('"', '', 0) . '[^"]*\n\)\@<!'
+  let s:hidden = s:HiddenTerminator('"', s:prior) . '[^"]*\n\)\@<='
+  execute 'syntax region stilExtensionQuote contained transparent matchgroup=stilString'
+        \ . ' start=~\%#=1^' . s:hidden . '\_[^"}]*\%("\|}[^"{]*"\ze' . s:fields . '}\)~ end=/\ze.\|$/'
+  unlet s:prior s:hidden
+endif
+execute 'syntax match stilExtensions transparent ~\%#=1' . s:lead . s:version
+      \ . '~ contains=stilNumber,stilName,stilRevision,stilRoutineBrace,stilString,stilExtensionQuote,@stilTrivia'
+syntax keyword stilBlock contained containedin=stilExtensions STIL
+syntax keyword stilProperty contained containedin=stilExtensions Extension Design TRC DCLevels CTL CTLMode AMD
+syntax match stilRevision contained /\<P\%(7\|\d\{4}\%(\.\d\+\)\=\)\>/
+unlet s:lead s:version s:plain s:fields s:boundedGap s:gapToken
+
 " A complete subwaveform can also begin with a comment at column one.
 call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
 unlet s:definition
