@@ -173,8 +173,12 @@ Tessent scan lists, Vim looks for two consecutive rows beginning with a
 quoted cell name and a CT-prefixed type. Inversion marks, additional
 records and trailing comments are allowed. Vim also recognizes a row
 beginning with three escaped names, the first two indexed. Plain quoted
-names can be pattern entries or subwaveform references. A jump can lose
-the enclosing block and give a cell type the color of a statement.
+names can be pattern entries or subwaveform references.
+
+Before using a quoted row to resume highlighting, Vim checks up to 15
+more quoted rows and the following text for a comment or annotation end.
+This also handles wrapped Tessent options with quoted pins or braced lists.
+Longer examples can still look like real signal or scan declarations.
 
 Vim can miss a distant opening delimiter or mistake similar text in another
 block or comment for a scan row. To replay syntax from the start of the

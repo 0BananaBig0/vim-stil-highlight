@@ -284,9 +284,10 @@ execute 'syntax region stilAttributes contained transparent start=/{/' . s:attri
       \ . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP containedin=stilAttributes'
 unlet s:attributeStart s:entryEnd
 if get(g:, 'stil_version', 2023) !=# '1999'
-  " Clock fields can give way to a sibling attribute or a timing table.
+  " ScanClock can name a Timing operand. Only the attribute ends in ';'.
   let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(Termination\|DefaultState\|Base\|Alignment'
-        \ . '\|ScanIn\|ScanOut\|ScanClock\|DataBitCount\|WaveformTable\)\>~' : ''
+        \ . '\|ScanIn\|ScanOut\|DataBitCount\|WaveformTable\)\>~'
+        \ . ' end=~^\ze\s*ScanClock\>' . s:gap . ';~' : ''
   execute 'syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
         \ . s:declarationEnd . s:nextDeclaration . s:clockEnd
         \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList,stilClockRow,stilClockField'
@@ -1221,12 +1222,25 @@ syntax sync minlines=2 maxlines=1024
 " Stop at another block, assignment, quote or comment opener.
 let s:text = '\%([^"{=*/]*\)\@>'
 let s:text .= s:RepeatBatches('\%(/[*/]\@!\|\*[}/]\@!\)' . s:text)
+" Tessent option values can contain quotes, paths and braced lists.
+let s:option = '\s*-\h[^*]*' . s:RepeatBatches('\*[}/]\@![^*]*')
+let s:text = '\%(' . s:option . '\|' . s:text . '\)\@>'
+unlet s:option
 " Commit whole lines so punctuation on earlier lines releases its stack.
-let s:lines = '\%(\%(' . s:text . '\n\)\@>\)\{0,1023}'
-let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:lines . '\)\@>'
-      \ . s:text . '\%(\*[}/]\|"' . s:padding . '\%(\%(//.*\)\=\n\s*\)\='
-      \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)\)\@!'
-unlet s:text s:lines
+let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
+let s:closer = s:text . '\%(\*[}/]\|"' . s:padding . '\%(\%(//.*\)\=\n\s*\)\='
+      \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)'
+let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:line . '\{0,1023}\)\@>' . s:closer . '\)\@!'
+" A sample inside Ann or a comment can span several quoted rows. Commit
+" at most 15 more, leaving the rest of the 1024-line budget for plain text.
+" Rows without an asterisk have no closer. Otherwise skip whole records
+" and their own trailing comments, leaving an outer */ or *} visible.
+let s:row = '\%(\%([^*]*\)\@>$\|' . s:RepeatBatches(s:record . '\s*')
+      \ . s:padding . '\%(//.*\)\=\)'
+let s:moreRows = '\%(\n\s*\%(\%(!\s*\)\="\)\@=' . s:row . '\)\{0,15}'
+let s:recordEnd = '\%(\%(' . s:moreRows . '\)\@>\%(\n\%(' . s:line . '\{0,1008}\)\@>\)\='
+      \ . s:text . '\*[}/]\)\@!'
+unlet s:text s:line s:closer s:moreRows
 " A Spec variable can look like a Fixed vector. A time expression or
 " Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
 let s:restart = '\%([;{}]\s*\)\@64<=\n\s*\%('
@@ -1241,15 +1255,20 @@ execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%('
 unlet s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
-syntax sync match stilRestart grouphere stilDeclarations /^\s*"[^"]*"\s\+\%(In\|Out\|InOut\|Supply\|Pseudo\)\s*;[^{}]*;\s*$/
+execute 'syntax sync match stilRestart grouphere stilDeclarations ~\%#=1^\s*\%("[^"]*"\s\+'
+      \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\s*;[^{}]*;\s*$\)\@=' . s:row . s:recordEnd . '$~'
 " Tessent emits CT-prefixed types and dense runs of escaped indexed cells.
 " One apparent record may be the last two names in an IEEE list. Require
 " another typed row, and never restart across an actual closing brace.
 let s:typed = '\s*\%(!\s*\)\="[^"]*"\s\+CT\w\+\s*;'
 execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^' . s:typed
-      \ . s:RepeatBatches('\s*' . s:record) . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@=~'
-unlet s:padding s:record s:typed
-syntax sync match stilRestart grouphere stilCellList /\%#=1^\s*\%("\\[^"]*\] "\s*;\s*\)\{2}"\\[^{}]*;\s*$/
+      \ . s:RepeatBatches('\s*' . s:record) . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@='
+      \ . s:recordEnd . '~'
+" Expand the pair at load time to stay below Vim's counted-group limit.
+let s:indexed = repeat('"\\[^"]*\] "\s*;\s*', 2)
+execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^\s*\%(' . s:indexed
+      \ . '"\\[^{}]*;\s*$\)\@=' . s:row . s:recordEnd . '$~'
+unlet s:padding s:record s:typed s:row s:recordEnd s:indexed
 
 highlight default link stilBlock Structure
 highlight default link stilInclude Include

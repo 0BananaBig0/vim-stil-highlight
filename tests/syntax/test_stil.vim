@@ -2715,11 +2715,20 @@ for g:stil_version in [1999, 2023]
   call s:Example(["Waveforms { io { 01 { '0ns' CompareOff/CompareOffWindow; } } }"],
         \ [[0, 'CompareOff/', 'Event'], [0, 'CompareOffWindow', 'Event']])
   if g:stil_version == 1999
+    call s:Example(["Waveforms { io { 01 { '0ns' \\r2 CompareOff; } } }"],
+          \ [[0, '\r2', 'Flag'], [0, 'CompareOff', 'Name']])
     call s:Example(["Waveforms { io { 01 { '0ns' \\r2 CompareOff[#];",
           \ " '1ns' CompareOffWindow.part; '2ns' CompareOffWindow[#]; } } }"],
           \ [[0, 'CompareOff', 'Name'], [1, 'CompareOffWindow.', 'Name'],
           \  [1, 'CompareOffWindow[', 'Name']])
   else
+    call s:Example(['Timing { FreeRunningClock {',
+          \ " ScanClock[1] { Period '2ns'; OffState D; }",
+          \ " ScanClock /* clock */ { Period '3ns'; Gated; }",
+          \ " Fixed { Period '1ns'; OffState U; } } }",
+          \ 'Signals { clk In { ScanClock /* attribute */ ; } }'],
+          \ [[1, 'ScanClock', 'Name'], [2, 'ScanClock', 'Name'], [3, 'Fixed', 'Name'],
+          \  [3, 'Period', 'Property'], [3, 'U;', 'Event'], [4, 'ScanClock', 'Property']])
     call s:Example(['Timing { FreeRunningClock { Gated { Period ''10ns''; Gated; }',
           \ ' LeadingEdge[1] { LeadingEdge ''1ns''; OffState D; } } }'],
           \ [[0, 'Gated {', 'Name'], [0, 'Gated;', 'Property'], [1, 'LeadingEdge[', 'Name'],
@@ -2734,10 +2743,17 @@ for g:stil_version in [1999, 2023]
   for [open, close, role] in [['Ann {*', '*}', 'Annotation'],
         \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
         \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
-    for sample in [[' sample', 'V { x=1; }'], [' sample', 'ScanLength 10;'],
+    let samples = [[' sample', 'V { x=1; }'], [' sample', 'ScanLength 10;'],
           \ [' sample', 'SignalGroups { a=pin; }'], ['W init;', 'V { x=1; }'],
           \ ['W init;', 'V { x=1; }', ' * example/test'],
           \ ['ScanChain example {', 'ScanLength 10;', '}']]
+    " Quoted declaration and scan examples cannot occur inside a quoted name.
+    if role !=# 'String'
+      call extend(samples, [['"pin" In; "po" Out;'], ['"a" CT1;', '"b" CT2;'],
+            \ ['"\a[1] " ; "\b[2] " ; "\c[3] " ;'],
+            \ repeat(['"pin" In; "po" Out;'], 4), repeat(['! "bit" CTSIQ;'], 5)])
+    endif
+    for sample in samples
       enew!
       call setline(1, ['STIL 1.0;', open] + sample + repeat([' body'], 128)
             \ + ['Stop;', ' end ' . close, 'Pattern run { Stop; }'])
@@ -2756,6 +2772,28 @@ for g:stil_version in [1999, 2023]
     call s:Check(line('$') - 3, 'Stop', 'String')
     call s:Check(line('$') - 1, 'In', 'Type')
     call s:Check(line('$'), 'Pattern', 'Block')
+  endfor
+  " A wrapped pragma may have quoted pins and braced option values.
+  for rows in [['"pin" In; "po" Out;'], ['"a" CT1;', '"b" CT2;'],
+        \ ['"\a[1] " ; "\b[2] " ; "\c[3] " ;'], ['W init;', 'V { x=1; }']]
+    enew!
+    call setline(1, ['ANN {* TESSENT_PRAGMA variable x'] + rows + repeat([' text'], 32)
+          \ + [' -var_bits {4:0}', ' -pin "dut/so" *}', 'Pattern p { Stop; }'])
+    setlocal syntax=stil
+    call s:Check(line('$') - 2, '-var_bits', 'PragmaOption')
+    call s:Check(line('$') - 1, '-pin', 'PragmaOption')
+    call s:Check(line('$'), 'Pattern', 'Block')
+  endfor
+  " The final record can share a line with the end of the comment.
+  for records in [['"a" CT1;', '"b" CT2;'], repeat(['"a" In; "b" Out;'], 4),
+        \ repeat(['"\a[1] " ; "\b[2] " ; "\c[3] " ;'], 3)]
+    for tail in [' */', ' done */', ' */ // comment', ' */ Stop;']
+      enew!
+      call setline(1, ['/*'] + records[:-2] + [records[-1] . tail]
+            \ + repeat(['// gap'], 20) + ['Stop;'])
+      setlocal syntax=stil
+      call s:Check(line('$'), 'Stop', 'Statement')
+    endfor
   endfor
 endfor
 
