@@ -1372,6 +1372,13 @@ for g:stil_version in [1999, 2023]
       call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
       call extend(lines, [decl, ' "' . repeat('x', limit + 8) . '; // tail"', 'IddqTestPoint;'])
       call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      for prefix in [[decl . ' "foo"'], [decl, ' "foo"'], ['Header { } ' . decl . ' "foo"']]
+        let prefix[-1] .= ' // comment' . gap . '";'
+        call extend(lines, prefix + ['IddqTestPoint;'])
+        call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      endfor
+      call extend(lines, [gap . decl . ' tchn /* start', 'note', '*/ IddqTestPoint;'])
+      call extend(checks, [[len(lines)-1, 'note', 'BlockComment'], [len(lines), 'IddqTestPoint', 'Name']])
       for suffix in ['// ' . decl, '/* ' . decl . ' */', 'Ann {* ' . decl . ' *}', decl . ' tchn;']
         call extend(lines, [gap . suffix, 'IddqTestPoint;'])
         call add(checks, [len(lines), 'IddqTestPoint', 'Statement'])

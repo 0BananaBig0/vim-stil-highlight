@@ -32,21 +32,24 @@ colored as a statement.
 
 | Workload | c880ed9 | Updated |
 |---|---:|---:|
-| 2,000 complete declarations | 11.99 | 12.89 |
-| 2,000 visible two-line declarations | 76.18 | 86.64 |
-| 2,000 hidden two-line declarations | 152.99 | 222.75 |
-| 100 hidden lists with 256 quoted names each | 63.97 | 132.28 |
-| 100 hidden lists with 256 comments each | 151.85 | 202.46 |
-| 20,000 vectors | 92.24 | 95.45 |
-| 20,000 wrapped vectors | 155.13 | 162.58 |
-| 3,000 waveform rows | 17.78 | 17.14 |
-| 100 jumps in 20,000 vectors | 16.28 | 15.81 |
+| 2,000 complete declarations | 12.18 | 12.44 |
+| 2,000 visible two-line declarations | 76.25 | 87.93 |
+| 2,000 hidden two-line declarations | 154.05 | 221.39 |
+| 100 hidden lists with 256 quoted names each | 68.83 | 134.15 |
+| 100 hidden lists with 256 comments each | 155.74 | 217.09 |
+| 20,000 vectors | 99.03 | 100.90 |
+| 20,000 wrapped vectors | 158.94 | 157.99 |
+| 3,000 waveform rows | 17.25 | 17.88 |
+| 100 jumps in 20,000 vectors | 15.89 | 16.37 |
 
-Median wall time for the combined benchmark rose from 1.00 to
-1.21 seconds. Median peak memory was 16,732 and 16,616 KiB.
+Median wall time for the combined benchmark rose from 1.04 to
+1.25 seconds. Median peak memory was 16,744 and 16,732 KiB.
 In nine separate pairs, skipping unnecessary statement and quote
-searches reduced the corrected comment workload from 237.65 to
-201.56 ms and the quoted lists from 137.13 to 125.01 ms.
+searches reduced the corrected comment workload from 253.95 to
+206.97 ms and the quoted lists from 144.57 to 129.37 ms.
+Additional checks covered a line comment containing a quote and
+semicolon after a quoted name, plus a three-line block comment when
+whitespace before the declaration spans the column limit.
 
 ## Include continuations against a7e2383
 

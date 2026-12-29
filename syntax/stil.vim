@@ -531,6 +531,10 @@ if &l:synmaxcol
         \ . '\ze\%(/\*\%(' . s:commentLine . '.*\n\)\{1,16}.\{-}\*/'
         \ . '\|A\%(nn\|NN\)\s*{\*\%(' . s:noteLine . '.*\n\)\{1,16}.\{-}\*}\)\@>'
         \ . s:between . '\%(\%(//.*\)\=\n' . s:between . '\)\{0,16}{\*\@!\)~'
+  " A wrapped comment can outlive the preceding-line check. Start
+  " in the visible gap and let the comment region span the rest.
+  let s:userGap = ' start=~\%#=1\%' . &l:synmaxcol . 'c\s\+' . s:user
+        \ . s:RepeatBatches(s:items) . '\ze/\*' . s:commentLine . '~'
   unlet s:fieldStart s:chunk s:part s:lead s:tail s:records s:operands
   unlet s:cells s:braced s:hidden s:openNote s:commentLine s:noteLine
 endif
@@ -539,7 +543,9 @@ if &l:synmaxcol
   " A wrapped name may have only its closing quote on this row.
   " A semicolon followed by // and an unmatched quote may itself be
   " inside a complete quoted name. Require paired quotes in that tail.
-  let s:listEnds .= ' end=~\%#=1^\%(^\%([^"]*/[*/]\)\@![^"]*"' . s:RepeatBatches(s:items)
+  " A closing quote in a complete list may precede a real // comment.
+  let s:listEnds .= ' end=~\%#=1^\%(^' . s:HiddenTerminator('/', '\%(.*//\)\@=', 0) . '/\)\@!'
+        \ . '\%([^"]*/[*/]\)\@![^"]*"' . s:RepeatBatches(s:items)
         \ . '\%>' . &l:synmaxcol . 'c;' . s:padding
         \ . '\%(//[^"]*' . s:RepeatBatches('"[^"]*"[^"]*') . '\)\=\n\)\@<=~'
 endif
@@ -1737,8 +1743,8 @@ execute 'syntax region stilNestedInclude transparent' . s:includeStart . ' match
 unlet s:includeStart s:includeEnd
 " Restore the list before a comment at column one can take priority.
 if &l:synmaxcol
-  execute 'syntax region stilNameList transparent' . s:userStart . s:listEnds
-  unlet s:userStart
+  execute 'syntax region stilNameList transparent' . s:userStart . s:userGap . s:listEnds
+  unlet s:userStart s:userGap
 endif
 unlet s:listEnds
 " Multi-bit and timed continuations take priority over a single data row.
