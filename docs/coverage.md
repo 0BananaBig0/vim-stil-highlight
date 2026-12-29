@@ -16,6 +16,7 @@ ATPG behavior.
 | Non-cyclized data | 1999 §21.3, p. 102 and 2023 §21.4, p. 110 | An offset selects events for a single pair or a block. Recover when the brace, the equals sign or both fall beyond the column limit. |
 | Procedure and macro data | 1999 §§22.4–5, 24.5, pp. 105, 112–113 and 2023 §§22.4–5, 24.6, pp. 113, 121–122 | Preserve # and % substitutions even at column one. The next pin takes ordinary data. |
 | Annotations | 1999 §13, p. 74 and 2023 §13, p. 81, plus [Tessent examples](#tool-forms) | Check ANN before and after a split assignment and keep annotation punctuation out of the assignment check. |
+| Parenthesized flag operands | [Design 2005 extensions](#design-2005-extensions), §15.4 | Restore the operand after a hidden repeat, length or decimal flag. Return to data after its closing parenthesis. |
 
 Vim and terminal-mode gVim gave the following results per edition.
 The comparisons check the visible continuation and following statement
@@ -28,7 +29,9 @@ against the same text with `synmaxcol=0`.
 | Split offsets, additional pairs and event separators, limit 48 | 12 | 12 | 0 |
 
 Additional checks placed the operator around column limits 24, 48,
-80 and 3000. Unlimited highlighting matched the previous revision
+80 and 3000. Each editor also passed 240 direct jumps into streams of
+17 to 900 rows and 72 cases with parenthesized operands before long data.
+Unlimited highlighting matched the previous revision
 on 1,332 scan lines and 1,052 timed lines in each edition. With
 `maxmempattern=256` KiB, both editors handled 3,000 adjacent comments
 or assignments and 33 rows of 32,768 characters each. Recovery uses
@@ -44,25 +47,26 @@ workloads follow the [earlier benchmark](#timed-data-and-pattern-boundaries-agai
 
 | Workload | 266fb3d | Updated |
 |---|---:|---:|
-| Hidden operator, eight characters per row | 37.81 | 17.24 |
-| Hidden operator, 512 characters per row | 346.26 | 94.66 |
-| Hidden operator, repeat flag and substitutions | 43.36 | 18.77 |
-| Visible operator, eight characters per row | 21.93 | 15.21 |
-| 20,000 vectors | 72.36 | 78.79 |
-| 20,000 wrapped vectors | 121.12 | 128.65 |
-| 3,000 waveform rows | 11.92 | 12.56 |
-| 3,000 single-line definitions | 18.85 | 21.27 |
-| 3,000 timed subwaveform rows | 11.54 | 11.97 |
-| 1,000 timed calls | 166.37 | 170.93 |
-| 3,000 offset rows | 9.27 | 8.97 |
-| 100 vector jumps | 13.11 | 12.21 |
-| 100 signal jumps | 11.53 | 11.83 |
-| 100 typed cell jumps | 9.63 | 9.64 |
-| 100 indexed cell jumps | 13.26 | 13.50 |
+| Hidden operator, eight characters per row | 36.82 | 17.08 |
+| Hidden operator, 512 characters per row | 343.04 | 99.64 |
+| Hidden operator, repeat flag and substitutions | 46.67 | 19.47 |
+| Visible operator, eight characters per row | 23.95 | 16.14 |
+| 20,000 vectors | 75.06 | 77.45 |
+| 20,000 wrapped vectors | 124.84 | 127.08 |
+| 3,000 waveform rows | 12.81 | 12.21 |
+| 3,000 single-line definitions | 20.14 | 20.08 |
+| 3,000 timed subwaveform rows | 11.42 | 12.96 |
+| 1,000 timed calls | 152.31 | 170.55 |
+| 3,000 offset rows | 9.25 | 9.07 |
+| 100 vector jumps | 12.72 | 12.67 |
+| 100 signal jumps | 11.24 | 11.80 |
+| 100 typed cell jumps | 10.85 | 9.81 |
+| 100 indexed cell jumps | 13.71 | 14.31 |
 
-Median wall time fell from 1.03 to 0.75 seconds and median peak RSS
-rose from 16,588 to 16,636 KiB. The longest scan workload was 3.7×
-faster. Ordinary and wrapped vectors took about 6–8 ms longer.
+Median wall time fell from 1.03 to 0.76 seconds and median peak RSS
+from 16,632 to 16,112 KiB. The longest scan workload was 3.4× faster.
+Ordinary and wrapped vectors took about 2 ms longer. Timed calls took
+about 18 ms longer.
 
 ## Timing expressions against 081c8fa
 

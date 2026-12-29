@@ -852,6 +852,17 @@ for g:stil_version in [1999, 2023]
     let &l:synmaxcol = limit
     setlocal syntax=stil
     let gap = repeat(' ', limit + 1)
+    for flag in ['\r(2)', '\l(128)', '\r((N - 1) * 2)', '\l(WIDTH) \dLH (K+1)',
+          \ '\r("size;0" /* ; */ + 1)']
+      call s:Example(['Call load {', ' p' . gap . '= ' . flag] + repeat(['LH'], 20)
+            \ + ['; clk=P; } Stop;'], [[2, 'LH', 'Data'], [21, 'LH', 'Data'],
+            \  [22, 'clk', 'Name'], [22, 'P;', 'Data'], [22, 'Stop', 'Statement']])
+    endfor
+    for flag in ['\r(', '\l(WIDTH +', '\r((1+2) *', '\r("a)" /* ) */ +', '\d(', '\dLH (N +']
+      call s:Example(['V {', ' p' . gap . '= ' . flag, ' count) LH; clk=P; } Stop;'],
+            \ [[2, 'count', 'Name'], [2, ')', 'Operator'], [2, 'LH', 'Data'],
+            \  [2, 'clk', 'Name'], [2, 'Stop', 'Statement']])
+    endfor
     for [offset, role] in [['', 'Data'], ['@10 ', 'Event']]
       call s:Example(['V {', offset . "'\"p=;\" + \"q@\" + \"r\"'" . gap . '=']
             \ + repeat([' LH'], 22) + [' DU; clk=P; } Stop;'],

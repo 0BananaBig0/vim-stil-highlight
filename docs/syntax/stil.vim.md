@@ -104,6 +104,12 @@ Inside the assignment, `stilPayloadRows` groups up to 32 complete data
 lines during replay. Readbacks, formulas, block comments and the final
 semicolon use the ordinary payload rules.
 
+If a hidden assignment starts with a parenthesized repeat, length or
+decimal operand, `stilFormulaTail` can restore the formula on the next
+line. The preceding-line check skips quoted names, comments and complete
+inner pairs. More deeply nested parentheses crossing the column limit
+can remain ambiguous.
+
 After a hidden brace, `s:recover` releases timed and multi-bit data
 when a new assignment follows. A second block can continue on the next
 line. The enclosing vector uses `s:closed` to skip text terminated by a
