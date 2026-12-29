@@ -167,9 +167,10 @@ The outer `s:waveEnd` waits for a declaration header. This keeps a
 following pin in Waveforms. SubWaveforms can also end at Waveforms.
 
 Inside SubWaveforms, `stilSubwaveEvents` checks the preceding line for a
-hidden opening brace followed by an unfinished event list. It uses the
-shared hidden closing brace rule to release the next definition. Both
-checks depend on the current column limit. Keep the timed row pattern
+hidden opening brace followed by an unfinished event list. A hidden
+closing brace may share its line with the next opener. Recover at a
+visible label followed by Duration or at Waveforms, even after a
+multiline comment or annotation. Keep the timed row pattern
 shared with Waveforms and the display rules separate. In a definition,
 `D/U[0]` selects an event and only Waveforms can invoke a subwaveform.
 

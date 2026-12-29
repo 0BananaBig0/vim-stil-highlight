@@ -1029,6 +1029,11 @@ for g:stil_version in [1999, 2023]
           \ [['SubWaveforms {', "pulse: Duration '1ns'" . gap . '{'], ' }'],
           \ [['SubWaveforms {', "pulse: Duration '1ns'", gap . '{'], ' }'],
           \ [['SubWaveforms {', 'pulse: Duration', " '1ns'" . gap . '{ D; // first'], ' }'],
+          \ [['SubWaveforms {', 'pulse', ": Duration '1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' /* open", '*/' . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration 'a +", "1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' {",
+          \    " '0ns' D;" . gap . "} next: Duration '1ns' {"], ' }'],
           \ [['SubWaveforms {', "pulse: Duration '1ns' {"], gap . '} /* end */'],
           \ [['SubWaveforms {', "pulse: Duration '1ns' {"], gap . '} // end']]
       let row = len(header)
@@ -1039,6 +1044,16 @@ for g:stil_version in [1999, 2023]
             \  [row+1, '{', 'Delimiter'], [row+1, 'L;', 'Event'],
             \  [row+2, '}', 'Delimiter'], [row+3, '01', 'WaveformChar']])
     endfor
+    for [opening, closing, role] in [['/*', '*/', 'BlockComment'], ['Ann {*', '*}', 'Annotation'],
+          \ ['ANN {*', '*}', 'Annotation']]
+      call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {",
+            \ " '0ns' D;" . gap . '} ' . opening . ' start', ' note ' . closing,
+            \ " /* next */ Duration: Duration '2ns' { L; }", '}'],
+            \ [[3, 'note', role], [4, "Duration '", 'Property'], [4, '{', 'Delimiter'], [5, '}', 'Delimiter']])
+    endfor
+    call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {",
+          \ " '0ns' D;" . gap . '}', '} Waveforms { pin { 01 { D/U; } } }'],
+          \ [[3, 'Waveforms', 'Block'], [3, '01', 'WaveformChar'], [3, 'U;', 'Event']])
     call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {"]
           \ + repeat([" edge: '0ns' D/U[0]; '1ns' V;"], 33)
           \ + [' /* ignore' . gap . '} */', ' ANN {* TESSENT_PRAGMA procedure load' . gap . '} *}',
