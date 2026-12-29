@@ -1301,6 +1301,49 @@ for g:stil_version in [1999, 2023]
             \ [[2, 'Fixed', 'Name'], [2, 'Typ', 'Property'], [2, '400ns', 'Unit'],
             \  [5, 'Selector', 'Block'], [5, 'ScanEnable', 'Name'], [5, 'Max', 'Property'],
             \  [6, 'PatternExec', 'Block'], [6, 'Selector', 'Block']])
+      " An apostrophe in a quoted name or comment cannot close a time
+      " expression. The real end can be past the column limit.
+      for value in ["min(\"clk'fast\", " . repeat('t', 64) . ")",
+            \ "delay /* ' */ / 2 /* scale */ + " . repeat('t', 64) . " /* ' */",
+            \ repeat('t', 64) . " + \"clk'fast\""]
+        call s:Example(['Spec spec {', ' ' . header . ' {',
+              \ "  slow { Min '" . value . "';", " Typ '5ns'; Max '6ns'; }",
+              \ "  fast = '" . value . "'; } }", 'Selector worst { slow Max; }',
+              \ 'Pattern p { ANN {* TESSENT_PRAGMA variable count *}', ' Stop; }'],
+              \ [[3, 'Typ', 'Property'], [3, '5ns', 'Unit'], [3, '6ns', 'Unit'],
+              \  [5, 'Selector', 'Block'], [5, 'Max', 'Property'],
+              \  [6, 'TESSENT_PRAGMA', 'Pragma'], [7, 'Stop', 'Statement']])
+        call s:Example(['Spec spec {', ' ' . header . ' {', "  slow { Min 'clk +",
+              \ '  ' . value . "';", " Typ '5ns'; Max '6ns'; }", ' } }', 'Stop;'],
+              \ [[4, '5ns', 'Unit'], [4, '6ns', 'Unit'], [6, 'Stop', 'Statement']])
+      endfor
+    endfor
+    call s:Example(['Waveforms { pin { L {', " 'min(\"a'b\", " . repeat('t', 64) . ")' D;",
+          \ " '4ns' U; } } }", 'Stop;'],
+          \ [[1, 'min', 'Function'], [1, "a'b", 'String'], [2, '4ns', 'Unit'],
+          \  [2, 'U;', 'Event'], [3, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin { LH {', " 'clk + // '", " min(\"a'b\", " . repeat('t', 64) . ")' D/U;",
+          \ " '4ns' U; } } }", 'Stop;'],
+          \ [[2, 'min', 'Function'], [2, "a'b", 'String'], [3, '4ns', 'Unit'],
+          \  [3, 'U;', 'Event'], [4, 'Stop', 'Statement']])
+    call s:Example(['Spec { Category slow {', " x = 'delay /* ' */ + \"a'b\" // '",
+          \ " + 3ns';", ' } }', 'Stop;'],
+          \ [[1, '/*', 'BlockComment'], [1, "a'b", 'String'], [1, '//', 'LineComment'],
+          \  [2, '3ns', 'Unit'], [4, 'Stop', 'Statement']])
+    for value in ['"' . repeat('t', 64) . "' // x\"",
+          \ 'clk /* "' . repeat('t', 64) . "' // x */"]
+      call s:Example(['Spec { Category slow {', " x = 'delay +", value,
+            \ " + 3ns';", " y = '4ns';", ' } }', 'Stop;'],
+            \ [[3, '3ns', 'Unit'], [4, '4ns', 'Unit'], [6, 'Stop', 'Statement']])
+    endfor
+    for [opening, closing] in [['/*', '*/'], ['"', '"']]
+      let operand = opening ==# '/*' ? ' clk' : ''
+      call s:Example(['Spec { Category slow {', " x = 'delay + " . opening,
+            \ repeat('t', 64) . " ' " . closing . operand, " + 3ns';", ' } }', 'Stop;'],
+            \ [[3, '3ns', 'Unit'], [5, 'Stop', 'Statement']])
+      call s:Example(['Spec { Category slow {', " x = 'delay + " . opening,
+            \ "clk'fast/pin" . closing . operand . repeat(' ', 64) . " + 3ns';", " y = '4ns';", ' } }', 'Stop;'],
+            \ [[3, '4ns', 'Unit'], [5, 'Stop', 'Statement']])
     endfor
     for selector in ['Selector "' . repeat('x', 60) . '" { v Typ; }',
           \ 'Selector values { chip.long.delay Min; clk Typ; pin Meas; }']
@@ -1335,6 +1378,9 @@ for g:stil_version in [1999, 2023]
     " A match per division exhausts maxmempattern on generated expressions.
     call s:Example(['Spec { Category fast {', " delay = 'a" . repeat('/b', 10000) . "';",
           \ '} }', 'Stop;'], [[1, '/', 'Operator'], [3, 'Stop', 'Statement']])
+    call s:Example(['Spec { Category fast {', " delay = 'a +", " b" . repeat('/c', 10000) . "';",
+          \ " next = '3ns';", '} }', 'Stop;'],
+          \ [[2, '/', 'Operator'], [3, '3ns', 'Unit'], [5, 'Stop', 'Statement']])
     call s:Example(['Spec { Category fast {', " delay = 'clk / 2 /* divided clock */" . repeat(' ', 48) . "';",
           \ " offset = 'clk // not closed';", " + 2ns';", '} }', 'Pattern p { V { a=H; } }'],
           \ [[1, 'divided', 'BlockComment'], [2, 'not closed', 'LineComment'],

@@ -213,6 +213,9 @@ endif
 let s:part = '\%([^''"/{}]*\)\@>'
 let s:literal = '"[^"]*"\|' . s:comment
 let s:terms = s:part . s:RepeatBatches('\%(' . s:literal . '\)' . s:part)
+" A time expression also admits division. Stop at a line comment or
+" unfinished name so a later apostrophe there cannot end the expression.
+let s:timeTerms = s:part . s:RepeatBatches('\%(' . s:literal . '\|/[*/]\@!\)' . s:part)
 let s:inlineNote = '\%({\*.\{-}\*}\)\@>'
 let s:signals = '''' . s:terms . '''\s*'
 " Only Termination needs quoted signal expressions. Consume one complete
@@ -333,7 +336,7 @@ execute 'syntax region stilSpecBody contained transparent matchgroup=stilDelimit
       \ . s:declarationEnd . ' contains=@stilSpecTokens,stilSpecRows'
 syntax keyword stilBlock Category containedin=@stilSpecContexts nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Variable containedin=@stilSpecContexts
-let s:value = s:expression . ';'
+let s:value = '''' . s:timeTerms . '''\s*;'
 let s:limits = '{\s*\%(\%(Min\|Typ\|Max\)\>\s*' . s:value . '\s*\)\{1,3}}'
 let s:line = '\%(' . s:rowName . '\%(=\s*' . s:value . '\|' . s:limits
       \ . '\|\<\%(Min\|Typ\|Max\|Meas\)\s*;\)' . s:padding . '\)\{1,32}'
@@ -815,18 +818,34 @@ execute 'syntax match stilLabel keepend ~\%#=1' . s:label . '\ze' . s:boundedGap
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax cluster stilExprTokens contains=@stilNames,stilUnit,stilOperator,stilFunction,stilQualifier
-execute "syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/" . s:exprEnd
+let s:timeEnd = ''
+if &l:synmaxcol
+  " A continuation can start inside a name or comment. Reject a stray
+  " closing quote or */ after a candidate apostrophe on that line.
+  " Stop at */ or // without looking back at each division.
+  let s:run = '\%([^"*/]*\)\@>'
+  let s:prefix = '\%(' . s:run . s:RepeatBatches('[*/]/\@!' . s:run) . '\%("\|\*/\)\)\='
+  let s:plain = '\%([^*/"{]*\)\@>'
+  let s:after = s:plain . s:RepeatBatches('\%(' . s:protected . '\|/[*/]\@!\|\*/\@!\)' . s:plain)
+  " Prefer complete tokens over a possible split name. Otherwise a
+  " literal // in a quoted name can hide its closing quote.
+  let s:continued = '\%(' . s:timeTerms . '\%($\|//\)\)\@!'
+  let s:timeEnd = ' end=~\%#=1^\%(^' . s:continued . s:prefix . s:timeTerms . '\%>' . &l:synmaxcol . 'c'''
+        \ . s:after . '\%(//.*\)\=\n\)\@<=~'
+  unlet s:run s:prefix s:plain s:after s:continued
+endif
+execute "syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/" . s:timeEnd . s:exprEnd
       \ . ' contains=@stilExprTokens nextgroup=@stilEvent skipwhite skipnl skipempty'
 unlet s:exprEnd
 " Let the Waveforms parent choose what follows the expression. A signal
 " can have a waveform name, while a time can have an event or reference.
-syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/ contains=@stilExprTokens
-" Vim cannot start an end match beyond synmaxcol. For simple expressions
-" search from the opening quote (lc=1) and give only the final quote delimiter
-" color. A slash may divide, but a comment or string needs the full rules.
+execute "syntax region stilWaveTime contained matchgroup=stilDelimiter start=/'/ end=/'/"
+      \ . s:timeEnd . ' contains=@stilExprTokens'
+" Vim cannot start an end match beyond synmaxcol. Scan the complete
+" expression from its opener (lc=1) and color only the final apostrophe.
 if &l:synmaxcol
-  let s:quoted = ' keepend matchgroup=stilDelimiter start=+''\ze\%([^''"/]\|/[*/]\@!\)*''+'
-        \ . ' end=+''[^'']*''+lc=1,re=e-1,hs=e-1 contains=@stilExprTokens'
+  let s:quoted = ' keepend matchgroup=stilDelimiter start=~\%#=1''\ze' . s:timeTerms . '''~'
+        \ . ' end=~\%#=1''' . s:timeTerms . '''~lc=1,re=e-1,hs=e-1 contains=@stilExprTokens'
   execute 'syntax region stilExpression' . s:quoted . ' nextgroup=@stilEvent skipwhite skipnl skipempty'
   execute 'syntax region stilWaveTime contained' . s:quoted
   unlet s:quoted
@@ -835,7 +854,7 @@ if &l:synmaxcol
   execute 'syntax match stilGroupValue contained transparent keepend ~\%#=1' . s:signals . '~ contains=stilGroupExpression'
   syntax match stilGroupExpression contained transparent display /'.*/ contains=stilExpression
 endif
-unlet s:signals
+unlet s:signals s:timeTerms s:timeEnd
 
 " Give complete clause 17 rows priority over an expression at column one.
 " If the row also closes the block, contain just the quoted expression.
