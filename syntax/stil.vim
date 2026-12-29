@@ -118,6 +118,7 @@ endfunction
 let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
 let s:semiEnd = ''
 let s:listEnd = ''
+let s:includeStart = ''
 let s:includeEnd = ''
 let s:braceEnd = ''
 if &l:synmaxcol
@@ -388,13 +389,15 @@ if &l:synmaxcol
   let s:specStart = ' start=' . s:gapOpen . ' start=' . s:open
   unlet s:gapOpen s:open
   " These declarations can follow any number of hidden closing braces.
-  let s:specEnd .= ' end=/\ze\<\%(UserKeywords\|UserFunctions\)\>/'
+  " A split IfNeed operand belongs to the enclosing Spec or Selector.
+  let s:notOperand = '\%(^\%(.*\<Include\>\)\@=.*\<IfNeed\>' . s:padding . '\%(//.*\)\=\n\)\@<!'
+  let s:specEnd .= ' end=~\%#=1\ze\<\%(UserKeywords\|UserFunctions\)\>\%(' . s:boundedGap . ';\)\@!~'
   " A hidden } may close just a limit or a category. Keep the next
   " section and split Selector choices inside the specification.
   let s:next = '\ze\s*\%(\%(Category\|Variable\)\>\|' . s:choice . '\)\@!'
         \ . '\h\w*\>\s*\%(;\|' . s:rowName . '{\*\@!\)~'
-  let s:specEnd .= ' end=~\%#=1^' . s:next . ' end=~\%#=1\*[/}]\zs' . s:next . 'lc=2'
-  unlet s:next
+  let s:specEnd .= ' end=~\%#=1^' . s:notOperand . s:next . ' end=~\%#=1\*[/}]\zs' . s:next . 'lc=2'
+  unlet s:next s:notOperand
 endif
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
       \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:specHead . s:execEnd . s:declarationEnd
@@ -1237,9 +1240,9 @@ if &l:synmaxcol
   let s:plain = '\%([^";/@:=}{]*\)\@>'
   let s:left = s:plain . s:RepeatBatches('\%(' . s:protected . '\)\@>' . s:plain)
   let s:hidden = '\%>' . &l:synmaxcol . 'c'
-  " A second pair or offset can begin after an unseen semicolon.
+  " A second pair, offset or Include can begin after an unseen semicolon.
   " Release the old value before choosing the new payload's role.
-  let s:pairEnd = ' end=~\%#=1^' . s:HiddenTerminator(';', '\%(.*\%([@=]\|{\*\@!\)' . s:hidden . '\)\@=')
+  let s:pairEnd = ' end=~\%#=1^' . s:HiddenTerminator(';', '\%(.*\%([@=]\|{\*\@!\|\<Include\>\)' . s:hidden . '\)\@=')
         \ . '.*\n\)\@<=~'
   " A fresh offset cannot continue the previous assignment. Check for
   " a hidden operator before splitting the preceding row into statements.
@@ -1255,6 +1258,23 @@ if &l:synmaxcol
     return ' start=~\%#=1^\%(' . a:prefix . '\)\@='
           \ . '\%(\n\{1,1024}.\|[^={};]\)\=~rs=s'
   endfunction
+  " The Include keyword can straddle the limit. Skip complete statements
+  " and block headers before checking the last, unterminated statement.
+  let s:cut = '\%>' . max([0, &l:synmaxcol - len('Include')]) . 'c'
+  let s:open = s:RepeatBatches(s:values . '{\*\@!' . s:padding)
+  let s:part = '\%(' . s:comment . '\|"[^"]*"\s*\|\.\s*\|IfNeed\>\s*\)'
+  " Bare Include rows need no statement scan, even for a long path.
+  let s:prefix = '\%(\%(.*[;{}]\)\@=' . s:prior . s:open . '\|' . s:padding . '\)\@>'
+  let s:include = '\%(^\%(.*' . s:cut . '\<Include\>\)\@=' . s:prefix
+        \ . s:cut . 'Include\>\%(' . s:boundedGap . '"\)\@=\s*' . s:RepeatBatches(s:part)
+  " Resume after whitespace, a wrapped comment or a hidden opening quote.
+  " Only the first */ can close a comment from the preceding row.
+  " Reject nearby repeats before searching back through a long line.
+  let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=')
+        \ . ' start=~\%#=1\*/\%(\%(\*/.\{0,32}\*/\)\@36<!\)\@='
+        \ . s:include . '/\*.*\n\%(.\{-}\*/\)\@>\)\@<=~lc=2'
+        \ . ' matchgroup=stilString start=~\%#=1^\%(' . s:include . '"[^"]*\n\)\@<=\)\@=[^"]*\%(\n[^"]*\)\{0,1024}"~'
+  unlet s:prefix s:cut s:open s:part s:include
   let s:assignmentStart = s:Resume(s:equal)
   " If a repeat, length or decimal expression wraps, the first token is
   " still an operand. Skip complete pairs inside the outer parentheses.
@@ -1537,16 +1557,10 @@ execute 'syntax match stilStatement contained containedin=@stilCharacterBodies #
 execute 'syntax match stilStatement #\<ANN\>\ze' . s:gap . '{\*#'
       \ . ' containedin=@stilStatementBodies,@stilCharacterBodies nextgroup=@stilAnnotations skipwhite skipnl skipempty'
 
-" Clause 10 allows Include at statement positions inside other blocks.
-" Require a filename so Include can still be literal waveform characters.
-execute 'syntax region stilNestedInclude contained transparent matchgroup=stilInclude'
-      \ . ' start=#\<Include\>\ze' . s:gap . '"# matchgroup=NONE end=#;#' . s:includeEnd
-      \ . ' containedin=@stilStatementBodies,@stilCharacterBodies'
-      \ . ' contains=stilString,stilDelimiter,stilInclude,stilBlock,stilLineComment,stilBlockComment'
 " In IfNeed these words are block types and do not open their usual regions.
 syntax keyword stilBlock contained SignalGroups Procedures MacroDefs Spec Selector
 syntax keyword stilInclude contained UserKeywords UserFunctions
-unlet s:name s:segment s:domain s:includeEnd
+unlet s:name s:segment s:domain
 
 syntax keyword stilTodo contained TODO FIXME XXX NOTE
 " Beyond synmaxcol Vim can still find a literal /* but miss //.*.
@@ -1677,6 +1691,14 @@ let s:dataRun = '\%([ \tA-Za-z0-9\\%#]*\)\@>'
 execute 'syntax match stilTail contained transparent keepend ~\%#=1^'
       \ . s:Wrapped(s:dataRun, s:separator) . ';~ contains=@stilPayload,stilTailEnd'
 syntax region stilTailEnd contained display transparent matchgroup=stilOperator start=/;/ end=/\ze.\|$/
+" Take priority over stilTail when the operand starts a data-like row.
+" Clause 10 allows Include at statement positions inside other blocks.
+" Require a filename so Include can still be literal waveform characters.
+execute 'syntax region stilNestedInclude transparent' . s:includeStart . ' matchgroup=stilInclude'
+      \ . ' start=#\<Include\>\ze' . s:gap . '"# matchgroup=NONE end=#;#' . s:includeEnd
+      \ . ' containedin=@stilStatementBodies,@stilCharacterBodies'
+      \ . ' contains=stilString,stilDelimiter,stilInclude,stilBlock,stilLineComment,stilBlockComment'
+unlet s:includeStart s:includeEnd
 " Multi-bit and timed continuations take priority over a single data row.
 if &l:synmaxcol
   execute 'syntax region stilMultiData contained transparent' . s:Resume(s:multi)

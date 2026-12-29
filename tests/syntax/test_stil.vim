@@ -1341,6 +1341,45 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Hidden Include starts must retain the same IfNeed roles as visible ones.
+for g:stil_version in [1999, 2023]
+  enew!
+  let lines = []
+  let checks = []
+  let gap = repeat(' ', 56)
+  for kind in split('STIL Header Signals SignalGroups ScanStructures Spec Selector Timing PatternBurst PatternExec Procedures MacroDefs Pattern Include UserKeywords UserFunctions Ann')
+    let role = kind ==# 'Ann' ? 'Statement'
+          \ : index(['Include', 'UserKeywords', 'UserFunctions'], kind) >= 0 ? 'Include' : 'Block'
+    call extend(lines, ['V { pin=H;' . gap . 'Include "path" IfNeed', kind . '; clk=P; }'])
+    call extend(checks, [[len(lines), kind, role], [len(lines), 'P;', 'Data']])
+  endfor
+  for [head, first, rest, tail, token, role] in [
+        \ ['Signals {', 'Include', '"pins" IfNeed Signals;', 'pin In; }', 'In;', 'Type'],
+        \ ['Signals {', 'Include "fi', 'le" IfNeed Spec;', 'pin In; }', 'In;', 'Type'],
+        \ ['V {', 'Include "a" /* note', '*/ IfNeed Pattern;', 'clk=P; }', 'P;', 'Data'],
+        \ ['ScanCells {', 'Include "a".', '"b" IfNeed Spec;', '"ff" CT1; }', 'CT1', 'Name'],
+        \ ['Selector sel {', 'Include "a" // file', 'IfNeed Timing;', 't1 Max; }', 'Max', 'Property'],
+        \ ['V { a=' . repeat('0', 64) . ';', 'Include /* c */ "a"', 'IfNeed Pattern;', 'clk=P; }', 'P;', 'Data']]
+    call extend(lines, [head . gap . first, rest, tail])
+    call extend(checks, [[len(lines)-1, 'IfNeed', 'Include'], [len(lines), token, role]])
+  endfor
+  call extend(lines, ['Selector sel {' . gap . 'Include "a" IfNeed // kind', 'UserKeywords;', 't Max; }'])
+  call add(checks, [len(lines), '}', 'Delimiter'])
+  call extend(lines, ['Selector sel {' . gap . '} // Include "pins" IfNeed', 'UserKeywords CUSTOM;'])
+  call add(checks, [len(lines), 'UserKeywords', 'Include'])
+  for suffix in ['// Include "x"', '/* Include "x" */', 'ANN {* Include "x" *}', 'a=Include']
+    call extend(lines, ['V {' . gap . suffix, 'IfNeed Signals; }'])
+    call add(checks, [len(lines), 'IfNeed', 'Data'])
+  endfor
+  call setline(1, lines)
+  setlocal synmaxcol=48 syntax=stil
+  syntax sync fromstart
+  for check in checks
+    call call('s:Check', check)
+  endfor
+  let &l:synmaxcol = saved_limit
+endfor
+
 " Direct jumps into timing tables beyond the normal synchronization window.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
