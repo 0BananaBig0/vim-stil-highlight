@@ -1221,6 +1221,68 @@ for g:stil_version in [1999, 2023]
       endif
       call s:Check(line('$') - 1, 'Stop', 'Statement')
     endfor
+    " Comments can separate the values, the inner brace and the next pin.
+    for [row, suffix] in [
+          \ [' /* lead */ LH; HL;', [' } pin=X;']],
+          \ [' LH; /* mid */ HL;', [' } pin=X;']],
+          \ [' LH; HL; /* end */', [' } pin=X;']],
+          \ [' LH; HL;', [' /* end */ } // next', ' pin=X;']],
+          \ [' LH; HL;', [' }', ' /* gap */', ' pin /* set */ =X;']],
+          \ [' LH; HL;', [' } /* gap', ' ends */ pin=X;']],
+          \ [' LH; HL;', [' /* end */', ' } /* gap', ' continued', ' */ pin /* set */', ' =X;']],
+          \ [' LH; HL;', [' } pin', ' = // set', ' X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' q=X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' Ann {* note *} q=X;']],
+          \ [' LH; HL;', [' } Ann {* note *}', ' pin=X;']],
+          \ [' LH; HL;', [' } ANN {* TESSENT_PRAGMA vector_set', ' test *} pin=X;']],
+          \ [' LH; HL;', [' }', ' ANN {* TESSENT_PRAGMA vector_set test *}', ' pin=X;']]]
+      enew!
+      call setline(1, ['V { bus {'] + repeat([row], 1200) + suffix + [' } Stop;'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1201, 'LH', 'Data')
+      call s:Check(1201, 'HL', 'Data')
+      call s:Check(line('$') - 1, 'X', 'Data')
+      call s:Check(line('$'), 'Stop', 'Statement')
+      if row =~# '/\*'
+        call s:Check(1201, '/*', 'BlockComment')
+      elseif suffix[0] =~# '//'
+        call s:Check(1202, '//', 'LineComment')
+      elseif suffix[0] =~# 'Ann'
+        call s:Check(1202, 'note', 'Annotation')
+      elseif get(suffix, 1, '') =~# 'ANN'
+        call s:Check(1203, 'vector_set', 'PragmaKind')
+      endif
+    endfor
+  endfor
+  " A closing marker in a line comment needs the enclosing context.
+  enew!
+  call setline(1, ['V { bus {'] + repeat([' LH; HL;'], 40) + [' } pin=X; // *}', ' } Stop;'])
+  setlocal synmaxcol=48 syntax=stil
+  call s:Check(41, 'HL', 'Data')
+  call s:Check(42, '*}', 'LineComment')
+  call s:Check(43, 'Stop', 'Statement')
+  " A hidden raw-event flag must not scan every leading comment on
+  " unrelated data rows, or exhaust the regex budget when present.
+  let saved_budget = &maxmempattern
+  set maxmempattern=256
+  for [prefix, role] in [['V { bus {', 'Data'], ['V { a=' . repeat(' ', 60) . '\e', 'Event']]
+    enew!
+    call setline(1, [prefix, repeat('/*x*/ ', 10000), ' DU;', ' } Stop;'])
+    setlocal synmaxcol=48 syntax=stil
+    syntax sync fromstart
+    call s:Check(2, '/*', 'BlockComment')
+    call s:Check(3, 'DU', role)
+  endfor
+  let &maxmempattern = saved_budget
+  for gap in [' } ' . repeat('/*x*/ ', 129) . 'pin=', ' } pin=' . repeat('/*x*/ ', 129)]
+    enew!
+    call setline(1, ['V { bus {'] + repeat([' LH; HL;'], 1200) + [gap . 'X; } Stop;'])
+    setlocal synmaxcol=0 syntax=stil
+    call s:Check(1201, 'LH', 'Data')
+    call s:Check(1202, 'X', 'Data')
+    call s:Check(1202, 'Stop', 'Statement')
   endfor
   for suffix in [[repeat(' ', 60) . '}', ' pin=X;'],
         \ [' } pin=X; q' . repeat(' ', 60) . '=', ' LH;']]
@@ -1246,6 +1308,7 @@ for g:stil_version in [1999, 2023]
           \ [' } @20 { pin=DU; } } Stop; ' . closer],
           \ [' } pin=X; "q"=Y; } Stop; ' . closer],
           \ [' } pin=X; } Stop; // path/to * end ' . closer],
+          \ [' } pin=X; // ' . closer, ' } Stop;'],
           \ [' } pin=X; } Stop; /* embedded ' . closer],
           \ [' } pin=X;', ' q=Y; } Stop;', closer]]
       enew!
