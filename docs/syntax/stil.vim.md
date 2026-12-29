@@ -579,6 +579,24 @@ or nested blocks. Only the nested level needs signal expressions
 for Termination. Keep the alternatives disjoint so a malformed row
 can fall back without retrying different ways to split a name.
 
+When the opening brace is beyond `synmaxcol`, `s:blockHead` checks the
+preceding line for a list header. Skip complete statements and flat
+blocks before the header. A PatternBurst can still be open when PatList
+starts. SignalGroups needs a definition brace after its optional domain
+to distinguish it from a reference. `s:blockOpen` accepts complete
+entries with semicolons or flat attribute blocks after that brace.
+The resumed regions share their normal end rules. The attribute rule
+must leave the list opener alone, even after a reference on the same
+line. A split header or deeper hidden nesting can still lose context.
+
+For a jump near the end of Signals, require two to eight rows with
+directions and up to 32 declarations per row. The closing brace must
+lead to EOF or a top-level keyword. Reject apparent assignments and
+look for an enclosing comment, annotation or string terminator.
+Bare group assignments and pattern names can look like vector data
+when the header is more than 1,024 lines away. Use
+`:syntax sync fromstart` to replay from the start in that buffer.
+
 When the closing brace is hidden, `s:entryEnd` checks for an override
 or an entry sharing a line with PatList or an annotation. `s:patEnd` checks for
 the list's own closing brace. Commit leading comments before testing

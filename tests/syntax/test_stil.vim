@@ -1341,6 +1341,89 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Hidden declaration braces must retain their signal and pattern lists.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    for [head, row, token, role] in [
+          \ ['Signals', ' ScanCellType In; io[3..0] InOut;', 'InOut', 'Type'],
+          \ ['PatList', 'IddqTestPoint;', 'IddqTestPoint', 'Name'],
+          \ ['PatList', ' /* note */ IddqTestPoint;', 'IddqTestPoint', 'Name'],
+          \ ['SignalGroups', 'grp=bus[7..0];', '7', 'Number'],
+          \ ['SignalGroups dom', "pins = 'a+b' { DataBitCount 2; }", 'DataBitCount', 'Property'],
+          \ ['SignalGroups lib."domain"', "pins = 'p[3..0]' { DefaultState D; }", 'D;', 'Event'],
+          \ ['SignalGroups', 'alias = IddqTestPoint;', 'IddqTestPoint', 'Name']]
+      for header in [head . gap . '{', head . ' /*' . gap . '*/ {',
+            \ 'Ann {* note *}' . gap . head . ' {']
+        call extend(lines, [header, row, '}', 'Pattern run { IddqTestPoint; V { a=H; } }'])
+        call extend(checks, [[len(lines)-2, token, role], [len(lines), 'IddqTestPoint', 'Statement'],
+              \ [len(lines), 'H;', 'Data']])
+        if head !~# '^SignalGroups'
+          call add(checks, [len(lines)-1, '}', 'Delimiter'])
+        endif
+      endfor
+    endfor
+    call extend(lines, ['PatternBurst pb { PatList' . gap . '{ old;', 'IddqTestPoint;', '} }'])
+    call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    call extend(lines, ['Include "pins"; Signals' . gap . '{ clk In;', 'data Out;', '}'])
+    call add(checks, [len(lines), '}', 'Delimiter'])
+    call extend(lines, ["SignalGroups" . gap . "{ old = 'a+b';", 'alias = IddqTestPoint;', '}'])
+    call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    call extend(lines, ['Signals' . gap . '{ pin In { DefaultState U; }', 'data Out;', '}'])
+    call add(checks, [len(lines), '}', 'Delimiter'])
+    call extend(lines, ['SignalGroups' . gap . "{ grp = 'a+b' { DefaultState U; }", 'alias = IddqTestPoint;', '}'])
+    call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    call extend(lines, ['PatternBurst pb { PatList' . gap . '{ old { SignalGroups dom; }', 'IddqTestPoint;', '} }'])
+    call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    for before in ['PatternBurst pb { SignalGroups dom; ', 'PatternBurst pb { PatList { one; } ']
+      call extend(lines, [before . 'PatList' . gap . '{', 'IddqTestPoint;', '} }'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    endfor
+    call extend(lines, ['Signals {', 'pin In /* ; PatList */' . gap . '{', 'DefaultState U;', '} }'])
+    call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
+    for prefix in ['// PatList {', '/* Signals { */', 'ANN {* SignalGroups { *}',
+          \ 'SignalGroups "domain";', 'Include "defs" IfNeed SignalGroups;']
+      call extend(lines, [gap . prefix, 'IddqTestPoint;', 'V { pin=HL; }'])
+      call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    endfor
+    call setline(1, lines)
+    for check in checks
+      call call('s:Check', check)
+    endfor
+    let &l:synmaxcol = saved_limit
+  endfor
+endfor
+
+" Direct jumps into signal lists need complete rows with directions.
+for g:stil_version in [1999, 2023]
+  for row in ['pin In;', ' vdd Supply; // power', 'aux Pseudo;', '"pad" Out;', 'io[3..0] InOut;',
+        \ 'ScanCellType In; IddqTestPoint Out;', 'signal In { DefaultState U; }']
+    enew!
+    call setline(1, ['Signals {'] + repeat([row], 1200) + ['}', 'ANN {* TESSENT_PRAGMA procedure *}', 'V { pin=H; }'])
+    setlocal syntax=stil
+    call s:Check(1201, matchstr(row, '\<\%(InOut\|In\|Out\|Supply\|Pseudo\)\>'), 'Type')
+    call s:Check(1202, '}', 'Delimiter')
+    call s:Check(1203, 'procedure', 'PragmaKind')
+    call s:Check(1204, 'H;', 'Data')
+  endfor
+  for [head, ending, role] in [['Ann {*', ['}', 'Signals {', '*}'], 'Annotation'],
+        \ ['/*', ['}', 'SignalGroups {', '*/'], 'BlockComment'],
+        \ ['Header { Title "', ['}', 'Pattern p {', '"; }'], 'String'],
+        \ ['V { bus {', ['} clk=P; }'], 'Data'], ['V { bus {', ['}', 'ANN = HL;', '}'], 'Data']]
+    enew!
+    call setline(1, [head] + repeat(['pin In;'], 40) + ending + ['V { a=HL; }'])
+    setlocal syntax=stil
+    call s:Check(41, 'In', role)
+    call s:Check(line('$'), 'HL', 'Data')
+  endfor
+endfor
+
 " Hidden user declarations keep Tessent and other extension names local.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

@@ -7,6 +7,53 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Signal and pattern lists against bdb06bb
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signals | 1999 §14.1 p. 75 and 2023 §14.2 p. 82 | Recover the list after a hidden opening brace. Checked In, Out, InOut, Supply and Pseudo on direct jumps near the end of a long list. |
+| SignalGroups | 1999 §15.1 p. 77 and 2023 §15.2 p. 85 | Restore group names, assignment operators and attributes after unnamed and qualified headers. Leave domain references alone. |
+| Signal expressions | 1999 §6.14 p. 63 and 2023 §6.15 p. 70 | Checked single names, indexed ranges and quoted sums with DefaultState and DataBitCount. |
+| PatList | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Resume after an inline PatternBurst header, a domain reference, a preceding list or a complete entry with overrides. |
+| Protected text | 1999 §§6.5–8 pp. 58–59 and §13 p. 74, 2023 §§6.6–9 pp. 65–66 and §13 p. 81 | Ignore apparent declarations in comments, annotations and strings. Keep direction-like data inside multi-bit vectors. |
+| Extension names | [Tessent forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE | Keep IddqTestPoint as a name in lists and a statement after them. Check ANN and TESSENT_PRAGMA after a jump. |
+
+For each edition, compared visible token starts at a column limit of
+48 with unlimited replay. Two sets of 612 layouts covered 12,990
+positions each, including entries with flat attributes. Another 144
+layouts covered 2,448 positions after earlier statements and blocks.
+Some cases isolate a syntax fragment. The stress checks used a 256 KiB
+regex budget with 50,000 spaces or 10,000 comments, annotations,
+statements or entries. See the [implementation notes](syntax/stil.vim.md)
+for limits on hidden nesting and ambiguous jumps.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+Hidden braces follow 56 spaces with a column limit of 48. The baseline
+missed the affected list context and the closing brace after jumps.
+
+| Workload | bdb06bb | Updated |
+|---|---:|---:|
+| 10 jumps to the last pin in 1,200-row lists | 340.06 | 4.86 |
+| 10,000 ordinary signal rows | 105.89 | 100.46 |
+| 10,000 ordinary group assignments | 53.07 | 49.36 |
+| 1,000 hidden Signals braces | 62.02 | 97.78 |
+| 1,000 hidden PatList braces in PatternBurst | 147.69 | 172.84 |
+| 1,000 hidden SignalGroups braces | 115.34 | 171.01 |
+| 1,000 hidden braces after qualified domains | 160.35 | 200.67 |
+| 100 SignalGroups braces after 3,000 spaces | 176.21 | 274.30 |
+| 20,000 vectors | 116.07 | 112.64 |
+| 20,000 wrapped vectors | 176.72 | 179.85 |
+| 3,000 waveform rows | 19.67 | 20.91 |
+| 100 jumps in 20,000 vectors | 19.03 | 18.73 |
+
+The combined benchmark took 1.98 and 1.95 seconds with median peak
+memory of 17,580 and 17,460 KiB. Recognizing hidden braces costs extra
+work. In nine separate pairs, checking for a possible brace before
+scanning statements reduced the time for 1,000 fully hidden group
+headers from 210.59 to 192.26 ms. Both variants took 2.24 seconds
+overall. The main speedup comes from restarting near the end of a
+signal list.
+
 ## User declarations against c880ed9
 
 | Rule | Evidence (printed pages) | Result |
