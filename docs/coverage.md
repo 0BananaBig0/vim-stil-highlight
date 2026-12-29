@@ -33,17 +33,17 @@ record row. Each lookup checked the enclosing syntax group at column 3.
 
 | Workload | 7c25fe7 | Updated |
 |---|---:|---:|
-| 20,000 vectors | 70.64 | 66.49 |
-| 20,000 wrapped vectors | 110.32 | 115.34 |
-| 3,000 waveform rows | 11.68 | 11.83 |
-| 100 vector jumps | 10.96 | 11.37 |
-| 100 signal jumps | 9.68 | 10.00 |
-| 100 typed cell jumps | 8.42 | 9.13 |
-| 100 indexed cell jumps | 11.04 | 11.98 |
+| 20,000 vectors | 64.85 | 64.90 |
+| 20,000 wrapped vectors | 103.76 | 108.36 |
+| 3,000 waveform rows | 10.63 | 10.87 |
+| 100 vector jumps | 9.81 | 9.76 |
+| 100 signal jumps | 9.07 | 9.68 |
+| 100 typed cell jumps | 7.67 | 8.06 |
+| 100 indexed cell jumps | 10.71 | 11.18 |
 
-Median wall time rose from 0.29 to 0.31 seconds and peak RSS changed from
-16,580 to 16,516 KiB. The extra jump checks cost under 1 ms per 100 jumps
-in these samples. Sequential times varied in both directions. The guard
+Median wall time was 0.27 seconds for both runs and peak RSS changed from
+16,532 to 16,248 KiB. The extra jump checks cost under 1 ms per 100 jumps
+in these samples. Wrapped vectors took about 4.6 ms longer. The guard
 looks ahead at most 15 more quoted rows to limit work in real scan lists.
 Longer examples or text containing nested code can still confuse recovery.
 

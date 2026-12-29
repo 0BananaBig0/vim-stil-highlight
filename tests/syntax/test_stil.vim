@@ -2787,11 +2787,13 @@ for g:stil_version in [1999, 2023]
   " The final record can share a line with the end of the comment.
   for records in [['"a" CT1;', '"b" CT2;'], repeat(['"a" In; "b" Out;'], 4),
         \ repeat(['"\a[1] " ; "\b[2] " ; "\c[3] " ;'], 3)]
-    enew!
-    let records[-1] .= ' */'
-    call setline(1, ['/*'] + records + repeat(['// gap'], 20) + ['Stop;'])
-    setlocal syntax=stil
-    call s:Check(line('$'), 'Stop', 'Statement')
+    for tail in [' */', ' done */', ' */ // comment', ' */ Stop;']
+      enew!
+      call setline(1, ['/*'] + records[:-2] + [records[-1] . tail]
+            \ + repeat(['// gap'], 20) + ['Stop;'])
+      setlocal syntax=stil
+      call s:Check(line('$'), 'Stop', 'Statement')
+    endfor
   endfor
 endfor
 
