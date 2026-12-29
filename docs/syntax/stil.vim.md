@@ -112,11 +112,15 @@ ordinary vectors never search for procedure names.
 
 `s:targetGap` lets a name start in the whitespace before a hidden
 first segment. A visible segment on the following line can then
-complete a call target or a statement reference. When a second vector
-starts past the column limit, `s:nextVector` checks the preceding
-line for an unfinished header after complete statements. Define that
-start after comments and annotations so they can occupy column one.
-The first visible line can also start with a timed offset.
+complete a call target or a statement reference. Reuse the bounded
+dotted suffix for readbacks and references. A single repeated group
+can exhaust Vim’s regex budget on a long path. A fresh statement can
+open a quoted name just after another wrapped reference closes.
+
+When a second vector starts past the column limit, `s:nextVector` checks
+the preceding line for an unfinished header after complete statements.
+Define that start after comments and annotations so they can occupy
+column one. The first visible line can also start with a timed offset.
 
 `s:Wrapped` greedily checks up to 16 separators. Each can be a line
 break with an optional line comment or an inline block comment.
@@ -138,10 +142,13 @@ semicolon use the ordinary payload rules.
 
 In multi-bit blocks a semicolon separates values. `s:multi` skips
 complete fields, including balanced inner blocks, and recovers a
-hidden opening brace. Give this start priority over `stilTail`, which
-stops at the first semicolon. Keep `stilMultiRows` in the parent
-region's token list so other regions skip the batch check. Leave a
-trailing Ann or ANN for the annotation rule on the next line.
+hidden opening brace. Account for earlier flat vectors, leading
+comments and quoted or qualified labels. A hidden semicolon can also
+end an ordinary assignment immediately before the new block. Give
+this start priority over `stilTail`, which stops at the first semicolon.
+Keep `stilMultiRows` in the parent region's token list so other
+regions skip the batch check. Leave a trailing Ann or ANN for the
+annotation rule on the next line.
 
 Design 2005 readbacks and raw events can start beyond the limit.
 Check for a flag after the assignment, skipping complete names and

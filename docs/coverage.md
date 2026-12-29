@@ -13,23 +13,30 @@ ATPG behavior.
 |---|---|---|
 | Cyclized and multi-bit data | 1999 §§21.1–2 pp. 100–101 and 2023 §§21.2–3 pp. 108–109 | Restored values after a hidden opening brace. Kept repeat counts and local mappings distinct from data. A semicolon in a multi-bit block separates values. |
 | Timed data | 1999 §21.3 p. 102 and 2023 §21.4 p. 110 | Restored a timed first line in a second vector. Checked transitions between data and a timed block. |
-| Scan data and labels | 1999 §§21.4–5 pp. 102–103 and 2023 §§21.5–6 pp. 110–111 | Checked serial data with a length flag, label declarations, and qualified references after Goto. |
+| Scan data and labels | 1999 §§21.4–5 pp. 102–103 and 2023 §§21.5–6 pp. 110–111 | Checked serial data and qualified Goto targets. Preserved data after quoted or qualified labels and a hidden semicolon. |
 | Pattern statements | 1999 §22 pp. 103–108 and 2023 §22 pp. 111–117 | Recovered V, Vector, C, Condition, Call and Macro after column breaks. Preserved qualified names after W, WaveformTable and ScanChain. Checked loops, breakpoints, IDDQ, Stop and 2023 gated clock controls. |
 | Pattern and routines | 1999 §§23–24 pp. 108–115 and 2023 §§23–24 pp. 117–126 | Checked TimeUnit, W, substitutions, Shift and 2023 ShiftMultiple. |
 | Annotations | 1999 §13 p. 74, 2023 §13 p. 81 and [Tessent forms](#tool-forms) | Preserved Ann and ANN at column one and after wrapped data. Checked all 12 supported pragma kinds. |
 | Readbacks and raw events | [Design 2005 §§15.1–3](#design-2005-extensions) | Preserved one name including its selector or one packed event list after a hidden flag. Returned to data for the next token. |
 
-Vim and terminal gVim each compared 7,182 pattern layouts per edition
+Vim and terminal gVim each compared 8,968 pattern layouts per edition
 against unlimited highlighting at ca52f95. The baseline with a column
-limit of 48 differed on 4,450 layouts. The updated rules matched the
+limit of 48 differed on 5,878 layouts. The updated rules matched the
 reference at 48 and unlimited for all compared token starts in the
 first 48 bytes of each ASCII line. The comparisons check consistency.
 They cannot establish that the reference handles all inputs correctly.
 
 At each of 0, 48 and 3000, both editors passed 48 example token checks
 for 1999 and 51 for 2023, plus 84 checks per edition with a 256 KiB
-regex budget and up to 10,000 values or rows. The reserved word and
-Siemens STILVerify example checks passed in both editors.
+regex budget and up to 10,000 values or rows. Separate checks with
+the same budget covered 10,000 dotted segments in references, call
+targets and readbacks. The reserved word and Siemens STILVerify
+example checks passed in both editors.
+
+Both editors recognized multi-bit data on a cold jump 500 rows into
+a block. In 10,000 identical rows of `LH; HL;`, a jump to the last
+row exceeded the 1,024-line synchronization window. Both editors
+showed names there until replay from the start restored the data role.
 
 Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
 The multi-bit cases use 3,000 lines and a lookup of the following Stop.
@@ -39,21 +46,21 @@ of 48. The other multi-bit cases use 3000.
 
 | Workload | ca52f95 | Updated |
 |---|---:|---:|
-| Dense multi-bit rows | 22.04 | 15.44 |
-| One value per line | 11.98 | 9.68 |
-| 1,000 hidden multi-bit blocks | 86.50 | 119.81 |
-| 3,000 qualified calls | 19.36 | 20.20 |
-| 1,500 labeled W and V pairs | 83.65 | 82.51 |
-| 3,000 payload rows | 11.27 | 12.25 |
-| 40 scan calls | 21.67 | 21.21 |
-| 20,000 vectors | 94.75 | 95.01 |
-| 20,000 wrapped vectors | 151.65 | 147.52 |
-| 3,000 waveform rows | 17.43 | 16.70 |
-| 100 vector jumps | 15.21 | 15.04 |
+| Dense multi-bit rows | 40.94 | 26.19 |
+| One value per line | 23.22 | 18.66 |
+| 1,000 hidden multi-bit blocks | 160.14 | 209.94 |
+| 3,000 qualified calls | 37.66 | 38.11 |
+| 1,500 labeled W and V pairs | 156.58 | 153.12 |
+| 3,000 payload rows | 22.93 | 23.07 |
+| 40 scan calls | 37.87 | 42.27 |
+| 20,000 vectors | 168.62 | 176.86 |
+| 20,000 wrapped vectors | 280.02 | 278.23 |
+| 3,000 waveform rows | 33.90 | 32.35 |
+| 100 vector jumps | 29.47 | 29.22 |
 
-Greedy batches reduced dense multi-bit replay time by 30%. The median
-for all workloads went from 0.65 to 0.72 seconds. Median peak RSS went
-from 16,592 to 16,472 KiB. No additional files are read during editing.
+Greedy batches reduced dense multi-bit replay time by 36%. The median
+for all workloads went from 1.20 to 1.24 seconds. Median peak RSS went
+from 16,696 to 16,708 KiB. No additional files are read during editing.
 Recovery checks the previous line within the existing synchronization
 window. Multiple hidden levels and incomplete names can remain ambiguous.
 These tests do not evaluate data width, label uniqueness or pattern state.

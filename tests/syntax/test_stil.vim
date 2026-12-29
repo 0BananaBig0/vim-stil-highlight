@@ -1238,6 +1238,27 @@ for g:stil_version in [1999, 2023]
       call s:Example([cmd . gap . 'lib.', ' IddqTestPoint; Stop;'],
             \ [[0, cmd, 'Statement'], [1, 'Iddq', 'Name'], [1, 'Stop', 'Statement']])
     endfor
+    for prefix in ['"label one": V { a', 'V { a=H; } V { a', 'lib.loop1: Call load { a']
+      call s:Example([prefix . gap . '{', 'HL; LH; } pin=X; } Stop;'],
+            \ [[1, 'LH', 'Data'], [1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['label: V { a=' . gap . '\e', 'DU; pin=X; } Stop;'],
+          \ [[1, 'DU', 'Event'], [1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+    call s:Example(['W ' . gap . '"lib', ' table"; Stop;',
+          \ 'Macro ' . gap . '"lib', ' name".load { pin=X; } Stop;'],
+          \ [[1, 'table', 'String'], [1, 'Stop', 'Statement'], [3, 'name', 'String'],
+          \ [3, 'load', 'Name'], [3, 'X', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V { bus=' . repeat('LH', 40) . ';bus2 {', ' LX; HL; } endPin=X; } Stop;',
+          \ 'Call' . gap . '/* note */ lib.', ' IddqTestPoint { pin=X; } Stop;'],
+          \ [[1, 'HL', 'Data'], [1, 'X', 'Data'], [1, 'Stop', 'Statement'],
+          \ [3, 'Iddq', 'Name'], [3, 'X', 'Data'], [3, 'Stop', 'Statement']])
+    let saved_budget = &maxmempattern
+    set maxmempattern=256
+    call s:Example(['W ' . gap . repeat('lib.', 1024), ' IddqTestPoint; Stop;'],
+          \ [[1, 'IddqTestPoint', 'Name'], [1, 'Stop', 'Statement']])
+    call s:Example(['V { a=' . gap . '\W' . repeat('q.', 10000), ' pin[0] LH; } Stop;'],
+          \ [[1, 'pin', 'Name'], [1, 'LH', 'Data'], [1, 'Stop', 'Statement']])
+    let &maxmempattern = saved_budget
     call s:Example(['V { a' . gap . '= \Wchip.', ' IddqTestPoint HL; pin=X; } Stop;',
           \ 'V { a' . gap . '= \e', ' UDZ; pin=X; } Stop;'],
           \ [[1, 'Iddq', 'Name'], [1, 'HL', 'Data'], [1, 'X', 'Data'],

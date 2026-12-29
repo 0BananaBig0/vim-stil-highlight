@@ -93,13 +93,6 @@ syntax cluster stilTrivia contains=stilBlockComment,stilLineComment,stilAnnotati
 " retries the function lookahead on every line of a long variable name.
 execute 'syntax match stilQualifier contained transparent #\.' . s:gap . s:name . '#'
       \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
-" Begin in the gap when the first segment is hidden. The suffix may
-" continue on a visible line and determine the following syntax.
-let s:targetGap = &l:synmaxcol ? '\%(\%(\s\@1<!\s\+\)\@>\%>' . &l:synmaxcol . 'c\)\=' : ''
-" A domain, label or pin reference can share a spelling with an extension.
-" STARC PDF 146 also puts Pseudo after a ScanOut pin.
-execute 'syntax match stilReference contained transparent ~\%#=1' . s:targetGap . s:name . '\ze' . s:gap . '\%([[;{]\|Pseudo\>\)~'
-      \ . ' contains=stilName,stilString,stilDelimiter,@stilTrivia'
 " Commit runs of unambiguous tokens every 128 matches to bound the
 " regex stack on long scan expressions, vectors and comment lists (E363).
 function! s:RepeatBatches(token) abort
@@ -914,6 +907,13 @@ if get(g:, 'stil_version', 2023) ==# '1999'
 endif
 let s:suffix = s:RepeatBatches(s:boundedGap . '\.' . s:boundedGap . s:segment)
 let s:target = s:segment . s:suffix
+" Begin in the gap when the first segment is hidden. The suffix may
+" continue on a visible line and determine the following syntax.
+let s:targetGap = &l:synmaxcol ? '\%(\s\@1<!\s\@=' . s:padding . '\%>' . &l:synmaxcol . 'c\)\=' : ''
+" A domain, label or pin reference can share a spelling with an extension.
+" STARC PDF 146 also puts Pseudo after a ScanOut pin.
+execute 'syntax match stilReference contained transparent ~\%#=1' . s:targetGap . s:target . '\ze' . s:boundedGap . '\%([[;{]\|Pseudo\>\)~'
+      \ . ' contains=stilName,stilString,stilInheritQuote,stilDelimiter,@stilTrivia'
 " Keep quoted segments inside the matched name even when the closing
 " quote is hidden. A leading space run can expose a call past synmaxcol.
 syntax region stilQuotedSegment contained transparent start=/"/ end=/"/ contains=NONE
@@ -1183,7 +1183,7 @@ syntax keyword stilStatement Call Macro nextgroup=@stilCallTarget skipwhite skip
 let s:first = '\%(\%(\.\s*\%(' . s:comment . '\)*'
       \ . '\|\%(\.\s*\)\@<=\s\{64}\)\@64<!\%(\<\h\|"\)\)\@='
 execute 'syntax match stilCallTarget contained transparent ~\%#=1' . s:targetGap . s:target . '~'
-      \ . ' contains=stilName,stilString,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
+      \ . ' contains=stilName,stilString,stilInheritQuote,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
 " A missed closing brace leaves a region open at the next line. Inspect
 " only the preceding line, ignoring braces in names, comments and notes.
 let s:vectorEnd = ''
@@ -1226,7 +1226,7 @@ if &l:synmaxcol
   let s:hidden = '\%>' . &l:synmaxcol . 'c'
   " A second pair or offset can begin after an unseen semicolon.
   " Release the old value before choosing the new payload's role.
-  let s:pairEnd = ' end=~\%#=1^' . s:HiddenTerminator(';', '\%(.*[@=]' . s:hidden . '\)\@=')
+  let s:pairEnd = ' end=~\%#=1^' . s:HiddenTerminator(';', '\%(.*\%([@=]\|{\*\@!\)' . s:hidden . '\)\@=')
         \ . '.*\n\)\@<=~'
   " A fresh offset cannot continue the previous assignment. Check for
   " a hidden operator before splitting the preceding row into statements.
@@ -1263,16 +1263,21 @@ if &l:synmaxcol
   " A vector may contain several multi-bit assignments. Ignore complete
   " fields, but keep semicolons inside the unfinished block with its data.
   let s:verb = '\%([VCF]\|Vector\|Condition\|Fixed\|Cap\|ObserveValue\|Call\|Macro\)\>'
-  let s:head = '\%(\h\w*\s*:\s*\)\=' . s:verb . s:pin
+  let s:label = '\%(' . s:rowName . ':\s*\)\='
+  let s:head = s:label . s:verb . s:pin
   let s:done = s:values . '\%(;\|{\*\@!' . s:body . '}\|' . s:inlineNote . '\)'
-  let s:multi = s:long . s:padding . '\%(' . s:head . '{\*\@!\|\%(' . s:verb . '\)\@!\)'
+  let s:earlier = s:RepeatBatches('\%(' . s:done . '\|}\)')
+  " Share one bounded repeat for leading comments and flat vectors.
+  let s:multi = s:long . '\%(\s*\)\@>'
+        \ . s:RepeatBatches('\%(' . s:comment . '\|[^"{}/]*{\*\@![^"{}/]*}\s*\)')
+        \ . '\%(' . s:head . '{\*\@!\|\%(' . s:verb . '\)\@!\)'
         \ . s:RepeatBatches(s:done) . s:padding . '\%(\h\|["'']\)\@=' . s:pin . s:open
   " A complete vector and the next opener can share a long line.
-  let s:nextVector = '\%(^\%(.*' . s:hidden . '{\)\@=' . s:padding . s:RepeatBatches('\%(' . s:done . '\|}\)')
+  let s:nextVector = '\%(^\%(.*' . s:hidden . '{\)\@=' . s:earlier
         \ . s:padding . s:head . s:open
   " Design 2005 flags can start after visible or hidden equals signs.
   let s:chunk = '\%([^";/\\{}]*\)\@>'
-  let s:prefix = '\%(^\%(.*' . s:hidden . '\\[CDESUWe]\)\@=' . s:prior . s:left . '='
+  let s:prefix = '\%(^\%(.*' . s:hidden . '\\[CDESUWe]\)\@=' . s:prior . s:label . s:left . '='
         \ . s:chunk . s:RepeatBatches('\%("[^"]*"\|' . s:comment . '\|\\[wmjrlhd]\)' . s:chunk)
   let s:edge = '\s\%(\%' . (&l:synmaxcol + 1) . 'c\s*\|\%' . &l:synmaxcol . 'c=\@=\)'
   let s:assignmentStart .= ' start=~\%#=1' . s:edge . '=\ze\s*\%(\\m\)\=\\[CDESUW]~rs=s'
@@ -1285,7 +1290,7 @@ if &l:synmaxcol
   " Only recover an inner opener here when a literal note can hide it.
   let s:multiGap = ' start=~\%#=1\s\%' . (&l:synmaxcol + 1) . 'c\%(^\s*' . s:verb
         \ . '[^{};]*\)\@<!\s*{\*\@!\ze[^{}"]*\%(/\*\|{\*\)~'
-  unlet s:head s:done s:verb
+  unlet s:head s:done s:verb s:earlier s:label
   let s:timedOpen = s:offset . s:open
   " The offset may already have selected stilTimed on an earlier line.
   let s:splitOpen = s:long . s:padding . s:open
@@ -1337,7 +1342,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
-unlet s:rowSegment s:targetGap s:target s:suffix s:destination s:expression s:gapOnLine
+unlet s:rowSegment s:targetGap s:target s:destination s:expression s:gapOnLine
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -1487,7 +1492,7 @@ syntax match stilFlag contained display /\\[CDESUWe]/
 " The first name can touch its flag, so there is no word boundary there.
 syntax region stilAttached contained transparent oneline matchgroup=stilFlag start=/\\[CDESUW]\ze\h/
       \ matchgroup=stilName end=/\h\w*/
-let s:readName = s:QualifiedName('\%(\h\w*\|"\_[^"]*"\)', s:boundedGap)
+let s:readName = '\%(\h\w*\|"\_[^"]*"\)' . s:suffix
 let s:index = s:boundedGap . '-\=\d\+' . s:boundedGap
 let s:readName .= '\%(' . s:boundedGap . '\[' . s:index . '\%(\.\.' . s:index . '\)\=]\)\='
 execute 'syntax match stilReadback contained transparent !\%#=1\\[CDESUW]' . s:boundedGap . s:readName
@@ -1501,7 +1506,7 @@ if &l:synmaxcol
         \ . s:boundedGap . s:readName . '~ contains=@stilNames,stilOperator'
   unlet s:edge s:readStart
 endif
-unlet s:index s:readName s:boundedName
+unlet s:index s:readName s:boundedName s:suffix
 " IEEE 1450.1 Table 13. Only the first contiguous event list is raw.
 let s:raw = '[UDZNHhLlTtXxSs?]'
 execute 'syntax match stilRawEvents contained transparent #\\e' . s:gap . s:raw . '\+#'
@@ -1603,6 +1608,11 @@ if &l:synmaxcol
   let s:hidden = s:HiddenTerminator('"', s:prior) . '[^"]*\n\)\@<='
   execute 'syntax region stilExtensionQuote contained transparent matchgroup=stilString'
         \ . ' start=~\%#=1^' . s:hidden . '\_[^"}]*\%("\|}[^"{]*"\ze' . s:fields . '}\)~ end=/\ze.\|$/'
+  " A new statement can immediately follow the closing half of another
+  " wrapped reference. Its hidden quote still starts a new segment.
+  let s:reference = '\%(\s*\%(W\|WaveformTable\|ScanChain\|Goto\|Call\|Macro\)\>\)\@='
+  let s:joined .= '\|' . s:HiddenTerminator('"', s:reference) . '[^"]*\n\)\@<='
+  unlet s:reference
   execute 'syntax region stilInheritQuote contained transparent matchgroup=stilString'
         \ . ' start=~\%#=1^\%(' . s:hidden . '\|' . s:joined . '\)\@=\_[^"]*"~ end=/\ze.\|$/'
   unlet s:prior s:hidden s:joined
