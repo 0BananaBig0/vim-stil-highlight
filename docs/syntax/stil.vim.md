@@ -525,6 +525,27 @@ include a trailing line comment. `stilUserFields` applies the token
 colors on display. Keep the match bounded by the final semicolon so
 the next statement on that line can start immediately.
 
+When a UserKeywords or UserFunctions declaration starts beyond
+`synmaxcol`, `s:userStart` checks the preceding row for an unfinished
+list. Skip complete earlier statements only when the row contains
+a semicolon or closing brace. A bare keyword after IfNeed belongs
+to the Include statement. Share the checks for wrapped comments
+and quoted text with Include. A row without quotes needs no search
+for a split string. Give the recovered list priority over comments
+at column one so the names after them stay in the list. When a gap
+before the keyword spans the column limit, start there if a block
+comment continues on the next row. Without that gap, a comment
+extending beyond the next row can lose the declaration context.
+
+The user and scan clock lists share `s:listEnds`. A wrapped name
+can have only its closing quote on a row with a hidden semicolon.
+First exclude a real line comment after a complete quoted name.
+Require list tokens after the apparent closing quote and paired quotes in any
+trailing line comment. Otherwise a literal semicolon and two
+slashes inside a quoted name can release the list prematurely.
+A comment marker before the first quote or a stray quote in a
+trailing comment can still make this case ambiguous.
+
 `stilScanRecordRows` tries quoted records first, then complete
 records with indexes or inline comments. Commit each record at its
 semicolon. Keep the narrower `s:record` for synchronization so a bare

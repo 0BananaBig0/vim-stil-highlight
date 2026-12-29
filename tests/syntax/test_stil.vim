@@ -1341,6 +1341,57 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Hidden user declarations keep Tessent and other extension names local.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    for decl in ['UserKeywords', 'UserFunctions']
+      for [prefix, first, rest] in [
+            \ ['', ' tchn', 'IddqTestPoint;'],
+            \ ['UserFunctions abs_min;', ' // names', '/* ; */ IddqTestPoint;'],
+            \ ['UserKeywords first;', ' "a;b" // names', ' ClockRelations diepad;'],
+            \ ['ANN {* TESSENT_PRAGMA procedure *}', ' /* ; */', 'Fixed IddqTestPoint;'],
+            \ ['Include "path";', ' "part', 'two" IddqTestPoint;'],
+            \ ['Header { }', ' lib /* split', '*/ ClockRelations tail;']]
+        call extend(lines, [prefix . gap . decl . first, rest, 'Pattern p { IddqTestPoint; V { a=H; } }'])
+        let name = rest =~# 'ClockRelations' ? 'ClockRelations' : 'IddqTestPoint'
+        call extend(checks, [[len(lines)-1, name, 'Name'], [len(lines), 'IddqTestPoint', 'Statement'],
+              \ [len(lines), 'H;', 'Data']])
+      endfor
+      for prefix in ['', gap]
+        call extend(lines, [prefix . decl . ' "wrapped', repeat('a', limit + 8) . '";', 'IddqTestPoint;'])
+        call extend(checks, [[len(lines)-1, 'aaa', 'String'], [len(lines), 'IddqTestPoint', 'Statement']])
+      endfor
+      call extend(lines, [decl . ' tchn // comment' . gap . '";', 'IddqTestPoint;'])
+      call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      call extend(lines, [decl, ' "' . repeat('x', limit + 8) . '; // tail"', 'IddqTestPoint;'])
+      call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      for prefix in [[decl . ' "foo"'], [decl, ' "foo"'], ['Header { } ' . decl . ' "foo"']]
+        let prefix[-1] .= ' // comment' . gap . '";'
+        call extend(lines, prefix + ['IddqTestPoint;'])
+        call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      endfor
+      call extend(lines, [gap . decl . ' tchn /* start', 'note', '*/ IddqTestPoint;'])
+      call extend(checks, [[len(lines)-1, 'note', 'BlockComment'], [len(lines), 'IddqTestPoint', 'Name']])
+      for suffix in ['// ' . decl, '/* ' . decl . ' */', 'Ann {* ' . decl . ' *}', decl . ' tchn;']
+        call extend(lines, [gap . suffix, 'IddqTestPoint;'])
+        call add(checks, [len(lines), 'IddqTestPoint', 'Statement'])
+      endfor
+    endfor
+    call setline(1, lines)
+    for check in checks
+      call call('s:Check', check)
+    endfor
+    let &l:synmaxcol = saved_limit
+  endfor
+endfor
+
 " Hidden Include starts must retain the same IfNeed roles as visible ones.
 for g:stil_version in [1999, 2023]
   enew!
