@@ -1341,6 +1341,121 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Cold jumps into serial scan data and inverted Tessent cell records.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    for [head, row, tail, token, role] in [
+          \ ['Call shift_one', ' 01', ' LH; clk=P; } Stop;', '01', 'Data'],
+          \ ['Macro load', ' 10 LH', ' ; chip.clk[0]=P; } Stop;', 'LH', 'Data'],
+          \ ['Call shift_one', ' \r4 01', ' 01; @20 clk=DU; } Stop;', '\r4', 'Flag'],
+          \ ['Macro load', ' \hLHX 5821940559', ' ; } Stop;', 'LHX', 'WaveformChar'],
+          \ ['Call load', ' 01 // bits', ' ; "clk"=P; } Stop;', '01', 'Data'],
+          \ ['Call load', ' 01', ' 01 /* end */ ; clk=P; } Stop;', '01', 'Data'],
+          \ ['V', ' 01 /* data */ LH', ' HL; clk=P; } Stop;', 'LH', 'Data']]
+      enew!
+      call setline(1, ['Pattern p {', head . ' { si='] + repeat([row], 1200) + [tail, '}'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1202, token, role)
+      call s:Check(1203, ';', 'Operator')
+      if tail =~# 'clk'
+        call s:Check(1203, 'clk', tail =~# '"' ? 'String' : 'Name')
+        if tail =~# '@'
+          call s:Check(1203, 'DU', 'Event')
+        else
+          call s:Check(1203, 'P;', 'Data')
+        endif
+      endif
+      call s:Check(1203, 'Stop', 'Statement')
+    endfor
+    for [head, role] in [['Call load { si=', 'Data'], ['Call load { @10 si=', 'Event']]
+      enew!
+      call setline(1, [head] + repeat([' LH'], 40) + [' DU; clk=P; } Stop;'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(41, 'LH', role)
+      call s:Check(42, 'DU', role)
+      call s:Check(42, 'P;', 'Data')
+    endfor
+    for following in [[' V { data=H; } Stop;'], [' ScanChain active;'],
+          \ [' ANN {* TESSENT_PRAGMA variable x *}', ' V { data=H; } Stop;']]
+      enew!
+      call setline(1, ['Pattern p {', 'Call shift_one { si='] + repeat([' 0101'], 1200)
+            \ + [' ;', ' }'] + following)
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1202, '0101', 'Data')
+      call s:Check(1203, ';', 'Operator')
+      if following[-1] =~# 'Stop'
+        call s:Check(line('$'), 'H;', 'Data')
+      endif
+    endfor
+    " Two braces alone cannot distinguish a final assignment from a
+    " wrapped multi-bit value. Replay the opener when it is in range.
+    for [head, tail, role] in [['Call shift_one { si=', '}', 'stilOperator'],
+          \ ['V { bus {', '} Stop;', ''], ['V { bus {', 'clk=P; } Stop;', ''],
+          \ ['V { bus {', '@20 clk=DU; } Stop;', '']]
+      enew!
+      let nrows = tail =~# 'clk' ? 1200 : 40
+      call setline(1, ['Pattern p {', head] + repeat([' 01'], nrows) + [' HL; }', tail])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(nrows + 2, '01', 'Data')
+      call assert_equal(role, synIDattr(synID(nrows + 3, 4, 1), 'name'))
+      if head =~# '^V'
+        call s:Check(nrows + 4, '}', 'Delimiter')
+        call s:Check(nrows + 4, 'Stop', 'Statement')
+      endif
+      if tail =~# 'clk'
+        call s:Check(nrows + 4, 'clk', 'Name')
+        if tail =~# '@'
+          call s:Check(nrows + 4, 'DU', 'Event')
+        else
+          call s:Check(nrows + 4, 'P;', 'Data')
+        endif
+      endif
+    endfor
+    for prefix in [' ! ', ' ']
+      enew!
+      call setline(1, ['ScanCells {'] + repeat([prefix . '"ff" IddqTestPoint;'], 1200)
+            \ + [' } ScanIn si;', 'IddqTestPoint;'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1201, 'Iddq', 'Name')
+      if prefix =~# '!'
+        call s:Check(1201, '!', 'Operator')
+      endif
+      call s:Check(1202, 'ScanIn', 'Property')
+      call s:Check(1203, 'Iddq', 'Statement')
+    endfor
+  endfor
+  for [head, endmark, role] in [['Ann {*', '*}', 'Annotation'],
+        \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
+        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
+    for sample in [[' 01', ' 01; clk=P; } Stop;'], [' \r4 01', ' ; } Stop;'],
+          \ [' 01', ' ; } V { pin=H; }'], [' 01', ' ; pin=H; } V { q=X; }'],
+          \ [' ! "ff" IddqTestPoint;', ' } ScanIn si;'], [' "ff" CT1;', ' } ScanIn si;']]
+      if role ==# 'String' && sample[0] =~# '"' | continue | endif
+      enew!
+      call setline(1, [head] + repeat([sample[0]], 40) + [sample[1], endmark])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(41, sample[0][1:2], role)
+      if sample[0] =~# '"'
+        enew!
+        call setline(1, [head] + repeat([sample[0]], 40) + [sample[0] . ' // ' . endmark])
+        setlocal synmaxcol=48 syntax=stil
+        call s:Check(41, sample[0][1:2], role)
+      endif
+    endfor
+  endfor
+  enew!
+  call setline(1, ['ScanCells'] + repeat([' LH'], 40) + [' HL; ScanIn si;'])
+  setlocal synmaxcol=48 syntax=stil
+  call s:Check(41, 'LH', 'Name')
+  call s:Check(42, 'ScanIn', 'Property')
+endfor
+let &l:synmaxcol = saved_limit
+
 " Pattern data and targets can start beyond the column limit.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

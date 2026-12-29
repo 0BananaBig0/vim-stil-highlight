@@ -474,7 +474,8 @@ unlet s:burstEnd s:declarationEnd s:listStart s:bodyEnd s:nestedEnd
 " fields and the next top-level declaration are reserved in both editions.
 " Ann and Include are legal inside braced cell lists.
 let s:user = 'User\%(Keywords\|Functions\)\>'
-let s:field = 'Scan\%(Length\|OutLength\|Cells\|In\|Out\|MasterClock\|SlaveClock\|Inversion\|Chain\)\>'
+let s:scanField = 'Scan\%(Length\|OutLength\|Cells\|In\|Out\|MasterClock\|SlaveClock\|Inversion\|Chain\)\>'
+let s:field = s:scanField
 let s:scanEnd = s:listEnd
 let s:recordEnd = s:braceEnd
 if &l:synmaxcol
@@ -549,7 +550,6 @@ unlet s:user s:decl s:items s:cellRow s:names s:field
 " A jump may resume at a vector in an earlier procedure, losing the list
 " opener. A pattern statement inside the next block identifies a routine.
 let s:extension = s:gap . '{\%(' . s:gap . s:notes . s:patternOpener . '\)\@!'
-unlet s:patternOpener
 let s:domain = '\%(' . s:gap . s:name . '\)\=' . s:extension
 " TestMAX conditional UserKeywords. Only recognize block introductions.
 for s:block in ['ScanChainPartition', 'BistStructures', 'SeqCompressorStructures', 'SerializerStructures']
@@ -1676,7 +1676,7 @@ if &l:synmaxcol
   syntax cluster stilVectorTokens add=stilTimedTail,stilTimedWrap
   unlet s:single s:timedOpen
 endif
-unlet s:dataRun s:separator s:blockEnd s:valueEnd
+unlet s:separator s:blockEnd s:valueEnd
 syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
 syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields
@@ -1780,16 +1780,18 @@ let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
 let s:closer = s:text . '\%(\*[}/]\|"' . s:padding . '\%(\%(//.*\)\=\n\s*\)\='
       \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)'
 let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:line . '\{0,1023}\)\@>' . s:closer . '\)\@!'
-" A sample inside Ann or a comment can span several quoted rows. Commit
-" at most 15 more, leaving the rest of the 1024-line budget for plain text.
+" A sample inside Ann or a comment can alternate quoted and plain rows.
+" Share one lookahead budget and release the stack after each row.
 " Rows without an asterisk have no closer. Otherwise skip whole records
 " and their own trailing comments, leaving an outer */ or *} visible.
 let s:row = '\%(\%([^*]*\)\@>$\|' . s:RepeatBatches(s:record . '\s*')
-      \ . '\%(\%(!\s*\)\="[^"]*"\|CT\w\+\s*;\)\=' . s:padding . '\%(//.*\)\=\)'
-let s:moreRows = '\%(\n\s*\%(\%(!\s*\)\="\|CT\w\+\s*;\)\@=' . s:row . '\)\{0,15}'
-let s:recordEnd = '\%(\%(' . s:moreRows . '\)\@>\%(\n\%(' . s:line . '\{0,1008}\)\@>\)\='
-      \ . s:text . '\*[}/]\)\@!'
-unlet s:text s:line s:closer s:moreRows
+      \ . '\%(\%(!\s*\)\="[^"]*"\|CT\w\+\s*;\)\=' . s:padding . '\%(//\%(.*\*[}/]\)\@!.*\)\=\)'
+let s:moreRows = '\%(\%(\n\%(\%([^*{=]*\)\@>$\|\s*\%(\%(!\s*\)\="\|CT\w\+\s*;\)\@=' . s:row
+      \ . '\|' . s:text . '\)\)\@>\)'
+" Most lists have no possible closer in the window.
+let s:marker = '\%(\%([^*]*\%(\n[^*]*\)\{0,1023}\)\@>\*\)\@='
+let s:recordEnd = '\%(' . s:marker . '\%(' . s:moreRows . '\{0,1023}\)\@>' . s:text . '\%(//.*\)\=\*[}/]\)\@!'
+unlet s:text s:line s:closer s:moreRows s:marker
 " A Spec variable can look like a Fixed vector. A time expression or
 " Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
 " An offset on the next line can corroborate a bare vector opener.
@@ -1840,12 +1842,37 @@ let s:note = 'A\%(nn\|NN\)\>\s*{\*' . s:short . '\*}\s*'
 " Batch any additional same-line comments before the pin or value.
 let s:between = '\%(\s*' . repeat('\%(' . s:break . '\)\=', 3) . '\)\@>'
 let s:notes = '\%(\s*' . repeat('\%(' . s:break . '\|' . s:note . '\)\=', 4) . '\)\@>'
-let s:afterData = s:between . '}' . s:notes . s:padding . '\%(' . s:entry . s:between . '='
+let s:nextField = s:notes . s:padding . '\%(' . s:entry . s:between . '='
       \ . s:between . s:padding . '[A-Za-z0-9#%\\(]\|@\s*\d\+\s*{\=\)\@>'
+let s:afterData = s:between . '}' . s:nextField
 " Reject distant candidates before tokenizing each row in the window.
 let s:near = '\%(\%(\%(.*\)\@>\n\)\{2,8}\s*\%([}/]\|$\)\)\@='
 execute 'syntax sync match stilRestart grouphere stilVectorResume ~\%#=1^' . s:near . '\%(\%(' . s:dataRow
       \ . '\n\)\{2,8}' . s:afterData . s:sampleEnd . '\)\@=.*$~'
+" Wrapped scan values lack semicolons until the end of the assignment.
+" Restore the vector and let stilTail consume just the remaining data.
+" Letters alone can be non-cyclized events (LH or DU) or cell names.
+let s:serial = '\s*\%([0-9#%]\|\\[lhrdw]\)'
+let s:chunk = s:dataRun . '\%(' . s:comment . s:dataRun . '\)\='
+let s:stream = s:chunk . s:lineComment
+let s:following = '\%(' . s:patternOpener . '\|ScanChain\>\|I\%(DDQ\|ddq\)TestPoint\>\)'
+let s:last = s:chunk . ';\%(' . s:nextField . '\|' . s:between . '}' . s:notes . s:following . '\)'
+" A following inline vector can still be part of a quoted example.
+let s:inlineBlock = '\%(\%(' . s:text . '{\*\@!\)\=\)\@>'
+let s:terminator = '\%(\%(\%(.*\)\@>\n\)\{2,8}\%([^;]*\)\@>;\)\@='
+let s:wrapped = '\%#=1^' . s:serial . s:terminator . s:stream
+      \ . '\%(\%(\%(\n\s*[A-Za-z0-9#%\\]' . s:stream . '\)\@>\)\{1,7}\n'
+execute 'syntax sync match stilRestart grouphere stilVector ~' . s:wrapped
+      \ . s:last . s:inlineBlock . s:sampleEnd . '\)\@=~'
+" A pin after the brace identifies a wrapped multi-bit value. Two
+" closing braces alone can also end a call and the enclosing pattern.
+execute 'syntax sync match stilRestart grouphere stilVectorResume ~' . s:wrapped
+      \ . s:chunk . ';' . s:afterData . s:sampleEnd . '\)\@=~'
+execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' . s:serial
+      \ . s:stream . '\n\)\@<=\ze\s*[A-Za-z0-9#%\\]~ matchgroup=stilDelimiter end=/}/' . s:recover
+      \ . ' contains=@stilPayload,stilAnnotation,stilMultiRows'
+unlet s:wrapped s:terminator
+unlet s:dataRun s:chunk s:following s:serial s:stream s:last s:inlineBlock s:nextField s:patternOpener
 unlet s:recover s:vectorEnd s:entry s:values s:dataRow s:afterData s:sampleEnd s:direction
 unlet s:closer s:lineComment s:short s:note s:near s:plain s:text s:line s:trailing s:field s:rowSegment
 unlet s:break s:between s:notes s:gap s:restart s:textEnd
@@ -1864,6 +1891,17 @@ execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^' . s:typed
       \ . s:RepeatBatches('\s*' . s:record) . '\%(' . s:typed . '\)\='
       \ . s:padding . '\%(//.*\)\=\%(\n' . s:typed . '\)\@='
       \ . s:recordEnd . '~'
+" An inversion before a quoted cell distinguishes a typed record
+" from a signal declaration even when its type has no CT prefix.
+let s:inverted = '\s*!\s*"[^"]*"\s*\h\w*\s*;'
+execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^' . s:inverted
+      \ . s:padding . '\%(//.*\)\=\%(\n' . s:inverted . '\)\@=' . s:recordEnd . '~'
+" Otherwise require a scan field just beyond the list. Two names
+" and a semicolon alone could be signal declarations or selections.
+let s:cells = '\s*"[^"]*"\s\+\h\w*\s*;\s*\%(//.*\)\=\n'
+execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^\%(\%(' . s:cells
+      \ . '\)\{2,8}\s*}\s*\%(\n\s*\)\=' . s:scanField . '\)\@=\%(.*\)\@>' . s:recordEnd . '$~'
+unlet s:inverted s:cells s:scanField
 " Expand the pair at load time to stay below Vim's counted-group limit.
 let s:indexed = repeat('"\\[^"]*\] "\s*;\s*', 2)
 execute 'syntax sync match stilRestart grouphere stilCellList ~\%#=1^\s*\%(' . s:indexed
