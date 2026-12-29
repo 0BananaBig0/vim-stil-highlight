@@ -7,6 +7,47 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Version and extension declarations against f0f5657
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments as whitespace | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Ignore braces in block and line comments before the version, before the opening brace and within the list. |
+| Version | 1999 §8.1 p. 70 and 2023 §8.2 p. 77 | Preserve the block and number roles in `STIL 1.0;` and `STIL 2.0;`. The configured edition still selects the vocabulary. |
+| Header | 1999 §9.1 p. 71 and 2023 §9.2 pp. 77–78 | Restore Header, Title and quoted text after a hidden closing brace, including through a trailing multiline comment. |
+| Extension scope | [Tool forms](#tool-forms) and [Design 2005](#design-2005-extensions) | Preserve Design and revision roles when the version or opening brace is hidden. A pin named Design remains a name. The braced list is an extension. |
+| Annotations | 1999 §13 p. 74 and 2023 §13 p. 81, plus the local Tessent ANN fixture | Check braces in Ann and a TESSENT_PRAGMA before Design. Combining these forms inside the extension list tests highlighting only. Vendor acceptance is unverified. |
+
+In Vim and terminal-mode gVim, each edition ran 22 layouts at 62
+padding lengths, covering 8,060 lines. At `synmaxcol=48`, 497 of 1,364
+layouts differed from the baseline's unlimited highlighting. After the
+fix, both 48 and unlimited matched that reference in all 1,364 layouts.
+Separate checks passed with 10,000 adjacent comments at limits 0, 48
+and 3000 under `maxmempattern=256` KiB.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
+The header probes time replay through a following Stop with
+`:syntax sync fromstart` at limit 48 except for the last header probe.
+Repeated declarations are synthetic loads. A STIL file normally has
+one version declaration. Vector, waveform and jump inputs follow the
+[timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | f0f5657 | Updated |
+|---|---:|---:|
+| 2,000 ordinary declarations with Header | 70.13 | 76.20 |
+| 2,000 Design and TRC declarations | 69.74 | 100.80 |
+| 200 lists with 128 comments after the opening brace | 19.02 | 34.39 |
+| One declaration with 10,000 comments before the version, unlimited | 204.71 | 57.85 |
+| 20,000 vectors | 78.24 | 78.50 |
+| 20,000 wrapped vectors | 119.30 | 132.14 |
+| 3,000 waveform rows | 11.92 | 12.20 |
+| 100 vector jumps | 12.81 | 12.43 |
+| 10,000 pattern annotations | 87.50 | 90.51 |
+
+The combined workloads took 1.14 s before and 1.06 s after. Median peak
+RSS rose from 16,308 to 16,632 KiB. Greedy comment batches helped the
+dense version prefix. Repeated short declarations and wrapped vectors
+took longer in this run.
+
 ## Annotations and Tessent pragmas against 5dcd870
 
 | Rule | Evidence | Result |

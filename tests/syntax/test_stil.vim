@@ -3178,8 +3178,51 @@ for g:stil_version in [1999, 2023]
     enew!
     let &l:synmaxcol = limit
     setlocal syntax=stil
-    " Tessent IJTAG symbolic variables can produce consecutive pragmas.
     let gap = repeat(' ', 60)
+    " A version declaration scopes extension names only until its closing brace.
+    for revision in ['1.0', '2.0']
+      call s:Example(['STIL ' . revision . ' { Ann {* brace } *}',
+            \ ' ANN {* TESSENT_PRAGMA variable -pin "p" *}',
+            \ ' Design 2005; }', 'Header { Title "Design"; }'],
+            \ [[0, 'Ann', 'Statement'], [0, 'brace', 'Annotation'],
+            \  [1, 'ANN', 'Statement'], [1, 'variable', 'PragmaKind'],
+            \  [1, '-pin', 'PragmaOption'], [2, 'Design', 'Property'], [3, 'Title', 'Property']])
+      call s:Example(['/*' . gap . '*/ STIL ' . revision . ' {', ' Design 2005; }',
+            \ 'STIL ' . revision . ' { Design 2005;' . gap . '} /* trailing',
+            \ ' end */ Signals { Design In; }', '// ' . gap . 'STIL 1.0 {', ' Design: Stop;'],
+            \ [[1, 'Design', 'Property'], [3, 'Design', 'Name'], [3, 'In;', 'Type'],
+            \  [5, 'Design', 'Label'], [5, 'Stop', 'Statement']])
+      call s:Example(['STIL', revision, '{', ' Design 2005; }',
+            \ gap . 'STIL ' . revision . ' {', ' Design 2005; }',
+            \ 'STIL ' . revision . ' { Design 2005;' . gap . '} /* trailing',
+            \ ' more */ Header { Title "Design"; }'],
+            \ [[1, revision, 'Number'], [2, '{', 'Delimiter'], [3, 'Design', 'Property'],
+            \  [5, 'Design', 'Property'], [5, '}', 'Delimiter'],
+            \  [7, 'more', 'BlockComment'], [7, 'Header', 'Block'],
+            \  [7, 'Title', 'Property']])
+      for head in [['STIL' . gap . revision . ' {'], ['STIL ' . revision . gap . '{'],
+            \ ['STIL' . gap . revision, '{'], ['STIL /*' . gap . '*/ ' . revision . ' {'],
+            \ ['STIL ' . revision . ' // {', ' /* } */ {'],
+            \ ['STIL ' . revision . ' /* split', ' end */ {']]
+        call s:Example(head + [' Design 2005; TRC P2006; }', 'Signals { Design In; }'],
+              \ [[0, 'STIL', 'Block'], [len(head), 'Design', 'Property'],
+              \  [len(head), 'P2006', 'Revision'], [len(head) + 1, 'Design', 'Name'],
+              \  [len(head) + 1, 'In;', 'Type']])
+      endfor
+      for tail in ['}', '/* } */ } // {', '} Header {']
+        let header = tail =~# 'Header' ? [] : ['Header {']
+        call s:Example(['STIL ' . revision . ' { Design 2005;' . gap . tail]
+              \ + header + [' Title "Design"; }', 'Pattern p { ANN {* Pattern:0 *} V { pin=L; } }'],
+              \ [[0, 'Design', 'Property'], [1 + len(header), 'Title', 'Property'],
+              \  [1 + len(header), 'Design', 'String'], [2 + len(header), 'ANN', 'Statement'],
+              \  [2 + len(header), 'L;', 'Data']])
+      endfor
+      call s:Example(['STIL ' . revision . ' /* { */;', 'Signals { Design In; }',
+            \ 'STIL ' . revision . ' { // ' . gap . '}', ' Design 2005; }'],
+            \ [[0, revision, 'Number'], [1, 'Design', 'Name'], [1, 'In;', 'Type'],
+            \  [3, 'Design', 'Property']])
+    endfor
+    " Tessent IJTAG symbolic variables can produce consecutive pragmas.
     " A marker inside ordinary annotation text does not start a pragma.
     call s:Example(['Ann {* plain' . gap . 'ANN {* TESSENT_PRAGMA variable',
           \ ' -pin text TODO *} Stop;'], [[1, '-pin', 'Annotation'],

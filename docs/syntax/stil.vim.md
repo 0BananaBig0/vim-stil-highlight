@@ -10,6 +10,22 @@ characters are ASCII letters, digits and underscore. The user's
 restores `'cpoptions'` even on errors. It lets Vim report the original
 failure and sets `b:current_syntax` only after all rules load successfully.
 
+## Version declarations
+
+The ordinary `STIL 1.0;` and `STIL 2.0;` forms use the block and number
+rules. For an extension list, `stilExtensions` matches the declaration
+together so a hidden version or brace cannot change the next line's
+context. The match skips comments, strings and annotations before
+accepting a closing brace. It can also reach the end of an unfinished
+list while editing. The edition still comes from `g:stil_version`.
+
+At a nonzero column limit the match can start at the beginning of a
+line with spaces and complete block comments before `STIL`. Define
+it after the comment matches to give it priority at that position.
+The contained comment rules color the prefix. Reuse `stilRoutineBrace`
+to color both delimiters on display even when Vim skips the opening
+brace during replay.
+
 ## Follow a token
 
 ```stil
