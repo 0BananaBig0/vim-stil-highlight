@@ -32,6 +32,14 @@ in 2023 mode at limits 48 and 3000, including runs of 31, 32 and 33
 records. Each editor passed 1,200 jumps through 768-row blocks at
 limits 0, 48 and 3000. These jumps stay inside the synchronization window.
 
+Independent review found two combinations missing from the matrix.
+Complete Ann and ANN records can precede Period after a hidden opener.
+Comments inside the fields can also prevent a simple row match before
+a hidden brace and a multiline comment or annotation. Both editor
+suites now check these cases. Separate checks passed 60 combined
+Timing layouts and, at a 256 KiB regex budget, an annotation containing
+10,000 characters, 10,000 consecutive annotations and 10,000 comments.
+
 Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
 Clock cases replay 1,000 definitions with `:syntax sync fromstart` and
 check the final visible field and a following Stop. The column limit
@@ -41,24 +49,24 @@ The vector, waveform and jump cases follow the
 
 | Workload | 8d79d2b | Updated |
 |---|---:|---:|
-| Timing, Period and OffState | 143.13 | 12.60 |
-| Timing, five fields on a long row | 207.92 | 17.69 |
-| Timing, five fields on three lines | 332.63 | 71.36 |
-| SignalGroups, FreeRunning | 131.25 | 11.55 |
-| Signals, FreeRunningClock | 249.17 | 13.10 |
-| 20,000 ordinary signals | 70.58 | 73.06 |
-| 20,000 ordinary groups | 64.22 | 66.62 |
-| 40 wrapped scan calls | 18.15 | 17.46 |
-| 20,000 vectors | 76.61 | 80.85 |
-| 20,000 wrapped vectors | 126.79 | 132.91 |
-| 3,000 waveform rows | 12.12 | 13.01 |
-| 100 vector jumps | 12.68 | 13.65 |
+| Timing, Period and OffState | 161.37 | 15.39 |
+| Timing, five fields on a long row | 217.31 | 17.34 |
+| Timing, five fields on three lines | 374.16 | 76.94 |
+| SignalGroups, FreeRunning | 137.22 | 13.99 |
+| Signals, FreeRunningClock | 277.74 | 13.59 |
+| 20,000 ordinary signals | 75.52 | 77.09 |
+| 20,000 ordinary groups | 74.57 | 82.21 |
+| 40 wrapped scan calls | 22.35 | 19.57 |
+| 20,000 vectors | 89.52 | 84.10 |
+| 20,000 wrapped vectors | 140.87 | 146.71 |
+| 3,000 waveform rows | 17.79 | 13.90 |
+| 100 vector jumps | 15.54 | 14.95 |
 
 Greedy matching batches up to 32 complete rows and defers field
-highlighting until display. Combined wall time fell from 1.57 s to
-0.63 s and median peak RSS from 19,572 to 18,936 KiB. This workload
-is clock-heavy. Ordinary signals, groups, vectors, waveform rows and
-jumps took longer in this run.
+highlighting until display. Combined wall time fell from 1.71 s to
+0.67 s and median peak RSS from 19,528 to 19,012 KiB. This workload
+is clock-heavy. Ordinary signals, groups and wrapped vectors took
+longer in this run.
 
 ## Version and extension declarations against f0f5657
 

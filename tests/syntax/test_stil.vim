@@ -1207,6 +1207,15 @@ for g:stil_version in [1999, 2023]
             \ " Period '10ns'; OffState ForceDown; }", ' DefaultState D; } }'],
             \ [[1, 'OffState', 'Property'], [1, 'ForceDown', 'Event'], [2, 'DefaultState', 'Property']])
       if g:stil_version == 2023
+        for note in [' Ann {* } *}', ' ANN {* TESSENT_PRAGMA variable *}']
+          call s:Example(['Timing { FreeRunningClock { pin ' . before . '{', note,
+                \ " Period '2ns'; OffState U; }", " Gated { Period '10ns'; OffState D; }",
+                \ ' } WaveformTable fast { } }'],
+                \ [[2, '}', 'Delimiter'], [3, 'Gated', 'Name'], [4, 'WaveformTable', 'Block']])
+          call s:Example(['Signals { clk In { FreeRunningClock ' . before . '{', note,
+                \ " Period '2ns'; OffState U; }", ' DefaultState D; } }'],
+                \ [[2, '}', 'Delimiter'], [3, 'DefaultState', 'Property'], [3, 'D;', 'Event']])
+        endfor
         call s:Example(['Timing { FreeRunningClock ' . before . '{',
               \ " Gated { Period '2ns'; OffState D; }", ' } WaveformTable fast { } }'],
               \ [[1, 'Gated', 'Name'], [1, '{', 'Delimiter'], [1, 'D;', 'Event'],
@@ -1229,6 +1238,20 @@ for g:stil_version in [1999, 2023]
           \  [32, '10ns', 'Unit'], [33, 'In ', 'Type'], [34, 'Gated', 'Name'], [35, 'Stop', 'Statement']])
     for [before, after, role] in [['/* trailing', 'comment */', 'BlockComment'],
           \ ['ANN {* Pattern:0', 'comment *}', 'Annotation']]
+      for field in [" Period /* } */ '10ns'; OffState D;", " Period '10ns'; // }\n OffState U;",
+            \ " Period '5ns'; LeadingEdge '1ns'; TrailingEdge '3ns'; OffState D;"]
+        let body = split(field . gap . '} ' . before, "\n")
+        let last = len(body) + 1
+        call s:Example(['SignalGroups { rc=clk { FreeRunning { // field'] + body
+              \ + [' ' . after . ' DefaultState D; } }'],
+              \ [[last, 'comment', role], [last, 'DefaultState', 'Property'], [last, 'D;', 'Event']])
+        if g:stil_version == 2023
+          call s:Example(['Timing { FreeRunningClock { pin ' . gap . '{'] + body
+                \ + [' ' . after, " Gated { Period '5ns'; OffState U; }", ' } WaveformTable fast { } }'],
+                \ [[last, 'comment', role], [last+1, 'Gated', 'Name'], [last+1, '{', 'Delimiter'],
+                \  [last+1, 'U;', 'Event'], [last+2, 'WaveformTable', 'Block']])
+        endif
+      endfor
       for fields in [" Period '10ns'; OffState D;" . gap, " Period '10ns'; /*" . gap . "*/ OffState U; "]
         call s:Example(['SignalGroups { rc=clk { FreeRunning {', fields . '} ' . before,
               \ ' ' . after . ' DefaultState D; }', ' Fixed = clk; }'],
@@ -1792,6 +1815,12 @@ for g:stil_version in [1999, 2023]
     let saved_memory = &maxmempattern
     set maxmempattern=256
     try
+      if g:stil_version == 2023
+        call s:Example(['Timing { FreeRunningClock { pin ' . repeat(' ', 60) . '{',
+              \ ' ANN {* ' . repeat('x', 10000) . ' *}', " Period '2ns'; OffState U; }",
+              \ " Gated { Period '10ns'; OffState D; }", ' } WaveformTable fast { } }'],
+              \ [[3, 'Gated', 'Name'], [4, 'WaveformTable', 'Block']])
+      endif
       call s:Example(['SignalGroups {', ' pair = ''' . repeat('"io_west"[3] + ', 1024) . 'clk'' {',
             \ ' ScanOut 289; Base Hex LHX; }', ' last = pin;', '}', 'Pattern p { Stop; }'],
             \ [[1, 'io_west', 'String'], [2, 'ScanOut', 'Property'], [2, 'LHX', 'WaveformChar'],

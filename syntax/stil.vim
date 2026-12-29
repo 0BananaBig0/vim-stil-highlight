@@ -304,10 +304,20 @@ unlet s:part s:terms s:value s:line s:clock
 execute 'syntax region stilAttributes contained transparent start=/{/' . s:attributeStart . ' end=/}/'
       \ . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP containedin=stilAttributes'
 unlet s:attributeStart s:entryEnd
+" The backtracking engine also needs a bound for runs of adjacent comments.
+let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
+let s:boundedGap = '\_s*' . s:RepeatBatches(s:gapToken)
+let s:fieldEnd = s:braceEnd
+let s:afterClock = 'Termination\|DefaultState\|Base\|Alignment\|ScanIn\|ScanOut\|DataBitCount'
+if &l:synmaxcol
+  " A trailing comment or annotation can span the hidden terminator's
+  " line. Resume at the next attribute or pin, never at an Ann opener.
+  let s:fieldEnd .= ' end=~\%#=1\%(^\|\%(\*[/}]\)\@2<=\)\ze\s*\%(' . s:entry . '{\*\@!'
+        \ . '\|\%(' . s:afterClock . '\)\>\)~'
+endif
 if get(g:, 'stil_version', 2023) !=# '1999'
   " ScanClock can name a Timing operand. Only the attribute ends in ';'.
-  let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(Termination\|DefaultState\|Base\|Alignment'
-        \ . '\|ScanIn\|ScanOut\|DataBitCount\|WaveformTable\)\>~'
+  let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(' . s:afterClock . '\|WaveformTable\)\>~'
         \ . ' end=~^\ze\s*ScanClock\>' . s:gap . ';~' : ''
   " A hidden field terminator must not close the enclosing Timing list too.
   let s:opener = ''
@@ -316,7 +326,8 @@ if get(g:, 'stil_version', 2023) !=# '1999'
     " Period distinguishes a hidden field opener from the outer list.
     let s:open = ' start=~\%#=1\s\@1<!\ze' . s:padding . '\%>' . &l:synmaxcol . 'c{'
     let s:opener = s:open . '~'
-    let s:inner = s:open . '\%(' . s:padding . s:entry . '{\)\=' . s:gap . 'Period\>~'
+    let s:inner = s:open . '\%(' . s:padding . s:entry . '{\)\=' . s:boundedGap
+          \ . s:RepeatBatches('\%(Ann\|ANN\)\>' . s:boundedGap . '{\*\_.\{-}\*}' . s:boundedGap) . 'Period\>~'
     unlet s:open
   endif
   let s:clock = ' matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -325,7 +336,7 @@ if get(g:, 'stil_version', 2023) !=# '1999'
   syntax cluster stilClockPins contains=@stilClockTokens,stilClockFields,stilClockRow
   execute 'syntax region stilClockList contained transparent' . s:opener . s:clock
         \ . ' contains=@stilClockPins,stilClockPinRows'
-  execute 'syntax region stilClockFields contained transparent' . s:inner . s:clock . s:braceEnd
+  execute 'syntax region stilClockFields contained transparent' . s:inner . s:clock . s:fieldEnd
         \ . ' contains=@stilClockTokens'
   unlet s:clock s:clockEnd s:opener s:inner
 endif
@@ -337,8 +348,9 @@ syntax region stilMapTable contained transparent start=/{/ end=/\ze}/
       \ contains=stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia
 syntax match stilProperty contained containedin=stilAttributes /\<FreeRunning\>/
       \ nextgroup=stilFreeRunning,stilFreeRunningSpan skipnl skipempty
-execute 'syntax region stilFreeRunning contained transparent start=~\ze\%(\s\|/[*/]\|{\)~ end=/}/' . s:braceEnd
+execute 'syntax region stilFreeRunning contained transparent start=~\ze\%(\s\|/[*/]\|{\)~ end=/}/' . s:fieldEnd
       \ . ' contains=stilExpression,stilNumber,stilUnit,@stilTrivia'
+unlet s:fieldEnd s:afterClock
 syntax keyword stilProperty contained containedin=stilFreeRunning Period LeadingEdge TrailingEdge
 syntax keyword stilProperty contained containedin=stilFreeRunning OffState nextgroup=@stilEvent skipwhite skipnl skipempty
 
@@ -477,9 +489,6 @@ execute 'syntax match stilProperty #\<InheritScanStructures\>\ze' . s:gap . s:na
 " directly after the last operand without a semicolon.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_(~]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-" The backtracking engine also needs a bound for runs of adjacent comments.
-let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
-let s:boundedGap = '\_s*' . s:RepeatBatches(s:gapToken)
 let s:boundedName = s:QualifiedName(s:segment, s:boundedGap)
 let s:operand = s:RepeatBatches('[(~]' . s:boundedGap) . s:segment
 " A dot continues a name, a bracket or range introduces an index, and

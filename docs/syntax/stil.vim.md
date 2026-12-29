@@ -223,6 +223,10 @@ opens those fields directly. Only the fields use the hidden closing
 brace check, so a sibling named Gated stays inside the clock list.
 When the opener is hidden, a following Period identifies the field
 block. A simple signal reference can precede it on the opener's line.
+Skip comments and complete Ann or ANN records before Period in bounded
+runs. If a trailing comment or annotation spans the hidden terminator's
+line, the next attribute or pin can end the field region at the start
+of a line or just after the comment or annotation.
 The separate `FreeRunning` extension uses the same closing brace check
 in both editions. Use `nextgroup` after that keyword. Checking for a
 second match via `containedin=stilAttributes` slowed ordinary pin lists.
