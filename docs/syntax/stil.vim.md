@@ -273,9 +273,19 @@ multiline comment or annotation. Keep the timed row pattern
 shared with Waveforms and the display rules separate. In a definition,
 `D/U[0]` selects an event and only Waveforms can invoke a subwaveform.
 
+Both event lists accept a visible slash even when the previous event
+is beyond `synmaxcol`. In Waveforms, `stilEventLead` and `stilRepeatLead`
+start at the beginning of a line or at a time expression. They match
+through a hidden slash or repeat count and any following comments.
+The last slash selects an event, while a repeat selects a name.
+The lookahead limits this recovery to spellings that could take either
+role in the selected edition. Keep `stilLeadTime` active during replay
+so a quoted comment opener cannot affect the next statement.
+
 Timing replay can start at a pin mapping, a character block or an event
 line. Try up to 32 simple time clauses first, including labels and
-relative times. Reject comment openers on this path. For more complex
+relative times. Reject comments within a clause. After the last
+semicolon, `s:BatchRows` accepts a trailing line comment. For more complex
 character blocks, skip complete expressions, strings, annotations and
 block comments before looking for a closing brace. Commit each complete
 block before trying the next one. Unfinished blocks use the multiline
