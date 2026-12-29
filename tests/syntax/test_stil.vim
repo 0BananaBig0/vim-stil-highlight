@@ -1195,6 +1195,88 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Clock fields end at their own brace, even before the next visible statement.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    for before in [gap, '/*' . gap . '*/', ' /* {} */' . gap]
+      call s:Example(['SignalGroups { rc=clk { FreeRunning ' . before . '{',
+            \ " Period '10ns'; OffState ForceDown; }", ' DefaultState D; } }'],
+            \ [[1, 'OffState', 'Property'], [1, 'ForceDown', 'Event'], [2, 'DefaultState', 'Property']])
+      if g:stil_version == 2023
+        call s:Example(['Timing { FreeRunningClock ' . before . '{',
+              \ " Gated { Period '2ns'; OffState D; }", ' } WaveformTable fast { } }'],
+              \ [[1, 'Gated', 'Name'], [1, '{', 'Delimiter'], [1, 'D;', 'Event'],
+              \  [2, 'WaveformTable', 'Block']])
+        call s:Example(['Signals { clk In { FreeRunningClock ' . before . '{',
+              \ " Period '10ns'; OffState ForceDown; }", ' DefaultState D; } }',
+              \ 'Timing { FreeRunningClock ' . before . '{ pin {',
+              \ " Period '10ns'; OffState D; } }", ' WaveformTable fast { } }'],
+              \ [[1, '}', 'Delimiter'], [2, 'D;', 'Event'], [4, '} }', 'Delimiter'],
+              \  [5, 'WaveformTable', 'Block']])
+      endif
+    endfor
+    call s:Example(['SignalGroups {'] + repeat([" rc=clk { FreeRunning { Period '10ns';OffState D; } }"], 33)
+          \ + [' FreeRunning = clk; }', 'Pattern p { Stop; }'],
+          \ [[1, 'FreeRunning', 'Property'], [32, '10ns', 'Unit'], [33, 'D;', 'Event'],
+          \  [34, 'FreeRunning', 'Name'], [35, 'Stop', 'Statement']])
+    call s:Example(['Signals {'] + repeat([" pin In { FreeRunningClock { Period '10ns'; OffState D; } }"], 33)
+          \ + [' Gated In; }', 'Pattern p { Stop; }'],
+          \ [[1, 'FreeRunningClock', g:stil_version == 2023 ? 'Property' : 'Name'],
+          \  [32, '10ns', 'Unit'], [33, 'In ', 'Type'], [34, 'Gated', 'Name'], [35, 'Stop', 'Statement']])
+    for [before, after, role] in [['/* trailing', 'comment */', 'BlockComment'],
+          \ ['ANN {* Pattern:0', 'comment *}', 'Annotation']]
+      for fields in [" Period '10ns'; OffState D;" . gap, " Period '10ns'; /*" . gap . "*/ OffState U; "]
+        call s:Example(['SignalGroups { rc=clk { FreeRunning {', fields . '} ' . before,
+              \ ' ' . after . ' DefaultState D; }', ' Fixed = clk; }'],
+              \ [[2, 'comment', role], [2, 'DefaultState', 'Property'], [2, 'D;', 'Event'],
+              \  [3, 'Fixed', 'Name']])
+      endfor
+    endfor
+    if g:stil_version == 2023
+      for count_rows in [31, 32, 33]
+        let clocks = [" Gated { Period '5ns'; OffState U; }",
+              \ " LeadingEdge[2] { Period '2ns'; OffState D; Gated; }"]
+        call s:Example(['Timing { FreeRunningClock {'] + repeat(clocks, count_rows)
+              \ + [' ANN {* TESSENT_PRAGMA variable *}', ' } WaveformTable fast { } }'],
+              \ [[1, 'Gated', 'Name'], [1, 'U;', 'Event'], [32, 'LeadingEdge', 'Name'],
+              \  [32, '2]', 'Number'], [33, 'Period', 'Property'],
+              \  [2 * count_rows, 'D;', 'Event'], [2 * count_rows + 1, 'variable', 'PragmaKind'],
+              \  [2 * count_rows + 2, 'WaveformTable', 'Block']])
+      endfor
+      call s:Example(['Timing { FreeRunningClock { pin {', " Period '10ns'; OffState D;" . gap . '} /* trailing',
+            \ ' comment */ Gated { Period ''5ns''; OffState U; }',
+            \ ' } WaveformTable fast { Period ''20ns''; } }'],
+            \ [[2, 'comment', 'BlockComment'], [2, 'Gated', 'Name'], [2, 'U;', 'Event'],
+            \  [3, 'WaveformTable', 'Block']])
+    endif
+    for tail in ['}', '} /* } */', '} // {', '} ANN {* Pattern:0 *}']
+      call s:Example(['SignalGroups { rc=clk { FreeRunning {',
+            \ " Period '10ns'; OffState D;" . gap . tail,
+            \ ' DefaultState D; ScanIn; }', ' Fixed = clk; }', 'Pattern p { V { clk=L; } }'],
+            \ [[0, 'FreeRunning', 'Property'], [1, 'D;', 'Event'],
+            \  [2, 'DefaultState', 'Property'], [2, 'D;', 'Event'], [2, 'ScanIn', 'Property'],
+            \  [3, 'Fixed', 'Name'], [4, 'L;', 'Data']])
+      if g:stil_version == 2023
+        call s:Example(['Timing { FreeRunningClock { pin {',
+              \ " Period '10ns'; OffState D;" . gap . tail,
+              \ " Gated { Period '5ns'; OffState U; }",
+              \ " } WaveformTable fast { Period '20ns'; } }", 'Pattern p { Stop; }'],
+              \ [[1, 'D;', 'Event'], [2, 'Gated', 'Name'], [2, 'U;', 'Event'],
+              \  [3, 'WaveformTable', 'Block'], [3, '20ns', 'Unit'], [4, 'Stop', 'Statement']])
+      endif
+    endfor
+    call s:Example(['SignalGroups { rc=clk { FreeRunning {',
+          \ " Period '10ns'; // " . gap . '}', ' ANN {* brace } *}',
+          \ " TrailingEdge '5ns'; OffState ForceDown; }", ' ScanIn; } FreeRunning = clk; }'],
+          \ [[2, 'ANN', 'Statement'], [3, 'TrailingEdge', 'Property'],
+          \  [3, 'ForceDown', 'Event'], [4, 'ScanIn', 'Property'], [4, 'FreeRunning', 'Name']])
+  endfor
+endfor
+
 " Clauses 11 and 12. A declaration can repeat and a quoted name can span lines.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

@@ -7,6 +7,59 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Clock fields and following declarations against 8d79d2b
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Clock fields in Signals | 2023 §14.2 p. 82 and 1999 §14.1 p. 75 | Recover a hidden opening or closing brace. Period and edges keep their expressions, OffState selects an event and Gated is a property in 2023. Keep FreeRunningClock as a name in 1999. |
+| Signal groups | 1999 §15.1 pp. 77–78 and 2023 §15.2 p. 85, plus [tool forms](#tool-forms) | After a Synopsys FreeRunning block, restore DefaultState and ScanIn. Preserve FreeRunning as a group name. This extension applies in both modes. |
+| Clock list in Timing | 2023 §18.2 pp. 92–93 | End the individual clock before the next signal reference. Gated and LeadingEdge can name signals here. Restore WaveformTable after the list. |
+| Protected text | 1999 §§6.5, 13 pp. 58, 74 and 2023 §§6.6, 13 pp. 65, 81 | Skip braces inside comments and annotations. Check trailing multiline text and the Tessent ANN spelling, including a variable pragma after repeated clocks. Vendor acceptance of combined cases is unverified. |
+
+Each editor compared token roles at column limit 48 with unlimited
+highlighting at 8d79d2b. Each context used 24 layouts at 60 padding
+lengths. These include collision and malformed comment stress cases.
+Counts are layouts with a difference.
+
+| Edition and contexts | Layouts | Before | Updated |
+|---|---:|---:|---:|
+| 1999, vendor group clock | 1,440 | 869 | 0 |
+| 2023, group, signal and Timing clocks | 4,320 | 2,607 | 0 |
+
+Unlimited highlighting also agreed for those layouts. A separate check
+compared visible characters in 228 lines in 1999 mode and 1,596 lines
+in 2023 mode at limits 48 and 3000, including runs of 31, 32 and 33
+records. Each editor passed 1,200 jumps through 768-row blocks at
+limits 0, 48 and 3000. These jumps stay inside the synchronization window.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
+Clock cases replay 1,000 definitions with `:syntax sync fromstart` and
+check the final visible field and a following Stop. The column limit
+was 3000 except for long five-field rows and wrapped scan calls at 48.
+The vector, waveform and jump cases follow the
+[timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | 8d79d2b | Updated |
+|---|---:|---:|
+| Timing, Period and OffState | 143.13 | 12.60 |
+| Timing, five fields on a long row | 207.92 | 17.69 |
+| Timing, five fields on three lines | 332.63 | 71.36 |
+| SignalGroups, FreeRunning | 131.25 | 11.55 |
+| Signals, FreeRunningClock | 249.17 | 13.10 |
+| 20,000 ordinary signals | 70.58 | 73.06 |
+| 20,000 ordinary groups | 64.22 | 66.62 |
+| 40 wrapped scan calls | 18.15 | 17.46 |
+| 20,000 vectors | 76.61 | 80.85 |
+| 20,000 wrapped vectors | 126.79 | 132.91 |
+| 3,000 waveform rows | 12.12 | 13.01 |
+| 100 vector jumps | 12.68 | 13.65 |
+
+Greedy matching batches up to 32 complete rows and defers field
+highlighting until display. Combined wall time fell from 1.57 s to
+0.63 s and median peak RSS from 19,572 to 18,936 KiB. This workload
+is clock-heavy. Ordinary signals, groups, vectors, waveform rows and
+jumps took longer in this run.
+
 ## Version and extension declarations against f0f5657
 
 | Rule | Evidence (printed pages) | Result |
@@ -1416,8 +1469,8 @@ and nested fields. Each editor checked 1,036,210 visible positions.
 Unlimited colors were unchanged. With `maxmempattern=256`, both editors
 handled 10,000 quoted references, 10,000 inline comments and a batch of
 32 lines with 32 groups per line. Incomplete multiline tokens can still
-obscure a boundary. The Synopsys `FreeRunning` extension has separate
-rules and can still lose its closing brace beyond the column limit.
+obscure a boundary. For the later Synopsys `FreeRunning` fix, see
+[clock fields and following declarations](#clock-fields-and-following-declarations-against-8d79d2b).
 
 **Replay measurements.** The [benchmark procedure](codex-handoff.md#benchmark-reference)
 used Vim 9.2 patches 1–1514 in 2023 mode on CPU 4 with limit 3000. The

@@ -258,6 +258,8 @@ Vim groups up to 16 consecutive Call and Macro statements with simple
 arguments during replay. It groups up to 32 complete lines in Signals,
 SignalGroups, PatList, Spec, Selector, Termination, ScanCells,
 ScanMasterClock, ScanSlaveClock, Waveforms, Procedures and MacroDefs.
+In 2023 mode this also covers simple clock definitions in Timing.
+Complete nested clocks can stay in the Signals and SignalGroups batches.
 PatList entries can include domain selections, Start and Stop labels,
 inline annotations and a Termination block. Split entries use the
 ordinary multiline rules.
