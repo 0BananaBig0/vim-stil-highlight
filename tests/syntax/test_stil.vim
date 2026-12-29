@@ -1195,6 +1195,61 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Cold jumps near the end of multi-bit vector data.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    for [head, row, tail, token, role] in [
+          \ ['V', ' LH; HL;', ' } pin=X; } Stop;', 'HL', 'Data'],
+          \ ['Condition', ' 01;', ' } pin=X; } Stop;', '01', 'Data'],
+          \ ['C', ' LH; HL;', ' } chip.pin[0]=X; Ann {* note *} } Stop;', 'HL', 'Data'],
+          \ ['Vector', ' LH; HL; // row', ' } /* next */ pin=X; } Stop;', 'HL', 'Data'],
+          \ ['V', ' LH; HL;', ' } "pin"=X; } Stop;', 'LH', 'Data'],
+          \ ['Call load', ' \h01 FF; \r2 01;', ' } @20 pin=DU; } Stop;', '\h', 'Flag'],
+          \ ['Macro load', ' LH; HL;', ' }', 'LH', 'Data']]
+      enew!
+      call setline(1, ['Pattern p {', head . ' { bus {'] + repeat([row], 1200)
+            \ + [tail] + (tail ==# ' }' ? [' pin=X; } Stop;'] : []) + ['}'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1202, token, role)
+      call s:Check(line('$') - 1, 'pin', tail =~# '"' ? 'String' : 'Name')
+      call s:Check(line('$') - 1, '=', 'Operator')
+      if tail =~# '@'
+        call s:Check(line('$') - 1, 'DU', 'Event')
+      else
+        call s:Check(line('$') - 1, 'X', 'Data')
+      endif
+      call s:Check(line('$') - 1, 'Stop', 'Statement')
+    endfor
+  endfor
+  for [opener, closer, role] in [['Ann {*', '*}', 'Annotation'],
+        \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
+        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
+    enew!
+    call setline(1, [opener] + repeat([' LH; HL;'], 40)
+          \ + [' } pin=X; } Stop;', ' text', closer, 'V { out=L; }'])
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(41, 'LH', role)
+    call s:Check(42, 'pin', role)
+    call s:Check(45, 'out', 'Name')
+    enew!
+    call setline(1, [opener] + repeat([' LH; HL;'], 40)
+          \ + [' } pin=X; q=Y; } Stop; ' . closer])
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(41, 'HL', role)
+  endfor
+  enew!
+  call setline(1, ["SignalGroups { sg = 'a' {"] + repeat([' ScanIn; ScanOut;'], 40)
+        \ + [" } group2 = 'clk'; }"])
+  setlocal synmaxcol=48 syntax=stil
+  call s:Check(41, 'ScanOut', 'Property')
+  enew!
+  call setline(1, ['PatternBurst b { PatList {'] + repeat([' LH; HL;'], 40) + [' } }'])
+  setlocal synmaxcol=48 syntax=stil
+  call s:Check(41, 'LH', 'Name')
+endfor
+let &l:synmaxcol = saved_limit
+
 " Pattern data and targets can start beyond the column limit.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

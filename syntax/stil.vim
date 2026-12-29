@@ -35,13 +35,13 @@ syntax keyword stilConstant MSB LSB
 syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
-syntax cluster stilVectorBodies contains=stilVector,stilCallBody
+syntax cluster stilVectorBodies contains=stilVector,stilVectorResume,stilCallBody
 syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilTimedWrap,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,@stilSpecContexts,stilClockList,stilClockFields,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
-syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable,stilWaveInherit,stilCharInherit
+syntax cluster stilCharacterBodies contains=stilMultiData,stilMultiResume,stilMapping,stilMapTable,stilWaveInherit,stilCharInherit
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilCount skipwhite skipnl skipempty
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -261,7 +261,7 @@ execute 'syntax region stilDeclarations contained transparent matchgroup=stilDel
 let s:line = '\%(' . s:comment . '\|' . s:entry . '\%(;\|' . s:direction
       \ . '\%(;\|' . s:attributes . '\|' . s:clock . '\)\|' . s:comments . '{\*\@!' . s:patBody . '}\)\s*\)\{1,32}'
 call s:BatchRows('stilDeclaration', s:line, '@stilDeclarationTokens,stilAttributes')
-unlet s:line s:direction s:patEnd s:patBody s:inner s:literal s:patPrefix s:patSuffix
+unlet s:line s:patEnd s:patBody s:inner s:literal s:patPrefix s:patSuffix
 " A split domain name or comment can hide the reference terminator.
 " A reserved statement can follow a comment anywhere on the next line.
 let s:exprEnd = ''
@@ -1326,7 +1326,7 @@ if &l:synmaxcol
         \ . '\%(' . s:boundedGap . s:notes . '\%([@'']\|' . s:pin . '\)\)\@!~'
   unlet s:prior s:priorOffset s:hiddenBrace s:closed s:statement s:part s:pin s:inner
 endif
-unlet s:body s:entry
+unlet s:body
 syntax cluster stilVectorTokens contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,
       \stilIntegerAssignment,stilMultiData,stilTimed,stilTail,@stilTrivia
 execute 'syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -1743,7 +1743,6 @@ if &l:synmaxcol
         \ . ' matchgroup=stilDelimiter end=/}/' . s:vectorEnd . ' contains=@stilVectorTokens'
   unlet s:nextVector
 endif
-unlet s:vectorEnd
 " A cell at column one can look like IddqTestPoint or ScanEnable.
 " Give the previous line's scan keyword priority over those extensions.
 execute 'syntax region stilCells transparent' . s:scanStart . ' matchgroup=stilProperty start=/\<ScanCells\>/'
@@ -1801,6 +1800,24 @@ let s:restart = '\%([;{}]\s*\)\@64<=\n\s*\%('
 let s:restart .= '\|\%({\s*\)\@64<=\n\s*ScanLength\s\+\d\+\s*;\s*$'
 execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\%('
       \ . s:restart . '\)' . s:textEnd . '\)\@=~'
+" Synchronization restores one parent. Re-enter the inner data region
+" on the next complete row so the following pin stays in the vector.
+execute 'syntax region stilVectorResume contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+      \ . s:vectorEnd . ' contains=@stilVectorTokens,stilMultiResume'
+syntax region stilMultiResume contained transparent start=/^\ze[A-Za-z0-9#%\\ \t]\+;/
+      \ matchgroup=stilDelimiter end=/}/ contains=@stilPayload,stilAnnotation,stilMultiRows
+" A single data row also looks like pattern names. Require a run of
+" complete values ending just before a new vector assignment or offset.
+let s:dataRow = '\%(\s*[A-Za-z0-9#%\\][A-Za-z0-9#%\\ ;\t]*;\s*\%(//.*\)\=$\)\@>'
+" A group definition instead starts with a quoted signal expression.
+" Ignore example text that ends inside the continuation line itself.
+let s:inlineEnd = '\%([^"{*/]*\%(\*[}/]\|"\s*' . s:direction . '\)\)\@!'
+let s:afterData = '\n\s*}\%(\s*\n\)\=' . s:padding . '\%('
+      \ . s:entry . '=\%(\s*\n\)\=' . s:padding . '[A-Za-z0-9#%\\(]\|@\s*\d\+\)'
+execute 'syntax sync match stilRestart grouphere stilVectorResume ~\%#=1^' . s:dataRow
+      \ . '\%(\%(\n' . s:dataRow . '\)\{1,7}' . s:afterData
+      \ . s:inlineEnd . s:textEnd . '\)\@=~'
+unlet s:vectorEnd s:entry s:dataRow s:afterData s:inlineEnd s:direction
 unlet s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
