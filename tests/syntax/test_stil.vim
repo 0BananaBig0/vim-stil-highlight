@@ -852,6 +852,48 @@ for g:stil_version in [1999, 2023]
     let &l:synmaxcol = limit
     setlocal syntax=stil
     let gap = repeat(' ', limit + 1)
+    " A visible offset whose entire assignment is hidden ends at its own
+    " semicolon. The same pin on the next line takes ordinary data.
+    call s:Example(['V {', ' clk=L;' . repeat(' ', max([0, limit - 9])) . '@30 io=HL;',
+          \ ' io=LH; } Stop;'], [[2, 'io', 'Name'], [2, 'LH', 'Data'], [2, 'Stop', 'Statement']])
+    " A hidden offset may wrap before its time, pin, operator or block.
+    call s:Example(['Call load {', ' clk=P;', ' @30 { io=' . repeat('DU', limit + 1)
+          \ . '; } } ANN {* TESSENT_PRAGMA procedure *}', ' Stop; V { io=LH; }'],
+          \ [[1, 'P;', 'Data'], [2, '@', 'Operator'], [2, 'io', 'Name'], [2, 'DU', 'Event'],
+          \  [3, 'Stop', 'Statement'], [3, 'LH', 'Data']])
+    call s:Example(['V {', gap . '@30', '', '/* pins */', 'io=LH; clk=P; } Stop;'],
+          \ [[4, 'LH', 'Event'], [4, 'P;', 'Data'], [4, 'Stop', 'Statement']])
+    for [prefix, continuation] in [['@', '30 io=LH;'], ['@30', 'io=LH;'], ['@30 io', '=LH;'],
+          \ ['@ /* t */ 30', '{ io=LH; }'], ['@30 // edge', ' { io=LH; }'],
+          \ ['@30 "p=;@"', ' =LH;']]
+      call s:Example(['V {', ' clk=P;' . gap . prefix, continuation, ' io=LH; } Stop;'],
+            \ [[2, '=', 'Operator'], [2, 'LH', 'Event'], [3, 'io', 'Name'],
+            \  [3, 'LH', 'Data'], [3, 'Stop', 'Statement']])
+    endfor
+    " A hidden semicolon or brace can separate two different kinds of data.
+    call s:Example(['V {', ' @10 { p=' . repeat('D', limit + 1)
+          \ . '; } ANN {* TESSENT_PRAGMA procedure -type "@50" *} @30',
+          \ 'io=LH;', ' clk=LH; } Stop;'], [[2, 'io', 'Name'], [2, 'LH', 'Event'],
+          \  [3, 'clk', 'Name'], [3, 'LH', 'Data'], [3, 'Stop', 'Statement']])
+    for prev in [' p=DU;', ' @10 p=DU;', ' @10 { p=DU; }']
+      let row = substitute(prev, 'DU', repeat('DU', limit + 1), '')
+      for [suffix, continuation] in [['@30', 'io=LH;'], ['@30 io=', 'LH;'],
+            \ ['@30 { p=D; io=', 'LH; }']]
+        call s:Example(['V {', row . ' ' . suffix, '', '', continuation, ' clk=LH; } Stop;'],
+              \ [[4, 'LH', 'Event'], [5, 'LH', 'Data'], [5, 'Stop', 'Statement']])
+      endfor
+      for [suffix, continuation, role] in [['@30', ' io=LH;', 'Event'],
+            \ ['@30 io', ' =LH;', 'Event'], ['@30', ' { io=LH; }', 'Event'],
+            \ ['@30 io=', ' LH;', 'Event'], ['@30 { io=', ' LH; }', 'Event'],
+            \ ['@30 { x=D; io=', ' LH; }', 'Event'], ['io=', ' LH;', 'Data']]
+        call s:Example(['V {', row . ' ' . suffix, continuation, ' clk=LH; } Stop;'],
+              \ [[2, 'LH', role], [3, 'clk', 'Name'], [3, 'LH', 'Data'], [3, 'Stop', 'Statement']])
+      endfor
+    endfor
+    for protected in ['/* @30 */', '// @30', 'ANN {* TESSENT_PRAGMA procedure -type "@30" *}']
+      call s:Example(['V {', ' clk=P;' . gap . protected, ' io=LH; } Stop;'],
+            \ [[2, 'io', 'Name'], [2, 'LH', 'Data'], [2, 'Stop', 'Statement']])
+    endfor
     for flag in ['\r(2)', '\l(128)', '\r((N - 1) * 2)', '\l(WIDTH) \dLH (K+1)',
           \ '\r("size;0" /* ; */ + 1)']
       call s:Example(['Call load {', ' p' . gap . '= ' . flag] + repeat(['LH'], 20)

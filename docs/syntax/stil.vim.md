@@ -127,8 +127,22 @@ regex stack usage even with thousands of comments.
 `stilTimedRows` groups up to 32 complete lines of simple offset data.
 One line can carry a single assignment or up to 32 assignments in braces.
 The display rule includes `stilTimed` and trailing line comments.
+The flat vector rule accepts one final complete offset using the same
+grammar. For a braced offset it must find both the inner and outer
+closing braces. This avoids replaying each hidden end separately.
+
 For split rows, ordinary and timed assignments share `s:assignmentEnd`
 to detect a new pin or offset after a hidden semicolon.
+`s:pairEnd` also releases a visible offset whose assignment finished
+past the limit. While looking for a new offset, `s:priorOffset` skips
+an earlier timed block through its closing brace. Stopping at the first
+semicolon would lose the remaining pairs in that block.
+
+`s:Resume` checks the preceding line before looking across up to 1,024
+empty lines. Its region starts at column one. The first character keeps
+its usual color and the previous pair's hidden terminator cannot also
+end this region. Define `stilTimed` after `stilAssignment` to give a
+column-one equals sign after a hidden offset the correct role.
 Define `stilTimedTail` after `stilTail` so a wrapped event list
 following a hidden `@20 io=` takes precedence over ordinary data.
 `stilTimedWrap` restores the block around an event list when Vim misses
