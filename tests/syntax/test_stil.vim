@@ -1222,6 +1222,16 @@ for g:stil_version in [1999, 2023]
       call s:Check(line('$') - 1, 'Stop', 'Statement')
     endfor
   endfor
+  for suffix in [[repeat(' ', 60) . '}', ' pin=X;'],
+        \ [' } pin=X; q' . repeat(' ', 60) . '=', ' LH;']]
+    enew!
+    call setline(1, ['V { bus {'] + repeat([' LH; HL;'], 40) + suffix + [' q=1; } Stop;'])
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(41, 'HL', 'Data')
+    call s:Check(44, 'q', 'Name')
+    call s:Check(44, '1', 'Data')
+    call s:Check(44, 'Stop', 'Statement')
+  endfor
   for [opener, closer, role] in [['Ann {*', '*}', 'Annotation'],
         \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
         \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
@@ -1232,11 +1242,17 @@ for g:stil_version in [1999, 2023]
     call s:Check(41, 'LH', role)
     call s:Check(42, 'pin', role)
     call s:Check(45, 'out', 'Name')
-    enew!
-    call setline(1, [opener] + repeat([' LH; HL;'], 40)
-          \ + [' } pin=X; q=Y; } Stop; ' . closer])
-    setlocal synmaxcol=48 syntax=stil
-    call s:Check(41, 'HL', role)
+    for sample in [[' } pin=X; q=Y; } Stop; ' . closer],
+          \ [' } @20 { pin=DU; } } Stop; ' . closer],
+          \ [' } pin=X; "q"=Y; } Stop; ' . closer],
+          \ [' } pin=X; } Stop; // path/to * end ' . closer],
+          \ [' } pin=X; } Stop; /* embedded ' . closer],
+          \ [' } pin=X;', ' q=Y; } Stop;', closer]]
+      enew!
+      call setline(1, [opener] + repeat([' LH; HL;'], 40) + sample)
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(41, 'HL', role)
+    endfor
   endfor
   enew!
   call setline(1, ["SignalGroups { sg = 'a' {"] + repeat([' ScanIn; ScanOut;'], 40)

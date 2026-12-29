@@ -1672,7 +1672,7 @@ if &l:synmaxcol
   syntax cluster stilVectorTokens add=stilTimedTail,stilTimedWrap
   unlet s:single s:timedOpen
 endif
-unlet s:recover s:dataRun s:separator s:blockEnd s:valueEnd
+unlet s:dataRun s:separator s:blockEnd s:valueEnd
 syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
 syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields
@@ -1804,20 +1804,27 @@ execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\%('
 " on the next complete row so the following pin stays in the vector.
 execute 'syntax region stilVectorResume contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:vectorEnd . ' contains=@stilVectorTokens,stilMultiResume'
-syntax region stilMultiResume contained transparent start=/^\ze[A-Za-z0-9#%\\ \t]\+;/
-      \ matchgroup=stilDelimiter end=/}/ contains=@stilPayload,stilAnnotation,stilMultiRows
 " A single data row also looks like pattern names. Require a run of
 " complete values ending just before a new vector assignment or offset.
 let s:dataRow = '\%(\s*[A-Za-z0-9#%\\][A-Za-z0-9#%\\ ;\t]*;\s*\%(//.*\)\=$\)\@>'
+" Check the previous row to avoid taking over a later wrapped assignment.
+execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' . s:dataRow
+      \ . '\n\)\@<=\ze[A-Za-z0-9#%\\ \t]\+;~ matchgroup=stilDelimiter end=/}/' . s:recover
+      \ . ' contains=@stilPayload,stilAnnotation,stilMultiRows'
+" An embedded example may have more assignments or a path before
+" the closing marker. Skip quoted pins and stop at another block.
+let s:plain = '\%([^"{*/]*\)\@>'
+let s:text = s:plain . s:RepeatBatches('\%(\*[}/]\@!\|"[^"]*"\|/\*\@!\|' . s:comment . '\S\@=\)' . s:plain)
+let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
+let s:sampleEnd = '\%(\%(' . s:line . '\{0,1023}\)\@>' . s:text
+      \ . '\%(\*[}/]\|/\*\|"\s*\%(\n\s*\)\=' . s:direction . '\)\)\@!'
 " A group definition instead starts with a quoted signal expression.
-" Ignore example text that ends inside the continuation line itself.
-let s:inlineEnd = '\%([^"{*/]*\%(\*[}/]\|"\s*' . s:direction . '\)\)\@!'
 let s:afterData = '\n\s*}\%(\s*\n\)\=' . s:padding . '\%('
-      \ . s:entry . '=\%(\s*\n\)\=' . s:padding . '[A-Za-z0-9#%\\(]\|@\s*\d\+\)'
+      \ . s:entry . '=\%(\s*\n\)\=' . s:padding . '[A-Za-z0-9#%\\(]\|@\s*\d\+\s*{\=\)'
 execute 'syntax sync match stilRestart grouphere stilVectorResume ~\%#=1^' . s:dataRow
-      \ . '\%(\%(\n' . s:dataRow . '\)\{1,7}' . s:afterData
-      \ . s:inlineEnd . s:textEnd . '\)\@=~'
-unlet s:vectorEnd s:entry s:dataRow s:afterData s:inlineEnd s:direction
+      \ . '\%(\%(\n' . s:dataRow . '\)\{1,7}' . s:afterData . '\@>'
+      \ . s:sampleEnd . '\)\@=~'
+unlet s:recover s:vectorEnd s:entry s:dataRow s:afterData s:sampleEnd s:direction s:plain s:text s:line
 unlet s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
