@@ -1233,6 +1233,10 @@ for g:stil_version in [1999, 2023]
           \ [' LH; HL;', [' } pin', ' = // set', ' X;']],
           \ [' LH; HL;', [' } pin=X; /* done */']],
           \ [' LH; HL;', [' } pin=X; /* done */', ' q=X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' "q"=X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' lib.q[0]=X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' q[0]=X;']],
+          \ [' LH; HL;', [' } pin=X; /* done */', ' @20 q=DU;']],
           \ [' LH; HL;', [' } pin=X; /* done */', ' Ann {* note *} q=X;']],
           \ [' LH; HL;', [' } Ann {* note *}', ' pin=X;']],
           \ [' LH; HL;', [' } ANN {* TESSENT_PRAGMA vector_set', ' test *} pin=X;']],
@@ -1243,7 +1247,11 @@ for g:stil_version in [1999, 2023]
       setlocal syntax=stil
       call s:Check(1201, 'LH', 'Data')
       call s:Check(1201, 'HL', 'Data')
-      call s:Check(line('$') - 1, 'X', 'Data')
+      if suffix[-1] =~# '@20'
+        call s:Check(line('$') - 1, 'DU', 'Event')
+      else
+        call s:Check(line('$') - 1, 'X', 'Data')
+      endif
       call s:Check(line('$'), 'Stop', 'Statement')
       if row =~# '/\*'
         call s:Check(1201, '/*', 'BlockComment')
@@ -1309,6 +1317,10 @@ for g:stil_version in [1999, 2023]
           \ [' } pin=X; "q"=Y; } Stop; ' . closer],
           \ [' } pin=X; } Stop; // path/to * end ' . closer],
           \ [' } pin=X; // ' . closer, ' } Stop;'],
+          \ [' } // ' . closer, ' pin=X;', ' } Stop;'],
+          \ [' } pin // ' . closer, ' =X;', ' } Stop;'],
+          \ [' } pin= // ' . closer, ' X;', ' } Stop;'],
+          \ [' LH; HL; // ' . closer, ' } pin=X; } Stop;'],
           \ [' } pin=X; } Stop; /* embedded ' . closer],
           \ [' } pin=X;', ' q=Y; } Stop;', closer]]
       enew!

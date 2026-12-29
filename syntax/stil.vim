@@ -1342,7 +1342,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
-unlet s:rowSegment s:targetGap s:target s:destination s:expression s:gapOnLine
+unlet s:targetGap s:target s:destination s:expression s:gapOnLine
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -1808,11 +1808,15 @@ execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\%('
 " on the next complete row so the following pin stays in the vector.
 execute 'syntax region stilVectorResume contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:vectorEnd . ' contains=@stilVectorTokens,stilMultiResume'
+" A // in example text cannot hide the enclosing marker. Check every
+" line comment, including those before the confirming assignment.
+let s:closer = '\%(\*[}/]\|"\s*\%(\n\s*\)\=' . s:direction . '\)'
+let s:lineComment = '\%(//\%(.*' . s:closer . '\)\@!.*\)\='
 " A single data row also looks like pattern names. Require a run of
 " complete values ending just before a new vector assignment or offset.
 let s:values = '\%([A-Za-z0-9#%\\][A-Za-z0-9#%\\ ;\t]*;\s*\)\@>'
 let s:dataRow = '\%(' . s:padding . s:values . s:RepeatBatches(s:comment . '\%(' . s:values . '\)\=')
-      \ . '\%(//.*\)\=$\)\@>'
+      \ . s:lineComment . '$\)\@>'
 " Check the previous row to avoid taking over a later wrapped assignment.
 execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' . s:dataRow
       \ . '\n\)\@<=\ze' . s:dataRow . '~ matchgroup=stilDelimiter end=/}/' . s:recover
@@ -1821,15 +1825,16 @@ execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' 
 " the closing marker. Confirm a trailing block comment with the next
 " vector field or brace. A // inside a block comment can precede */.
 let s:plain = '\%([^"{*/]*\)\@>'
-let s:trailing = s:comment . '\%(\S\|\n\s*\%(}\|\h\w*\s*=\|A\%(nn\|NN\)\>\s*{\*\)\)\@='
+let s:field = '\%(}\|@\s*\d\|' . s:rowSegment . '\s*[.=[]\|A\%(nn\|NN\)\>\s*{\*\)'
+let s:trailing = s:comment . '\%(\S\|\n\s*' . s:field . '\)\@='
 let s:text = s:plain . s:RepeatBatches('\%(\*[}/]\@!\|"[^"]*"\|' . s:trailing . '\|/\*\@!\)' . s:plain)
 let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
 let s:sampleEnd = '\%(\%(' . s:line . '\{0,1023}\)\@>' . s:text
-      \ . '\%(\*[}/]\|/\*\|"\s*\%(\n\s*\)\=' . s:direction . '\)\)\@!'
+      \ . '\%(' . s:closer . '\|/\*\)\)\@!'
 " Only search short gaps around the continuation. A group definition
 " instead starts with a quoted signal expression.
 let s:short = '.\{-}\%(\n.\{-}\)\=\%(\n.\{-}\)\='
-let s:break = '\%(\%(//.*\)\=\n\|/\*' . s:short . '\*/\)\s*'
+let s:break = '\%(' . s:lineComment . '\n\|/\*' . s:short . '\*/\)\s*'
 let s:note = 'A\%(nn\|NN\)\>\s*{\*' . s:short . '\*}\s*'
 " Expand the optional steps to stay under Vim's counted-group limit.
 " Batch any additional same-line comments before the pin or value.
@@ -1842,7 +1847,8 @@ let s:near = '\%(\%(\%(.*\)\@>\n\)\{2,8}\s*\%([}/]\|$\)\)\@='
 execute 'syntax sync match stilRestart grouphere stilVectorResume ~\%#=1^' . s:near . '\%(\%(' . s:dataRow
       \ . '\n\)\{2,8}' . s:afterData . s:sampleEnd . '\)\@=.*$~'
 unlet s:recover s:vectorEnd s:entry s:values s:dataRow s:afterData s:sampleEnd s:direction
-unlet s:short s:note s:near s:plain s:text s:line s:trailing s:break s:between s:notes s:gap s:restart s:textEnd
+unlet s:closer s:lineComment s:short s:note s:near s:plain s:text s:line s:trailing s:field s:rowSegment
+unlet s:break s:between s:notes s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
 execute 'syntax sync match stilRestart grouphere stilDeclarations ~\%#=1^\s*\%("[^"]*"\s\+'

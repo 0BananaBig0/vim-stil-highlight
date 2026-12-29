@@ -24,7 +24,12 @@ The previous 192 jump comparisons per setting also passed. Stress
 checks at 256 KiB included 10,000 block comments and 50,000-character
 comment and annotation bodies. Both editors passed the reserved-word
 checks, 38 Siemens examples per edition and the 12 documented pragma
-kinds. These tests exercise highlighting only.
+kinds. Review checks covered 96 closing-marker cases in each editor,
+including markers inside apparent line comments. A trailing block
+comment before a quoted, qualified or indexed pin or numeric offset
+also preserves the data role. Each editor passed another 336 token
+checks for raw events across comments at limits 48 and 3000.
+These tests exercise highlighting only.
 
 Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
 The multi-bit workloads jump into ten 1,200-row blocks with a column
@@ -33,25 +38,27 @@ baseline showed names in place of data on the first three workloads.
 
 | Workload | bbd8586 | Updated |
 |---|---:|---:|
-| Line comment after inner brace | 164.45 | 2.58 |
-| Block comment between values | 284.66 | 3.11 |
-| Tessent annotation before next pin | 171.20 | 3.11 |
-| Ordinary last row | 2.12 | 2.24 |
-| Last row before timed pin | 2.48 | 2.61 |
-| Last row with base and repeat flags | 2.46 | 2.43 |
-| Jump 160 lines above continuation | 164.46 | 160.69 |
-| Similar pattern list | 170.22 | 156.14 |
-| 40 wrapped scan calls | 21.67 | 22.75 |
-| 20,000 vectors | 94.13 | 95.84 |
-| 20,000 wrapped vectors | 159.56 | 152.55 |
-| 3,000 waveform rows | 17.08 | 17.20 |
-| 100 vector jumps | 15.73 | 15.93 |
+| Line comment after inner brace | 157.46 | 2.59 |
+| Block comment between values | 262.57 | 3.36 |
+| Tessent annotation before next pin | 161.23 | 3.13 |
+| Ordinary last row | 2.13 | 2.33 |
+| Last row before timed pin | 2.38 | 2.62 |
+| Last row with base and repeat flags | 2.36 | 2.54 |
+| Jump 160 lines above continuation | 157.24 | 156.33 |
+| Similar pattern list | 159.33 | 160.57 |
+| 40 wrapped scan calls | 21.85 | 20.99 |
+| 20,000 vectors | 90.53 | 92.51 |
+| 20,000 wrapped vectors | 144.27 | 151.16 |
+| 3,000 waveform rows | 15.91 | 16.38 |
+| 100 vector jumps | 15.31 | 15.89 |
 
-Median wall time went from 1.39 to 0.75 seconds and median peak RSS
-from 16,572 to 16,364 KiB. Some ordinary jumps and scans took longer.
+Median wall time went from 1.35 to 0.76 seconds and median peak RSS
+from 16,640 to 16,152 KiB. Ordinary last-row jumps and wrapped vectors took longer.
 The [bounded search](syntax/stil.vim.md) can miss long gaps or an
 ambiguous closing marker such as `// *}`. That marker could end an
-enclosing annotation. When the opener is outside the 1,024-line
+enclosing annotation. A complete comment or annotation in an
+embedded example can also look like a real vector continuation.
+When the opener is outside the 1,024-line
 window, use `:syntax sync fromstart` for full context.
 
 ## Multi-bit data on direct jumps against ccf6825
