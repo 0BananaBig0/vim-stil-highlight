@@ -95,6 +95,15 @@ color the next pin as data. Test by querying only visible bytes in order.
 `stilTail` checks for a complete payload through its semicolon. Define it
 after the comment rules so a comment at column one can begin the match.
 
+Longer continuations use `s:assignmentStart` to recover a hidden equals
+sign from the preceding line. Skip complete statements, quoted names,
+comments and annotations before looking for the operator. A recovered
+region starts at zero width. Put the operator match group after this
+start so a flag or substitution in column one keeps its first byte.
+Inside the assignment, `stilPayloadRows` groups up to 32 complete data
+lines during replay. Readbacks, formulas, block comments and the final
+semicolon use the ordinary payload rules.
+
 After a hidden brace, `s:recover` releases timed and multi-bit data
 when a new assignment follows. A second block can continue on the next
 line. The enclosing vector uses `s:closed` to skip text terminated by a
@@ -114,9 +123,12 @@ One line can carry a single assignment or up to 32 assignments in braces.
 The display rule includes `stilTimed` and trailing line comments.
 For split rows, ordinary and timed assignments share `s:assignmentEnd`
 to detect a new pin or offset after a hidden semicolon.
-Define `stilTimedTail` after
-`stilTail` so a wrapped event list following a hidden `@20 io=` takes
-precedence over ordinary data.
+Define `stilTimedTail` after `stilTail` so a wrapped event list
+following a hidden `@20 io=` takes precedence over ordinary data.
+`stilTimedWrap` restores the block around an event list when Vim misses
+the opening brace. If an earlier line supplied the offset, `stilTimed`
+can hand off directly to `stilTimedBlock` or `stilTimedValue`. A new
+offset skips the preceding assignment check.
 
 `stilRoutineList` can start after a hidden domain brace. A complete
 `stilRoutineHead` selects `stilRoutineTail` after a hidden routine brace.

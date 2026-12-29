@@ -848,6 +848,55 @@ call s:Example(['V { bus=0', '  ; clk=1; }', 'V { a=01;', '  } Stop;'],
 " On longer vectors the next assignment starts a new pin, even after
 " a payload ran past the editor's syntax column limit.
 for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', limit + 1)
+    for [offset, role] in [['', 'Data'], ['@10 ', 'Event']]
+      call s:Example(['V {', offset . "'\"p=;\" + \"q@\" + \"r\"'" . gap . '=']
+            \ + repeat([' LH'], 22) + [' DU; clk=P; } Stop;'],
+            \ [[2, 'LH', role], [24, 'DU', role], [24, 'P;', 'Data'], [24, 'Stop', 'Statement']])
+    endfor
+    for [first, role] in [['L', 'Data'], ['0', 'Data'], ['\r2', 'Flag'],
+          \ ['#', 'Substitution'], ['%', 'Substitution'], ['/* =; */', 'BlockComment'],
+          \ ['// note', 'LineComment']]
+      call s:Example(['V {', ' pin' . gap . '=', first] + repeat(['LH'], 33)
+            \ + ['; } Stop;'], [[2, first, role], [3, 'LH', 'Data'], [35, 'LH', 'Data'],
+            \  [36, 'Stop', 'Statement']])
+    endfor
+    for [prefix, close] in [[' @10 p' . gap . '=', ''], [' @10' . gap . 'p= /* edge */', ''],
+          \ [' clk=P;' . gap . '@20 io=', ''], [' @10 { p' . gap . '=DU // edge', ' }'],
+          \ [' @10' . gap . '{ io=', ' }'], [gap . '@20 { io=', ' }']]
+      call s:Example(['V {', prefix] + repeat([' LH'], 20)
+            \ + [' DU;' . close . ' clk=P; } Stop;'],
+            \ [[2, 'LH', 'Event'], [21, 'LH', 'Event'], [22, 'DU', 'Event'],
+            \  [22, 'clk', 'Name'], [22, 'P;', 'Data'], [22, 'Stop', 'Statement']])
+    endfor
+    for [prefix, close] in [[[' @10', ' p' . gap . '='], ''], [[' @10', gap . '{ p='], ' }'],
+          \ [[gap . '@10 { x=H; y='], ' }'], [[' @10' . gap . '{ x=H; y='], ' }'],
+          \ [[' @10 p' . gap . '=H/L'], '']]
+      call s:Example(['V {'] + prefix + ['LH;', close . ' clk=P; } Stop;'],
+            \ [[len(prefix)+1, 'LH', 'Event'], [len(prefix)+2, 'P;', 'Data'],
+            \  [len(prefix)+2, 'Stop', 'Statement']])
+    endfor
+    for opener in ['V {', 'Condition {', 'Call load {', 'Macro send {']
+      call s:Example([opener, ' "si=0;".bus[2] /* = */' . gap . '= \l128 // bits']
+            \ + repeat([' \r2 LH', ' 0 /* =; */', ' H#%L'], 12)
+            \ + [' \hLH A0; clk=P;', ' ANN {* Pattern:0 *}', '} Stop;'],
+            \ [[1, 'si=0', 'String'], [2, '\r2', 'Flag'], [2, 'LH', 'Data'],
+            \  [3, '0', 'Data'], [3, '=;', 'BlockComment'], [4, '#', 'Substitution'],
+            \  [4, '%', 'Substitution'], [17, 'LH', 'Data'], [34, 'L', 'Data'],
+            \  [38, 'LH', 'WaveformChar'], [38, 'A0', 'Data'], [38, 'clk', 'Name'],
+            \  [39, 'ANN', 'Statement'], [40, 'Stop', 'Statement']])
+      call s:Example([opener . ' p=H; si' . gap . '='] + repeat([' 0011'], 33)
+            \ + [' ; out=HL; } Stop;'], [[1, '0011', 'Data'], [16, '0011', 'Data'],
+            \ [33, '0011', 'Data'], [34, 'out', 'Name'], [34, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['V {', ' pin /*' . gap . '= */', ' =L;', ' // ' . gap . '=',
+          \ ' next', ' =H;', ' ANN {* ' . gap . '= *}', ' last', ' =0; } Stop;'],
+          \ [[1, 'pin', 'Name'], [2, 'L', 'Data'], [4, 'next', 'Name'],
+          \  [7, 'last', 'Name'], [8, '0', 'Data'], [8, 'Stop', 'Statement']])
+  endfor
   setlocal synmaxcol=48 syntax=stil
   call s:Example(['V { si=', repeat('0', 100) . ';', '  clk=01;', '  bus=HL;', '} Stop;',
         \ 'Call load {', '  x=' . repeat('1', 64) . ';', '  "out/0"[3..0]=HHLL;', '}',

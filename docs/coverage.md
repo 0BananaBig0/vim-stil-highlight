@@ -7,6 +7,63 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Scan and event continuations against 266fb3d
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signal references | 1999 §§6.5, 6.8, 6.14, pp. 58–59, 63 and 2023 §§6.6, 6.9, 6.15, pp. 65–66, 70 | Ignore equals signs, semicolons and offsets inside quoted pins and comments, including expressions with three quoted pins. |
+| Cyclized data | 1999 §21.1, pp. 100–101 and 2023 §21.2, pp. 108–109 | A hidden equals sign now establishes the data role beyond the 16 separators used for short vectors. Checked repeat, length and base flags. |
+| Non-cyclized data | 1999 §21.3, p. 102 and 2023 §21.4, p. 110 | An offset selects events for a single pair or a block. Recover when the brace, the equals sign or both fall beyond the column limit. |
+| Procedure and macro data | 1999 §§22.4–5, 24.5, pp. 105, 112–113 and 2023 §§22.4–5, 24.6, pp. 113, 121–122 | Preserve # and % substitutions even at column one. The next pin takes ordinary data. |
+| Annotations | 1999 §13, p. 74 and 2023 §13, p. 81, plus [Tessent examples](#tool-forms) | Check ANN before and after a split assignment and keep annotation punctuation out of the assignment check. |
+
+Vim and terminal-mode gVim gave the following results per edition.
+The comparisons check the visible continuation and following statement
+against the same text with `synmaxcol=0`.
+
+| Cases | Comparisons | Mismatches before | Mismatches after |
+|---|---:|---:|---:|
+| 24 data rows, four statement types, four pin layouts, seven payloads, limits 48 and 3000 | 224 | 224 | 0 |
+| Single and braced event lists with one or twenty rows, limit 48 | 16 | 16 | 0 |
+| Split offsets, additional pairs and event separators, limit 48 | 12 | 12 | 0 |
+
+Additional checks placed the operator around column limits 24, 48,
+80 and 3000. Unlimited highlighting matched the previous revision
+on 1,332 scan lines and 1,052 timed lines in each edition. With
+`maxmempattern=256` KiB, both editors handled 3,000 adjacent comments
+or assignments and 33 rows of 32,768 characters each. Recovery uses
+the preceding line. A jump beyond the synchronization window or a
+delimiter hidden inside a token spanning several lines can still lose
+context.
+
+Vim 9.2 median milliseconds over nine alternating pairs on CPU 4. Each
+scan workload uses 40 calls with 96 data rows per call, followed by
+another pin and Stop. At column limit 48 the hidden case pads the
+space before the equals sign by 60 columns. The timed and vector
+workloads follow the [earlier benchmark](#timed-data-and-pattern-boundaries-against-36e2065).
+
+| Workload | 266fb3d | Updated |
+|---|---:|---:|
+| Hidden operator, eight characters per row | 37.81 | 17.24 |
+| Hidden operator, 512 characters per row | 346.26 | 94.66 |
+| Hidden operator, repeat flag and substitutions | 43.36 | 18.77 |
+| Visible operator, eight characters per row | 21.93 | 15.21 |
+| 20,000 vectors | 72.36 | 78.79 |
+| 20,000 wrapped vectors | 121.12 | 128.65 |
+| 3,000 waveform rows | 11.92 | 12.56 |
+| 3,000 single-line definitions | 18.85 | 21.27 |
+| 3,000 timed subwaveform rows | 11.54 | 11.97 |
+| 1,000 timed calls | 166.37 | 170.93 |
+| 3,000 offset rows | 9.27 | 8.97 |
+| 100 vector jumps | 13.11 | 12.21 |
+| 100 signal jumps | 11.53 | 11.83 |
+| 100 typed cell jumps | 9.63 | 9.64 |
+| 100 indexed cell jumps | 13.26 | 13.50 |
+
+Median wall time fell from 1.03 to 0.75 seconds and median peak RSS
+rose from 16,588 to 16,636 KiB. The longest scan workload was 3.7×
+faster. Ordinary and wrapped vectors took about 6–8 ms longer.
+
 ## Timing expressions against 081c8fa
 
 | Rule | Evidence (printed pages) | Result |
