@@ -163,8 +163,12 @@ identifier colors. See |stil-tessent| and |stil-extensions| for the known
 forms. A fragment with no enclosing block can give an ambiguous name the
 color of a tool keyword.
 
-On jumps Vim searches back up to 1,024 lines for context. ScanLength and
-rows of quoted signal declarations help Vim resume in large files. For
+On jumps Vim searches back up to 1,024 lines for context. A vector or
+group example in a comment, annotation or quoted name can resemble code.
+Vim checks the preceding line for a statement or block boundary and
+looks for a closing text delimiter across up to 1,024 following lines
+of plain text. ScanLength requires an opening brace on the previous line.
+Rows of quoted signal declarations also help Vim resume in large files. For
 Tessent scan lists, Vim looks for two consecutive rows beginning with a
 quoted cell name and a CT-prefixed type. Inversion marks, additional
 records and trailing comments are allowed. Vim also recognizes a row

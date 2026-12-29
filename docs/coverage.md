@@ -7,6 +7,41 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Context checks against 3c26ac3
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Labels and conditions | 1999 §§6.3, 21.5, 22.3, pp. 55–56, 103–105. 2023 §§6.4, 21.6, pp. 62–63, 111 | In 1999 mode a colon selects a label for C, CompareOff and CompareOffWindow. A condition still starts a vector. In 2023 mode the same label rule applies to clock fields and start and stop controls omitted from Table 19. These are highlighting choices where the vocabulary table and statement syntax differ. |
+| Waveform references | 1999 §18, pp. 84–88 | A repeat, dotted suffix or [#] selects a subwaveform named CompareOff or CompareOffWindow. Bare and slash-separated comparisons keep their event color. |
+| Clock names | 2023 §§14.2, 18.2, 22.13–14, pp. 82, 92, 116–117 | In a Timing clock list, Gated before a brace and LeadingEdge before an index identify signals. OffState still selects an event across comments and newlines. |
+| Protected text | 1999 §§6.5, 6.8, 13, pp. 58–59, 74. 2023 §§6.6, 6.9, 13, pp. 65–66, 81. Tessent ANN and variable pragma fixtures | Check the preceding line before restarting at a vector, group declaration or scan length. A closing delimiter after plain text can veto the restart. Nested code examples can still resemble real statements. |
+
+In each editor and edition, 44 of 80 cold lookups disagreed with
+`:syntax sync fromstart` before the change and zero disagreed afterwards.
+The matrix combined four openers (Ann, Tessent ANN, block comment and
+quoted signal), four sample lines (vector, SignalGroups and ScanLength
+with and without a trailing comment), and 1, 3, 10, 32 or 128 body lines.
+The next Pattern also matched in every case. Both editors passed the
+115 and 125 vocabulary checks and all 12 Tessent pragma kinds.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs, using the
+[handoff workloads](codex-handoff.md#benchmark-reference) in fresh
+`vim -Nu NONE -i NONE -n -es` processes with group assertions.
+
+| Workload | 3c26ac3 | Updated |
+|---|---:|---:|
+| 20,000 vectors | 69.12 | 74.10 |
+| 20,000 wrapped vectors | 113.58 | 114.32 |
+| 3,000 waveform rows | 11.17 | 11.84 |
+| 100 vector jumps | 11.33 | 11.36 |
+
+Median wall time for all four workloads went from 0.24 to 0.25 seconds
+and median peak RSS from 15,628 to 15,848 KiB. The extra context checks
+cost about 5 ms on the plain vectors. An earlier approach using
+`containedin` for each clock field took about 150 ms on the same rows.
+The clock list now selects those matches locally. Recheck costs if adding
+more globally visible matches or expanding the synchronization window.
+
 ## IEEE 1450
 
 Printed pages refer to the IEEE 1450-1999 (R2011) and IEEE 1450-2023

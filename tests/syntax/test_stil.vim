@@ -2701,6 +2701,52 @@ for header in ['SignalGroups { alias = pin; }', "Waveforms { clk { C { '0ns' U; 
   call s:Check(line('$'), 'Stop', 'Statement')
 endfor
 
+" Edition tables omit some spellings used as statements or events elsewhere.
+for g:stil_version in [1999, 2023]
+  enew!
+  setlocal syntax=stil
+  let names = g:stil_version == 1999 ? ['C', 'CompareOff', 'CompareOffWindow']
+        \ : ['ScanClock', 'LeadingEdge', 'TrailingEdge', 'Gated', 'OffState',
+        \    'FreeRunningClockStart', 'FreeRunningClockStop']
+  for name in names
+    call s:Example([name . ': Stop;', name . ' /* label */', ': C { pin=H; }'],
+          \ [[0, name, 'Label'], [1, name, 'Label'], [2, 'C', 'Statement'], [2, 'H', 'Data']])
+  endfor
+  call s:Example(["Waveforms { io { 01 { '0ns' CompareOff/CompareOffWindow; } } }"],
+        \ [[0, 'CompareOff/', 'Event'], [0, 'CompareOffWindow', 'Event']])
+  if g:stil_version == 1999
+    call s:Example(["Waveforms { io { 01 { '0ns' \\r2 CompareOff[#];",
+          \ " '1ns' CompareOffWindow.part; '2ns' CompareOffWindow[#]; } } }"],
+          \ [[0, 'CompareOff', 'Name'], [1, 'CompareOffWindow.', 'Name'],
+          \  [1, 'CompareOffWindow[', 'Name']])
+  else
+    call s:Example(['Timing { FreeRunningClock { Gated { Period ''10ns''; Gated; }',
+          \ ' LeadingEdge[1] { LeadingEdge ''1ns''; OffState D; } } }'],
+          \ [[0, 'Gated {', 'Name'], [0, 'Gated;', 'Property'], [1, 'LeadingEdge[', 'Name'],
+          \  [1, 'LeadingEdge ', 'Property'], [1, 'OffState', 'Property'], [1, 'D;', 'Event']])
+    enew!
+    call setline(1, ['Timing { FreeRunningClock { clk {', ' OffState', ' /* waiting */',
+          \ ' D;', '} } }'])
+    setlocal syntax=stil
+    call s:Check(4, 'D;', 'Event')
+  endif
+  " A first lookup in multiline text must not restart at sample STIL code.
+  for [open, close, role] in [['Ann {*', '*}', 'Annotation'],
+        \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
+        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
+    for sample in [[' sample', 'V { x=1; }'], [' sample', 'ScanLength 10;'],
+          \ [' sample', 'SignalGroups { a=pin; }'], ['W init;', 'V { x=1; }'],
+          \ ['ScanChain example {', 'ScanLength 10;', '}']]
+      enew!
+      call setline(1, ['STIL 1.0;', open] + sample + repeat([' body'], 128)
+            \ + ['Stop;', ' end ' . close, 'Pattern run { Stop; }'])
+      setlocal syntax=stil
+      call s:Check(line('$') - 2, 'Stop', role)
+      call s:Check(line('$'), 'Pattern', 'Block')
+    endfor
+  endfor
+endfor
+
 " Label lookahead must not retry every suffix of a long domain.
 enew!
 setlocal synmaxcol=0 syntax=stil
