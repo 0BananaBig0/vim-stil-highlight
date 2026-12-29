@@ -1393,15 +1393,27 @@ for g:stil_version in [1999, 2023]
       call s:Check(41, token, role)
     endfor
   endfor
+  " Text around an embedded table can include stray quotes. Comments
+  " can also separate a closing quote from the next direction.
+  for [head, tail, role] in [['Ann {*', [' text "', '*}'], 'Annotation'],
+        \ ['/*', [' text "', '*/'], 'BlockComment'],
+        \ ['Signals { "', ['" /* gap */ In; }'], 'String'],
+        \ ['Signals { "', ['" // gap', ' In; }'], 'String']]
+    enew!
+    call setline(1, [head] + repeat([" pin { 01 { '2ns' D/U; } }"], 20) + tail)
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(21, '01', role)
+  endfor
   for [head, close, role] in [['Ann {*', '*}', 'Annotation'], ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
-        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
+        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String'],
+        \ ['Header { Title "', '"; }', 'String'], ['ScanCells "', '";', 'String']]
     for row in [" pin { 01 { '2ns' D/U; } }", " pulse: Duration '4ns' { '2ns' V; }",
           \ " LH { '2ns' L/H; }", " '2ns' \\r4 pulse[#];"]
       enew!
-      call setline(1, [head] + repeat([row], 40) + [close, 'V { a=H; }'])
+      call setline(1, [head] + repeat([row], 20) + [close, 'V { a=H; }'])
       setlocal synmaxcol=48 syntax=stil
-      call s:Check(41, '2ns', role)
-      call s:Check(43, 'H;', 'Data')
+      call s:Check(21, '2ns', role)
+      call s:Check(23, 'H;', 'Data')
     endfor
   endfor
 endfor

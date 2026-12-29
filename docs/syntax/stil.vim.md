@@ -346,7 +346,10 @@ closing brace.
 Before restarting, `s:SampleEnd` checks for an enclosing annotation,
 comment or quoted signal. Skip whole lines without an asterisk or
 double quote. Timing rows accept trailing block comments directly.
-Vector rows still check the following field or brace. The
+An unmatched quote can end an embedded sample even when a comment
+precedes the signal direction. In that case let Vim look farther
+back for the enclosing string or annotation. Vector rows still
+check the following field or brace. The
 [measurements](../coverage.md#timing-tables-on-direct-jumps-against-93c062b)
 cover long tables and ordinary editing workloads.
 

@@ -1828,7 +1828,8 @@ execute 'syntax region stilVectorResume contained transparent matchgroup=stilDel
       \ . s:vectorEnd . ' contains=@stilVectorTokens,stilMultiResume'
 " A // in example text cannot hide the enclosing marker. Check every
 " line comment, including those before the confirming assignment.
-let s:closer = '\%(\*[}/]\|"\s*\%(\n\s*\)\=' . s:direction . '\)'
+" A quote may also finish a Header string, a filename or a cell list.
+let s:closer = '\%(\*[}/]\|"\s*\%(\n\s*\)\=\%(;\|' . s:direction . '\)\)'
 let s:lineComment = '\%(//\%(.*' . s:closer . '\)\@!.*\)\='
 " A single data row also looks like pattern names. Require a run of
 " complete values ending just before a new vector assignment or offset.
@@ -1847,15 +1848,17 @@ let s:field = '\%(}\|@\s*\d\|' . s:rowSegment . '\s*[.=[]\|A\%(nn\|NN\)\>\s*{\*\
 let s:trailing = s:comment . '\%(\S\|\n\s*' . s:field . '\)\@='
 " Follow consecutive vector blocks and complete inline annotations.
 let s:brace = '{\%(\*\@!\|\%(\*.\{-}\*}\)\@>\)'
-function! s:SampleEnd(comment) abort
+function! s:SampleEnd(comment, closer) abort
   let text = s:plain . s:RepeatBatches('\%(' . s:brace . '\|\*[}/]\@!\|"[^"]*"\|'
         \ . a:comment . '\|/\*\@!\)' . s:plain)
   " Rows without an asterisk or quote cannot close the enclosing text.
   let line = '\%(\%([^*"]*\n\|' . text . '\n\)\@>\)'
-  return '\%(\%(' . line . '\{0,1023}\)\@>' . text . '\%(' . s:closer . '\|/\*\)\)\@!'
+  return '\%(\%(' . line . '\{0,1023}\)\@>' . text . '\%(' . a:closer . '\|/\*\)\)\@!'
 endfunction
-let s:sampleEnd = s:SampleEnd(s:trailing)
-let s:timingEnd = s:SampleEnd(s:comment)
+let s:sampleEnd = s:SampleEnd(s:trailing, s:closer)
+" Only complete timing rows confirm a restart. An unmatched quote can
+" end a string before a comment or belong to surrounding annotation text.
+let s:timingEnd = s:SampleEnd(s:comment, '\%(\*[}/]\|"[^"]*$\)')
 unlet s:brace
 " A jump can start inside a timing table long after its opening brace.
 " Require two complete rows. A repeat identifies a subwaveform reference,
