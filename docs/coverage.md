@@ -7,6 +7,64 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timed data and pattern boundaries against 36e2065
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Multi-bit and timed data | 1999 §§21.2–3, pp. 101–102 and 2023 §§21.3–4, pp. 109–110 | End inner data at a hidden brace. Keep a following pin or wrapped value inside the vector. Recognize the next offset or pin after a hidden timed semicolon. |
+| Labels and pin names | 1999 §§6.8, 21.5, pp. 59, 103 and 2023 §§6.9, 21.6, pp. 65–66, 111 | Check the punctuation after the complete name. A dot alone had kept labels inside the previous vector. |
+| Comments, Include and Ann | 1999 §§6.5, 10, 13, pp. 58, 71–72, 74 and 2023 §§6.6, 10, 13, pp. 65, 78–79, 81 | Skip quoted names and consecutive comments when finding statement endings beyond the column limit. Include and Ann can follow the vector on that line. |
+| Pattern statements | 1999 §22, pp. 103–108 and 2023 §22, pp. 111–117 | Test Call, Macro, V, MatchLoop and BreakPoint after a long row. Also check the legacy spaced IDDQ form and 2023 clock controls with commented indices. |
+| Tessent annotations | [Shell and IJTAG examples](#tool-forms) | Test ANN after a timed block, ANN as a pin, and a pragma before the next pattern statement. These synthetic layouts check editor recovery. |
+
+Both editors passed the following probes at `synmaxcol=48`. A case fails
+if any checked role is wrong. Each edition also matched the previous
+syntax groups at every byte of a 1,052-line fixture at unlimited width.
+The fixture combined four statement forms, offsets, pin names, event
+lists, split pairs and annotations.
+
+Additional regressions cover a second timed or multi-bit block past
+the column limit, arithmetic in a following call, trailing `// TODO`,
+and a procedure containing a quoted or commented brace. A pin lookup
+with 3,000 adjacent comments runs at `maxmempattern=256` KiB. Recovery
+uses the previous line and the following token. Several unfinished
+blocks hidden on one line can still be ambiguous.
+
+| Probe | Cases in 1999 / 2023 mode | Failures before | Failures after |
+|---|---:|---:|---:|
+| Statements after three kinds of data | 48 / 51 | 33 / 36 | 0 / 0 |
+| Pins after a nested block | 240 / 240 | 81 / 81 | 0 / 0 |
+| Labels after a hidden brace | 90 / 90 | 45 / 45 | 0 / 0 |
+| Wrapped assignments | 16 / 16 | 16 / 16 | 0 / 0 |
+| Timed semicolons | 60 / 60 | 30 / 30 | 0 / 0 |
+| Annotations in scan lists, signals and patterns | 100 / 100 | 0 / 0 | 0 / 0 |
+
+Vim 9.2 median milliseconds across nine alternating pairs. Alongside the
+[previous workloads](#multiline-subwaveforms-against-99b123b), replay
+1,500 pairs of `@10 io=DU;` and `@20 { pin=H; io=LU; }` in one vector.
+The timed call workload uses 1,000 four-line examples at column limit 48.
+Each starts with `Call load {`, then `clk=P;`, a timed block with 40 DU
+pairs followed by `} } W slow; Ann {* note *}`, then `IddqTestPoint;`.
+
+| Workload | 36e2065 | Updated |
+|---|---:|---:|
+| 3,000 offset rows | 107.93 | 8.55 |
+| 1,000 timed calls | 150.20 | 156.16 |
+| 20,000 vectors | 73.01 | 75.02 |
+| 20,000 wrapped vectors | 117.04 | 124.99 |
+| 3,000 waveform rows | 12.80 | 12.31 |
+| 3,000 single-line definitions | 19.71 | 19.58 |
+| 3,000 timed subwaveform rows | 11.71 | 11.70 |
+| 100 vector jumps | 12.17 | 12.30 |
+| 100 signal jumps | 11.23 | 11.25 |
+| 100 typed cell jumps | 9.21 | 9.34 |
+| 100 indexed cell jumps | 12.94 | 13.71 |
+
+Median wall time fell from 0.64 to 0.55 seconds. Median peak RSS was
+16,416 and 16,168 KiB respectively. The large speedup (12.6×) was
+specific to complete, simple offset rows. Wrapped vectors took about
+8 ms longer and timed calls about 6 ms longer in this run.
+
 ## Multiline subwaveforms against 99b123b
 
 | Rule | Evidence (printed pages) | Result |
