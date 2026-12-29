@@ -3181,6 +3181,31 @@ for g:stil_version in [1999, 2023]
     let gap = repeat(' ', 60)
     " A version declaration scopes extension names only until its closing brace.
     for revision in ['1.0', '2.0']
+      " While editing, the extension list can end at EOF before the brace is typed.
+      call s:Example(['STIL ' . revision . ' {', ' Design 2005;'], [[1, 'Design', 'Property']])
+      call s:Example(['}', 'Header { Title "Design"; }'], [[1, 'Title', 'Property']])
+      call s:Example(['/* leading', gap . '*/ STIL ' . revision . ' {',
+            \ ' Design 2005; TRC P2006; }'], [[0, 'leading', 'BlockComment'],
+            \  [2, 'Design', 'Property'], [2, 'P2006', 'Revision']])
+      for start in ['STIL ' . revision . ' { ', 'STIL ' . revision . ' { /* " */ ']
+        call s:Example([start . repeat(' ', 37 - len(start)) . 'Ann {* " *} "foo',
+              \ 'bar"; Design 2005; }', 'Header { Title "end"; }'],
+              \ [[1, 'bar', 'String'], [1, 'Design', 'Property'], [2, 'Header', 'Block']])
+        call s:Example([start . gap . '/* " */ "one" "two', 'part"; Design 2005; }',
+              \ 'Header { Title "test"; }'], [[1, 'part', 'String'], [1, 'Design', 'Property'],
+              \  [2, 'Header', 'Block']])
+        call s:Example([start . '"foo', 'bar' . gap . '" ;', ' Design 2005; }',
+              \ 'Header { Title "Design"; }'], [[1, 'bar', 'String'],
+              \  [2, 'Design', 'Property'], [3, 'Header', 'Block']])
+        call s:Example([start . gap . '"foo', 'middle', 'bar' . gap . '" ;',
+              \ ' Design 2005; }', 'Header { Title "Design"; }'], [[1, 'middle', 'String'],
+              \  [2, 'bar', 'String'], [3, 'Design', 'Property'], [4, 'Header', 'Block']])
+        call s:Example([start . gap . '"foo', 'bar}q" ;', ' Design 2005; TRC P2006; }',
+              \ 'Header { Title "Design"; }', 'Signals { Design In; }',
+              \ 'Pattern p { V { pin=H; } }'],
+              \ [[1, 'bar', 'String'], [2, 'Design', 'Property'], [2, 'P2006', 'Revision'],
+              \  [3, 'Header', 'Block'], [4, 'In;', 'Type'], [5, 'H;', 'Data']])
+      endfor
       call s:Example(['STIL ' . revision . ' { Ann {* brace } *}',
             \ ' ANN {* TESSENT_PRAGMA variable -pin "p" *}',
             \ ' Design 2005; }', 'Header { Title "Design"; }'],

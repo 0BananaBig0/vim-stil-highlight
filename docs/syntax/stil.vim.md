@@ -20,11 +20,19 @@ accepting a closing brace. It can also reach the end of an unfinished
 list while editing. The edition still comes from `g:stil_version`.
 
 At a nonzero column limit the match can start at the beginning of a
-line with spaces and complete block comments before `STIL`. Define
+line with spaces and block comments before `STIL`, even when the last
+comment closes on a later line. Define
 it after the comment matches to give it priority at that position.
 The contained comment rules color the prefix. Reuse `stilRoutineBrace`
 to color both delimiters on display even when Vim skips the opening
 brace during replay.
+
+If a hidden opening quote splits a string, `stilExtensionQuote` restores
+the string on the next line. Check the previous line for an unpaired
+quote and the line before that for a possible opening quote. A closing
+brace in the recovered text requires a closing quote on the same line
+and a complete extension suffix. More distant or ambiguous delimiters
+can still defeat this local check.
 
 ## Follow a token
 

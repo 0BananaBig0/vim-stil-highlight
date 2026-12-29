@@ -1299,12 +1299,22 @@ syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=s
 syntax match stilBlock /\<STIL\>/
 let s:plain = '\%(\_[^/{}"]*\)\@>'
 let s:fields = s:plain . s:RepeatBatches('\%(' . s:gapToken . '\|"\_[^"]*"\|{\*\_.\{-}\*}\)' . s:plain)
-let s:version = 'STIL\>' . s:boundedGap . '\d\+\.\d\+' . s:boundedGap . '{' . s:fields . '\%(}\|\%$\)'
+let s:version = 'STIL\>' . s:boundedGap . '\d\+\.\d\+' . s:boundedGap . '{' . s:fields . '}\='
 " A leading comment may hide STIL itself. Only check such prefixes when
 " a column limit is in force. Define after comments to win at column one.
-let s:lead = &l:synmaxcol ? '\%(\<\|^' . s:padding . '\)' : '\<'
+let s:lead = '\<'
+if &l:synmaxcol
+  let s:lead = '\%(\<\|^\%(\s*\)\@>' . s:RepeatBatches('\%(/\*\_.\{-}\*/\s*\)\@>') . '\)'
+  " A hidden quote can close an earlier value. If recovery would cross
+  " a brace, require a complete list suffix after the apparent string.
+  let s:prior = s:HiddenTerminator('"', '', 0) . '[^"]*\n\)\@<!'
+  let s:hidden = s:HiddenTerminator('"', s:prior) . '[^"]*\n\)\@<='
+  execute 'syntax region stilExtensionQuote contained transparent matchgroup=stilString'
+        \ . ' start=~\%#=1^' . s:hidden . '\_[^"}]*\%("\|}[^"{]*"\ze' . s:fields . '}\)~ end=/\ze.\|$/'
+  unlet s:prior s:hidden
+endif
 execute 'syntax match stilExtensions transparent ~\%#=1' . s:lead . s:version
-      \ . '~ contains=stilNumber,stilName,stilRevision,stilRoutineBrace,stilString,@stilTrivia'
+      \ . '~ contains=stilNumber,stilName,stilRevision,stilRoutineBrace,stilString,stilExtensionQuote,@stilTrivia'
 syntax keyword stilBlock contained containedin=stilExtensions STIL
 syntax keyword stilProperty contained containedin=stilExtensions Extension Design TRC DCLevels CTL CTLMode AMD
 syntax match stilRevision contained /\<P\%(7\|\d\{4}\%(\.\d\+\)\=\)\>/

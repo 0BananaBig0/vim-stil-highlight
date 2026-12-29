@@ -24,6 +24,13 @@ fix, both 48 and unlimited matched that reference in all 1,364 layouts.
 Separate checks passed with 10,000 adjacent comments at limits 0, 48
 and 3000 under `maxmempattern=256` KiB.
 
+Review cases cover a split leading comment, a missing final brace
+while editing and hidden quotes before Header, Signals and Pattern.
+Each editor also passed 1,527 quoted layouts in 2023 mode and 864
+checks at each of three column settings per edition for the 12 documented
+Tessent pragma kinds inside and after the list. The quoted fragments
+test recovery, without asserting tool support for those field values.
+
 Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
 The header probes time replay through a following Stop with
 `:syntax sync fromstart` at limit 48 except for the last header probe.
@@ -33,18 +40,18 @@ one version declaration. Vector, waveform and jump inputs follow the
 
 | Workload | f0f5657 | Updated |
 |---|---:|---:|
-| 2,000 ordinary declarations with Header | 70.13 | 76.20 |
-| 2,000 Design and TRC declarations | 69.74 | 100.80 |
-| 200 lists with 128 comments after the opening brace | 19.02 | 34.39 |
-| One declaration with 10,000 comments before the version, unlimited | 204.71 | 57.85 |
-| 20,000 vectors | 78.24 | 78.50 |
-| 20,000 wrapped vectors | 119.30 | 132.14 |
-| 3,000 waveform rows | 11.92 | 12.20 |
-| 100 vector jumps | 12.81 | 12.43 |
-| 10,000 pattern annotations | 87.50 | 90.51 |
+| 2,000 ordinary declarations with Header | 67.69 | 73.57 |
+| 2,000 Design and TRC declarations | 66.90 | 103.09 |
+| 200 lists with 128 comments after the opening brace | 19.11 | 34.48 |
+| One declaration with 10,000 comments before the version, unlimited | 199.32 | 55.03 |
+| 20,000 vectors | 74.67 | 74.77 |
+| 20,000 wrapped vectors | 120.61 | 123.26 |
+| 3,000 waveform rows | 12.28 | 11.76 |
+| 100 vector jumps | 12.47 | 12.40 |
+| 10,000 pattern annotations | 82.54 | 85.60 |
 
-The combined workloads took 1.14 s before and 1.06 s after. Median peak
-RSS rose from 16,308 to 16,632 KiB. Greedy comment batches helped the
+The combined workloads took 1.09 s before and 1.03 s after. Median peak
+RSS rose from 16,396 to 17,240 KiB. Greedy comment batches helped the
 dense version prefix. Repeated short declarations and wrapped vectors
 took longer in this run.
 
