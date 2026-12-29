@@ -1414,6 +1414,43 @@ for g:stil_version in [1999, 2023]
       call extend(lines, ['PatternBurst pb { PatList {', 'run', gap . '{' . suffix, '}', 'IddqTestPoint;', '} }'])
       call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
     endfor
+    for [head, name, rest, tail] in [['Signals', 'FreeRunning', 'In;', '}'],
+          \ ['SignalGroups', 'FreeRunning', '= IddqTestPoint;', '}'],
+          \ ['PatternBurst pb { PatList', 'FreeRunning', ';', '} }']]
+      for entry in [[name, rest], [name . ' /* pin */ ' . rest], [name . ' // pin', '  ' . rest]]
+        call extend(lines, [head, gap . '{'] + entry + [tail, 'IddqTestPoint;', 'V { a=HL; }'])
+        call extend(checks, [[len(lines)-len(entry)-2, name, 'Name'],
+              \ [len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+        if head ==# 'Signals'
+          call add(checks, [len(lines)-3, 'In;', 'Type'])
+        endif
+      endfor
+    endfor
+    call extend(lines, ['Signals {', 'clk In', gap . '{', 'FreeRunning /* clock */',
+          \ "{ Period '1ns'; }", '} }'])
+    call extend(checks, [[len(lines)-2, 'FreeRunning', 'Property'], [len(lines)-1, 'Period', 'Property']])
+    for closer in [['  }'], ['  // note', '  }'], ['  /* end */', '}']]
+      call extend(lines, ['SignalGroups {', 'group = pin', gap . '{ DefaultState U;']
+            \ + closer + ['alias=IddqTestPoint;', '}'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+      call extend(lines, ['PatternBurst pb { PatList {', 'run', gap . '{ Start first;']
+            \ + closer + ['IddqTestPoint;', '} }'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    endfor
+    call extend(lines, ['Signals', gap . '{', 'ScanClock', 'In;', '}', 'IddqTestPoint;', 'V { a=HL; }'])
+    call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    call extend(lines, ['PatternBurst pb { PatList', gap . '{', 'FreeRunning', '{ Start first; }', '} }'])
+    call add(checks, [len(lines)-2, 'FreeRunning', 'Name'])
+    for trivia in ['// gap', '/* gap */', '']
+      call extend(lines, ['PatternBurst pb { PatList', trivia, gap . '{', 'ScanClock', ';', '} }'])
+      call add(checks, [len(lines)-2, 'ScanClock', 'Name'])
+      if g:stil_version == 2023
+        call extend(lines, ['Signals {', 'clk In', trivia, gap . '{', 'ScanClock', ';', '} }'])
+        call add(checks, [len(lines)-2, 'ScanClock', 'Property'])
+      endif
+    endfor
+    call extend(lines, ['Signals {', 'pin In // PatList', gap . '{', 'DefaultState U;', '} }'])
+    call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
     call setline(1, lines)
     for check in checks
       call call('s:Check', check)

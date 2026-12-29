@@ -302,28 +302,37 @@ if &l:synmaxcol
   let s:earlier = s:plain . s:RepeatBatches('\%(' . s:literal . '\)' . s:plain)
   " An isolated name and brace could be a group domain or an attribute
   " opener. Require a field after comments and short annotations.
-  let s:field = '\%(' . s:override . '\|\%(' . s:afterClock . '\|ScanClock\)\>'
-        \ . '\|FreeRunning\%(Clock\)\=\>\%(\s*;\)\@!\)\%(\s*\%([.=]\|' . s:direction . '\)\)\@!'
   " Expand two optional lines to fit Vim's counted-group limit. Stop
   " at the first closer. Longer spans retain the attribute fallback.
   let s:wrap = '\%(\%(\%(.*\*CLOSE\)\@!.*\n\)\=\)\@>'
   let s:skip = '\%(\%(\s*\)\@>\%(/\*' . repeat(substitute(s:wrap, 'CLOSE', '/', ''), 2)
         \ . '.\{-}\*/\|\%(//.*\)\=\n\|A\%(nn\|NN\)\s*{\*'
         \ . repeat(substitute(s:wrap, 'CLOSE', '}', ''), 2) . '.\{-}\*}\)\)\@>'
-  let s:field = '\%(\%(' . s:skip . '\)\{0,16}\)\@>\s*\%(' . s:field . '\|/\*\|A\%(nn\|NN\)\s*{\*\)'
+  let s:skip = '\%(\%(' . s:skip . '\)\{0,16}\)\@>\s*'
+  " FreeRunning can name a pin, group or pattern. Only a following
+  " block confirms the property, even across comments and line breaks.
+  let s:field = s:skip . '\%(' . s:override . '\|\%(' . s:afterClock . '\)\>'
+        \ . '\%(\s*\%([.=]\|' . s:direction . '\)\)\@!\|FreeRunning\%(Clock\)\=\>'
+        \ . s:skip . '{\*\@!\%(\s*' . s:override . '\)\@!'
+        \ . '\|ScanClock\>\s*\%(' . s:comment . '\)\=\%(\%(//.*\)\=\n\s*\)\=;'
+        \ . '\|/\*\|A\%(nn\|NN\)\s*{\*\)'
+  " Check the previous header before inferring a field from its spelling.
+  let s:header = '\%(^[^/]*\<\%(Signals\|SignalGroups\|PatList\)\>\s*\%(//.*\)\=\n\)\@<='
   let s:attributeStart = ' start=~\%#=1^\%(^\%(.*{\%>' . &l:synmaxcol . 'c\)\@='
-        \ . '\%(' . s:RepeatBatches(s:earlier . ';') . s:padding
+        \ . '\%(' . s:header . '\|\%(^' . s:header . '\s*\%(' . s:comment
+        \ . '\|//.*\)\=\n\)\@<=\)\@!\%(\s*\)\@>'
+        \ . '\%(' . s:RepeatBatches('\%(' . s:comment . '\|' . s:earlier . ';\s*\)\@>')
         \ . '\%(\%(Signals\|PatList\|SignalGroups\)\>\|\%(' . s:destination
         \ . '\)\={.*\n\%(' . s:field . '\)\@!\)\)\@!' . s:terms . '\%(' . s:signals . s:comments
         \ . '\)\=\%>' . &l:synmaxcol . 'c{\s*'
         \ . s:RepeatBatches('\%(' . s:comment . '\|[A-Za-z0-9_ \t]*;\s*\)\@>') . '\%(//.*\)\=\n\)\@<=~'
   " A closing brace at column one wins against an empty attribute
-  " start there. Start on the gap itself after a pin or pattern name.
+  " start there. Start in the gap after a pin, group or pattern entry.
   let s:attributeStart .= ' start=~\%#=1^\%(\%(.*{\%>' . &l:synmaxcol . 'c\)\@='
         \ . '\%(^\%(\s*\)\@>\%(\%(Signals\|SignalGroups\|PatList\)\>\)\@!' . s:entry
-        \ . '\%(' . s:direction . '\)\=\n\)\@<=' . s:padding . '\%>' . &l:synmaxcol
-        \ . 'c{[^{}]*\n\s*}\)\@=.~rs=s'
-  unlet s:plain s:earlier s:field s:skip s:wrap s:override
+        \ . '\%(' . s:direction . '\|=\s*' . s:value . '\)\=\n\)\@<='
+        \ . s:padding . '\%>' . &l:synmaxcol . 'c{[^{}]*\n' . s:skip . '}\)\@=.~rs=s'
+  unlet s:plain s:earlier s:field s:skip s:wrap s:override s:header
 endif
 let s:clock = '{\s*FreeRunning\s*' . s:fields . '\s*}'
 let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|' . s:attributes . '\|' . s:clock . '\)\s*\)\{1,32}'

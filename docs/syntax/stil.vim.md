@@ -599,9 +599,14 @@ only through the end of the row.
 A bare brace or a single name before the brace can also introduce
 attributes. Look for a field or override after up to 16 gaps, allowing
 a comment or annotation to span up to three rows. Longer spans can
-fall back to attribute coloring. If a pin or pattern name precedes
-the gap and the next line immediately closes the attributes, start
-the region in the gap before that closer can end the list.
+fall back to attribute coloring. A preceding list keyword can rule
+out an attribute opener, including across one blank or comment row.
+Use a following block to confirm FreeRunning and a terminator to
+identify a possible ScanClock attribute. Longer gaps before ambiguous
+names can lose this distinction. If a pin, group assignment or pattern
+name precedes the gap and only comments or annotations remain before
+the closing brace, start the region in the gap before that closer can
+end the list.
 
 For a jump near the end of Signals, require two to eight rows with
 directions and up to 32 declarations per row. The closing brace must

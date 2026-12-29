@@ -15,6 +15,7 @@ ATPG behavior.
 | Signals | 1999 §14.1 p. 75 and 2023 §14.2 p. 82 | Restore the declaration list when the opening brace is on a later line beyond the column limit. Distinguish it from a pin attribute block with its own hidden opener. |
 | SignalGroups | 1999 §15.1 pp. 77–78 and 2023 §15.2 pp. 85–86 | Preserve the assignment, bus bounds and names after a split domain. Keep domain references and complete definitions from swallowing the next statement. |
 | PatList | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Keep entry names local. A closing override brace in column one can precede another entry. |
+| Clock names and fields | 1999 §§6.3, 6.8 pp. 55–56, 59 and 2023 §§6.4, 6.9, 14.2 pp. 62–63, 65–66, 82 | ScanClock appears as a 2023 attribute and is absent from Table 19. Check it as a pattern name and as an attribute. Check a split FreeRunning name separately from a clock block. |
 | Annotation position | 1999 §13 p. 74 and 2023 §13 p. 81 | Check annotations at statement positions inside the list or attribute block. An Ann between a keyword and its opening brace has no such position. |
 | Extension names | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Check ANN, TESSENT_PRAGMA and IddqTestPoint. Test FreeRunning as a name separately from its use as an extension property. |
 
@@ -23,7 +24,8 @@ header and its brace. Excluding those left 64 layouts with ordinary
 whitespace and comments. In each edition, the new rules matched
 unlimited replay on those 64 and on two sets of 480 layouts varying
 entry names and leading comments or annotations. Another 42 cases
-checked real attributes and overrides. Some cases use isolated fragments.
+checked real attributes and overrides. Another 480 moved opening braces
+and comments across the column limit. Some cases use isolated fragments.
 The stress checks used a 256 KiB regex budget with 50,000 spaces,
 a 60,000-space comment, 10,000 comments or 10,000 hidden entries.
 
@@ -35,27 +37,27 @@ The baseline missed the affected list roles.
 
 | Workload | 0d586ad | Updated |
 |---|---:|---:|
-| 500 Signals lists with hidden braces | 32.24 | 34.60 |
-| 500 SignalGroups lists with hidden braces | 51.68 | 68.32 |
-| 500 PatList lists with hidden braces | 62.72 | 62.86 |
-| 500 qualified domains before hidden braces | 37.86 | 58.45 |
-| 50 Signals lists with 3,010 spaces | 78.40 | 55.09 |
-| 50 Signals lists with 2,048 spaces | 20.41 | 19.03 |
-| 10 Signals lists with 600 intervening comments | 161.55 | 181.94 |
-| 10,000 ordinary pin rows | 99.28 | 98.41 |
-| 10,000 ordinary group rows | 44.39 | 48.90 |
-| 20,000 vectors | 107.37 | 101.52 |
-| 20,000 wrapped vectors | 169.67 | 173.59 |
-| 3,000 waveform rows | 20.97 | 17.97 |
-| 100 jumps in 20,000 vectors | 17.08 | 17.42 |
+| 500 Signals lists with hidden braces | 35.92 | 34.01 |
+| 500 SignalGroups lists with hidden braces | 48.40 | 68.04 |
+| 500 PatList blocks with hidden braces | 62.99 | 68.80 |
+| 500 qualified domains before hidden braces | 36.73 | 58.54 |
+| 50 Signals lists with 3,010 spaces | 77.55 | 63.67 |
+| 50 Signals lists with 2,048 spaces | 19.57 | 22.26 |
+| 10 Signals lists with 600 intervening comments | 162.88 | 193.03 |
+| 10,000 ordinary pin rows | 101.98 | 100.99 |
+| 10,000 ordinary group rows | 44.98 | 47.69 |
+| 20,000 vectors | 106.18 | 109.64 |
+| 20,000 wrapped vectors | 182.48 | 174.33 |
+| 3,000 waveform rows | 21.24 | 19.22 |
+| 100 jumps in 20,000 vectors | 19.23 | 17.70 |
 
-The combined workload took 1.25 and 1.27 seconds with median peak
-memory of 16,864 and 16,764 KiB. Restoring group context costs extra
-work. In nine separate pairs against the first corrected matcher,
-anchoring the search at column one or the first comment closer
-reduced the 2,048-space workload from 413.93 to 23.82 ms and the
-600-comment workload from 452.32 to 215.98 ms. The combined time in
-that comparison fell from 2.04 to 1.46 seconds.
+The combined workload took 1.26 and 1.33 seconds with median peak
+memory of 16,816 and 16,424 KiB. Restoring group context costs extra
+work. In nine separate pairs against the corrected matcher without
+the two anchors, checking column one or the first comment closer
+reduced the 2,048-space workload from 431.41 to 23.84 ms and the
+600-comment workload from 454.52 to 220.46 ms. The combined time in
+that comparison fell from 2.12 to 1.51 seconds.
 
 ## Signal and pattern lists against bdb06bb
 
