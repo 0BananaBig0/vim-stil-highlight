@@ -7,6 +7,61 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timing expressions against 081c8fa
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments and quoted names | 1999 §§6.5, 6.8, pp. 58–59 and 2023 §§6.6, 6.9, pp. 65–66 | Ignore apostrophes inside names and block comments. A line comment can interrupt a time expression. |
+| Timing expressions and waveform events | 1999 §§6.13, 18.1, pp. 61–63, 84–86 and 2023 §§6.14, 18.2, pp. 68–70, 92–95 | Distinguish division from comment openers. A hidden closing apostrophe can end a Period or event time on the same line or a continuation. |
+| Spec and Selector | 1999 §19.1, pp. 94–95 and 2023 §19.2, pp. 103–104 | Preserve the next limit, assignment, category or selector in either Spec ordering. |
+| Annotations | 1999 §13, p. 74 and 2023 §13, p. 81, plus [Tessent examples](#tool-forms) | Recognize ANN and TESSENT_PRAGMA after a long expression. Rechecked all 12 documented pragma kinds. |
+
+Vim and terminal-mode gVim gave the same counts **per edition**.
+Each comparison checks visible syntax groups against unlimited width.
+The first two sets use ten expression forms in fifteen contexts at
+`synmaxcol` 24, 48, 64, 80, 96 and 3000. The last set checks the next
+assignment or continuation and the next pattern statement at limit 48.
+
+| Cases | Comparisons | Mismatches before | Mismatches after |
+|---|---:|---:|---:|
+| One-line expressions | 900 | 386 | 0 |
+| Expressions split after an operator | 900 | 590 | 0 |
+| Split quoted names and block comments | 48 | 34 | 0 |
+
+Both editors handled runs of 10,000 divisions, comments, quoted operands
+and mixed divisions and comments at `maxmempattern=256` KiB. Recovery
+uses one preceding line. Multiple unfinished statements past the column
+limit or a fragment that could also be the end of a comment can remain
+ambiguous. The [suite](../tests/syntax/test_stil.vim) checks token roles
+independently of the width comparisons.
+
+Vim 9.2 median replay milliseconds across nine alternating pairs.
+The Spec cases repeat `delay = '…';` 3,000 times in one category.
+The remaining cases use the [vector and timing workloads](#timed-data-and-pattern-boundaries-against-36e2065).
+
+| Workload | 081c8fa | Updated |
+|---|---:|---:|
+| Spec with `2ns` | 13.56 | 10.96 |
+| Spec with `clk/2 + 1ns` | 13.99 | 14.02 |
+| Spec with `min("clk'fast", "period") /* scale */ / 2 + 1ns` | 394.33 | 19.25 |
+| 20,000 vectors | 93.22 | 90.55 |
+| 20,000 wrapped vectors | 139.21 | 141.29 |
+| 3,000 waveform rows | 15.50 | 13.48 |
+| 3,000 single-line definitions | 24.42 | 21.01 |
+| 3,000 timed subwaveform rows | 12.44 | 13.26 |
+| 1,000 timed calls | 175.00 | 178.43 |
+| 3,000 offset rows | 9.42 | 13.00 |
+| 100 vector jumps | 12.73 | 13.69 |
+| 100 signal jumps | 13.55 | 13.40 |
+| 100 typed cell jumps | 12.15 | 10.67 |
+| 100 indexed cell jumps | 14.45 | 14.21 |
+
+Median wall time fell from 1.08 to 0.70 seconds and median peak RSS
+from 16,608 to 16,232 KiB. Only the mixed Spec case showed a large
+speedup. Offset timings varied. An isolated repeat on CPU 4 using
+the median of 11 replays per process over nine alternating pairs gave
+9.99 and 10.20 ms respectively.
+
 ## Timed data and pattern boundaries against 36e2065
 
 | Rule | Evidence (printed pages) | Result |

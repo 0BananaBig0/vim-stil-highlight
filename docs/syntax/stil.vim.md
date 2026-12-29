@@ -166,12 +166,20 @@ for these matches slowed replay even on plain vectors.
 
 `stilSpecBody` and `stilSpecFields` share the clause 19 token rules.
 The greedy match accepts up to 32 assignments, limit blocks or selections
-per line. Inside each expression it can skip two strings, annotations,
-block comments or division signs in any combination. A single check for
-comment openers handles any remaining divisions without stacking a regex
-match per operator. More complex rows use the nested
-regions. A new declaration header can end a stale header or body when
-Vim misses a brace beyond `synmaxcol`.
+per line. Inside each expression, `s:timeTerms` consumes runs of plain
+text separated by quoted names, block comments or division operators.
+It commits every 128 separators to bound regex stack use. A line comment
+stops the scan. Split assignments use the nested regions.
+
+For a complete expression, `s:quoted` checks the same tokens from the
+opening apostrophe for both the start and the end. This protects an
+apostrophe inside a name or comment even when the real end is beyond
+`synmaxcol`. For a continuation, `s:timeEnd` looks for a hidden closing
+apostrophe on the preceding line. The line can begin inside a name or
+comment. Scan forward to the first closing double quote or `*/` and
+check that the suffix has no unmatched terminator. Avoid a lookbehind
+at every slash in a long division chain. A new declaration header can
+also end a stale header or body if Vim missed a closing brace.
 
 In timing definitions, `s:eventEnd` recognizes a new character list
 after an unfinished event or inheritance clause. Exclude the annotation
