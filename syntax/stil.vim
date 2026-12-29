@@ -1024,7 +1024,20 @@ syntax cluster stilWaveHeader contains=@stilNames,stilOperator,stilWaveTime,stil
 execute 'syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:waveEnd . ' contains=@stilWaveHeader,stilMappingRows'
 syntax cluster stilCharItems contains=stilWaveformChar,stilWaveInherit,stilEvents,@stilTrivia
-execute 'syntax region stilMapping contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+" During synchronization a time and event distinguish a character
+" block from a vector assignment or Termination with a quoted target.
+let s:timeHead = '\%(\h\w*\s*:\s*\)\=''[^'';]*''\s*'
+let s:repeatHead = s:timeHead . '\\r\d\+'
+let s:eventHead = s:timeHead . '\%(\h\w*\|?\)\s*\%([;[]\|/[*/]\@!\)'
+let s:charHead = '\%([A-Za-z0-9]\+\)\@>\s*{\s*' . s:timeHead
+      \ . '\%(Terminate\%(Low\|High\|Off\|Unknown\)\>\)\@!\%(\h\|?\|\\r\d\+\)'
+unlet s:timeHead
+" Vim restores one parent. Re-enter the nested regions on the next row
+" so each closing brace still returns to its own containing block.
+let s:timeRow = s:repeatHead . '\|' . s:eventHead
+let s:resume = ' start=~\%#=1^\ze\s*\%('
+execute 'syntax region stilMapping contained transparent' . s:resume . s:charHead . '\|' . s:timeRow . '\)~'
+      \ . ' matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:mapEnd . ' contains=@stilCharItems,stilCharRows'
 syntax match stilWaveformChar contained /[A-Za-z0-9]\+/
 " A character list can follow a hidden event terminator.
@@ -1131,10 +1144,10 @@ if &l:synmaxcol
   unlet s:prior
   unlet s:nextChar
 endif
-execute 'syntax region stilEvents contained transparent' . s:eventStart
+execute 'syntax region stilEvents contained transparent' . s:resume . s:timeRow . '\)~' . s:eventStart
       \ . ' matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:eventEnd . ' contains=@stilWaveItems,stilWaveRows,stilEventPairRows,stilRepeatPairRows,stilRepeatLead,stilEventLead'
-unlet s:eventStart
+unlet s:eventStart s:timeRow
 " A long Duration expression can hide the opener of a multiline definition.
 " Require an unfinished body so a complete row never opens another region.
 let s:subwaveStart = ''
@@ -1149,10 +1162,10 @@ if &l:synmaxcol
   let s:subwaveEnd .= ' end=~\%#=1\ze\%(\<\h\|"\)\@=' . s:label . s:boundedGap . ':'
         \ . s:boundedGap . 'Duration\>~'
 endif
-execute 'syntax region stilSubwaveEvents contained transparent' . s:subwaveStart
+execute 'syntax region stilSubwaveEvents contained transparent' . s:resume . s:eventHead . '\)~' . s:subwaveStart
       \ . ' matchgroup=stilDelimiter start=/{/ end=/}/' . s:subwaveEnd
       \ . ' contains=@stilSubwaveTokens,stilSubwaveEventRows'
-unlet s:subwaveStart s:label
+unlet s:subwaveStart s:label s:resume
 " BatchRows and the expression already consume trailing space. Only look
 " for comments there to avoid rescanning a long gap on incomplete rows.
 let s:definition = s:comments . s:destination . ':' . s:padding . 'Duration' . s:padding
@@ -1170,7 +1183,7 @@ if &l:synmaxcol
   syntax cluster stilWaves add=stilWaveRow
 endif
 unlet s:blocks s:time s:plain s:token
-unlet s:waveEnd s:mapEnd s:subwaveEnd s:eventEnd s:mapping s:chars s:times
+unlet s:waveEnd s:mapEnd s:subwaveEnd s:eventEnd s:mapping s:chars
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
 syntax keyword stilStatement V Vector Condition nextgroup=@stilVector skipwhite skipnl skipempty
@@ -1394,7 +1407,7 @@ execute 'syntax match stilRoutineSpan contained transparent keepend ~\%#=1{\s*' 
 " Color unmatched braces on displayed lines without adding braces to @stilNames.
 syntax region stilRoutineBrace contained display transparent matchgroup=stilDelimiter
       \ start=/[{}]/ end=/\ze.\|$/ containedin=stilRoutineSpan,stilScanFields,stilFlatVector
-unlet s:routine s:rowName s:routineRef s:step s:shift s:scan s:flat s:scanStep
+unlet s:routine s:routineRef s:step s:shift s:scan s:flat s:scanStep
 unlet s:note s:break s:wrap s:scanSpan s:item
 " Try ordinary vectors first. Integer operations and raw events are
 " also safe when the entire unquoted vector fits on one line.
@@ -1834,12 +1847,43 @@ let s:field = '\%(}\|@\s*\d\|' . s:rowSegment . '\s*[.=[]\|A\%(nn\|NN\)\>\s*{\*\
 let s:trailing = s:comment . '\%(\S\|\n\s*' . s:field . '\)\@='
 " Follow consecutive vector blocks and complete inline annotations.
 let s:brace = '{\%(\*\@!\|\%(\*.\{-}\*}\)\@>\)'
-let s:text = s:plain . s:RepeatBatches('\%(' . s:brace . '\|\*[}/]\@!\|"[^"]*"\|'
-      \ . s:trailing . '\|/\*\@!\)' . s:plain)
+function! s:SampleEnd(comment) abort
+  let text = s:plain . s:RepeatBatches('\%(' . s:brace . '\|\*[}/]\@!\|"[^"]*"\|'
+        \ . a:comment . '\|/\*\@!\)' . s:plain)
+  " Rows without an asterisk or quote cannot close the enclosing text.
+  let line = '\%(\%([^*"]*\n\|' . text . '\n\)\@>\)'
+  return '\%(\%(' . line . '\{0,1023}\)\@>' . text . '\%(' . s:closer . '\|/\*\)\)\@!'
+endfunction
+let s:sampleEnd = s:SampleEnd(s:trailing)
+let s:timingEnd = s:SampleEnd(s:comment)
 unlet s:brace
-let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
-let s:sampleEnd = '\%(\%(' . s:line . '\{0,1023}\)\@>' . s:text
-      \ . '\%(' . s:closer . '\|/\*\)\)\@!'
+" A jump can start inside a timing table long after its opening brace.
+" Require two complete rows. A repeat identifies a subwaveform reference,
+" while ordinary event rows can also occur inside a Duration definition.
+let s:pin = '\%(' . s:entry . '\|''[^'';]*''\s*\)\%(' . s:rowName . '\)\={\s*'
+let s:charTime = s:charHead . '[^{};=]*;[^{}]*}\s*'
+let s:duration = s:rowName . ':\s*Duration\s*''[^'']*''\s*{[^{}]*}\s*'
+" A plain event list needs the next character or Duration definition
+" to distinguish an indexed subwaveform reference from an event index.
+let s:afterEvents = '\s*}\s*\%(\n\s*\)\='
+for [s:parent, s:check, s:timing, s:next] in [
+      \ ['stilWaves', '["''A-Za-z_][^;={}]*{\s*[A-Za-z0-9]\+\s*{', s:pin . '\%(' . s:charTime . '\)\{1,32}}\s*', ''],
+      \ ['stilSubwaves', '["A-Za-z_][^;={}]*:\s*Duration\>', s:duration, ''],
+      \ ['stilWaves', s:charHead, s:charTime, ''],
+      \ ['stilWaves', s:repeatHead, s:times, ''],
+      \ ['stilWaves', s:eventHead, s:times, s:charHead],
+      \ ['stilSubwaves', s:eventHead, s:times, s:duration]]
+  let s:pair = '\%(\%(\%(\s*\)\@>\%(' . s:check . '\)\@=\%(' . s:timing . '\)\@>'
+        \ . s:padding . s:lineComment . '\n\)\@>\)'
+  let s:pair .= empty(s:next) ? '\{2}' : '\{2,8}\%(' . s:afterEvents . s:next . '\)\@='
+  " Reject distant event rows before checking individual time clauses.
+  let s:near = empty(s:next) ? '' : '\%(\%(\%(\s*\)\@>' . s:eventHead
+        \ . '\)\@=\%(\%(.*\)\@>\n\)\{2,8}\s*}\)\@='
+  execute 'syntax sync match stilRestart grouphere ' . s:parent . ' ~\%#=1^' . s:near
+        \ . '\%(' . s:pair . s:timingEnd . '\)\@=.*$~'
+endfor
+unlet s:parent s:check s:timing s:timingEnd s:pair s:pin s:duration s:charTime s:repeatHead s:charHead
+unlet s:rowName s:times s:eventHead s:afterEvents s:next s:near
 " Only search short gaps around the continuation. A group definition
 " instead starts with a quoted signal expression.
 let s:short = '.\{-}\%(\n.\{-}\)\=\%(\n.\{-}\)\='
@@ -1879,7 +1923,7 @@ execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' 
 unlet s:wrapped s:terminator
 unlet s:dataRun s:chunk s:following s:serial s:stream s:last s:nextField s:patternOpener
 unlet s:recover s:vectorEnd s:entry s:values s:dataRow s:afterData s:sampleEnd s:direction
-unlet s:closer s:lineComment s:short s:note s:near s:plain s:text s:line s:trailing s:field s:rowSegment
+unlet s:closer s:lineComment s:short s:note s:near s:plain s:trailing s:field s:rowSegment
 unlet s:break s:between s:notes s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.

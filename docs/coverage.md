@@ -7,6 +7,67 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timing tables on direct jumps against 93c062b
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signal references and character lists | 1999 §§6.14–15, 18.1 pp. 63–64, 84–86 and 2023 §§6.15–16, 18.2 pp. 70–71, 92–95 | Restored numeric and alphabetic waveform characters in long tables. Checked quoted signal expressions, dotted pins, signed indices, optional waveform names and multiple character blocks. |
+| Duration and event definitions | 1999 §§18.1–2 pp. 84–88 and 2023 §§18.2–3 pp. 92–97 | Recovered the table around complete definitions. Checked labels, long and short event names, slashes and the closing braces. |
+| Subwaveform references | 1999 §18.1 p. 86 and 2023 §18.2 p. 95 | Fixed repeat flags and `[#]` substitutions. Checked the plugin's distinction between `S[0]` before another character block and the same spelling before another Duration definition. |
+| Termination overrides and cyclized assignments | 1999 §§17.1, 21.1 pp. 82, 100 and 2023 §§17.2, 21.2 pp. 90, 108 | Kept Termination, V and C in their statement contexts when the target is a quoted signal expression. |
+| Comments, names and annotations | 1999 §§6, 13 pp. 58–59, 74 and 2023 §§6, 13 pp. 65–66, 81 and [Tessent forms](#tool-forms) | Checked embedded samples in quoted signals, block comments, Ann and Tessent ANN. A following TESSENT_PRAGMA and the next vector keep their own colors. |
+
+Vim and terminal gVim compared direct jumps to the last of 1,200
+rows with `:syntax sync fromstart`. The comparison covered visible
+token starts through the following statement. Each editor ran 34
+layouts per edition at each of `synmaxcol` 0, 48 and 3000 with a
+256 KiB regex budget. All 204 layouts differed at 93c062b and
+all matched after the fix. Stress checks included 10,000 block
+comments or event separators and a 20,000-space gap. Both editors
+also passed the 115 and 125 reserved-word checks, the 38 Siemens
+examples per edition and the 12 documented Tessent pragma kinds.
+
+The [synchronization rules](syntax/stil.vim.md) need two complete
+rows of the same kind. Ordinary timed events can occur in either
+table. For those, the next definition must identify the table within
+two to eight rows. Sparse tables, mixed forms and unusual breaks
+can still require `:syntax sync fromstart` if the opening block is
+outside the 1,024-line window. These synthetic cases test token
+roles, including deliberate name collisions. They do not establish
+semantic acceptance by a tester.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The first eight workloads visit ten blocks of 1,200 rows each with
+a column limit of 48. The first five check the last row, where the
+baseline missed the target syntax group. Distant jumps visit the
+row 160 lines above the end. The final three workloads visit
+100 positions in 20,000 rows.
+
+| Workload | 93c062b | Updated |
+|---|---:|---:|
+| Pin mappings | 843.18 | 4.72 |
+| Indexed pin with waveform name | 1303.37 | 8.14 |
+| Duration definitions | 1088.19 | 7.76 |
+| Character blocks | 739.24 | 4.15 |
+| Repeated subwaveforms | 1107.74 | 6.94 |
+| Last scan row before a pin | 4.00 | 2.03 |
+| Distant event row | 688.90 | 720.81 |
+| Distant scan row | 148.10 | 157.49 |
+| 40 wrapped scan calls | 24.56 | 24.54 |
+| 20,000 vectors | 112.94 | 108.18 |
+| 20,000 wrapped vectors | 175.92 | 167.40 |
+| 3,000 waveform rows | 17.38 | 17.85 |
+| 100 vector jumps | 18.19 | 20.21 |
+| CT records | 27.14 | 27.72 |
+| Quoted pins | 36.97 | 37.07 |
+| Indexed cells | 52.63 | 52.36 |
+
+Median wall time fell from 6.62 to 1.56 seconds. Median peak RSS rose
+from 16,304 to 16,984 KiB. The largest gains came from jumps into
+complete timing rows. Distant event and scan jumps took an extra
+3.19 ms and 0.94 ms per jump respectively. These checks still have
+to look back for an opener when the next definition is out of reach.
+
 ## Wrapped scan values and cell records against 8096b9a
 
 | Rule | Evidence (printed pages) | Result |
