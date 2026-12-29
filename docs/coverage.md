@@ -7,6 +7,67 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Clock fields and following declarations against 8d79d2b
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Clock fields in Signals | 2023 §14.2 p. 82 and 1999 §14.1 p. 75 | Recover a hidden opening or closing brace. Period and edges keep their expressions, OffState selects an event and Gated is a property in 2023. Keep FreeRunningClock as a name in 1999. |
+| Signal groups | 1999 §15.1 pp. 77–78 and 2023 §15.2 p. 85, plus [tool forms](#tool-forms) | After a Synopsys FreeRunning block, restore DefaultState and ScanIn. Preserve FreeRunning as a group name. This extension applies in both modes. |
+| Clock list in Timing | 2023 §18.2 pp. 92–93 | End the individual clock before the next signal reference. Gated and LeadingEdge can name signals here. Restore WaveformTable after the list. |
+| Protected text | 1999 §§6.5, 13 pp. 58, 74 and 2023 §§6.6, 13 pp. 65, 81 | Skip braces inside comments and annotations. Check trailing multiline text and the Tessent ANN spelling, including a variable pragma after repeated clocks. Vendor acceptance of combined cases is unverified. |
+
+Each editor compared token roles at column limit 48 with unlimited
+highlighting at 8d79d2b. Each context used 24 layouts at 60 padding
+lengths. These include collision and malformed comment stress cases.
+Counts are layouts with a difference.
+
+| Edition and contexts | Layouts | Before | Updated |
+|---|---:|---:|---:|
+| 1999, vendor group clock | 1,440 | 869 | 0 |
+| 2023, group, signal and Timing clocks | 4,320 | 2,607 | 0 |
+
+Unlimited highlighting also agreed for those layouts. A separate check
+compared visible characters in 228 lines in 1999 mode and 1,596 lines
+in 2023 mode at limits 48 and 3000, including runs of 31, 32 and 33
+records. Each editor passed 1,200 jumps through 768-row blocks at
+limits 0, 48 and 3000. These jumps stay inside the synchronization window.
+
+Independent review found two combinations missing from the matrix.
+Complete Ann and ANN records can precede Period after a hidden opener.
+Comments inside the fields can also prevent a simple row match before
+a hidden brace and a multiline comment or annotation. Both editor
+suites now check these cases. Separate checks passed 60 combined
+Timing layouts and, at a 256 KiB regex budget, an annotation containing
+10,000 characters, 10,000 consecutive annotations and 10,000 comments.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
+Clock cases replay 1,000 definitions with `:syntax sync fromstart` and
+check the final visible field and a following Stop. The column limit
+was 3000 except for long five-field rows and wrapped scan calls at 48.
+The vector, waveform and jump cases follow the
+[timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | 8d79d2b | Updated |
+|---|---:|---:|
+| Timing, Period and OffState | 161.37 | 15.39 |
+| Timing, five fields on a long row | 217.31 | 17.34 |
+| Timing, five fields on three lines | 374.16 | 76.94 |
+| SignalGroups, FreeRunning | 137.22 | 13.99 |
+| Signals, FreeRunningClock | 277.74 | 13.59 |
+| 20,000 ordinary signals | 75.52 | 77.09 |
+| 20,000 ordinary groups | 74.57 | 82.21 |
+| 40 wrapped scan calls | 22.35 | 19.57 |
+| 20,000 vectors | 89.52 | 84.10 |
+| 20,000 wrapped vectors | 140.87 | 146.71 |
+| 3,000 waveform rows | 17.79 | 13.90 |
+| 100 vector jumps | 15.54 | 14.95 |
+
+Greedy matching batches up to 32 complete rows and defers field
+highlighting until display. Combined wall time fell from 1.71 s to
+0.67 s and median peak RSS from 19,528 to 19,012 KiB. This workload
+is clock-heavy. Ordinary signals, groups and wrapped vectors took
+longer in this run.
+
 ## Version and extension declarations against f0f5657
 
 | Rule | Evidence (printed pages) | Result |
@@ -1416,8 +1477,8 @@ and nested fields. Each editor checked 1,036,210 visible positions.
 Unlimited colors were unchanged. With `maxmempattern=256`, both editors
 handled 10,000 quoted references, 10,000 inline comments and a batch of
 32 lines with 32 groups per line. Incomplete multiline tokens can still
-obscure a boundary. The Synopsys `FreeRunning` extension has separate
-rules and can still lose its closing brace beyond the column limit.
+obscure a boundary. For the later Synopsys `FreeRunning` fix, see
+[clock fields and following declarations](#clock-fields-and-following-declarations-against-8d79d2b).
 
 **Replay measurements.** The [benchmark procedure](codex-handoff.md#benchmark-reference)
 used Vim 9.2 patches 1–1514 in 2023 mode on CPU 4 with limit 3000. The

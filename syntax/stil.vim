@@ -19,7 +19,8 @@ syntax keyword stilType In Out InOut Supply Pseudo
 syntax keyword stilProperty Title Date Source Base Alignment DataBitCount
       \ ScanLength ScanOutLength ScanInversion InheritWaveform
 " Avoid searching for labels and unrelated statements inside a known time value.
-syntax keyword stilProperty Period TimeUnit containedin=stilClockList nextgroup=stilExpression skipwhite skipnl skipempty
+syntax keyword stilProperty Period TimeUnit containedin=stilClockList,stilClockFields,stilClockLine
+      \ nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
 syntax cluster stilSpecContexts contains=stilSpecBody,stilSpecFields
@@ -38,7 +39,7 @@ syntax cluster stilVectorBodies contains=stilVector,stilCallBody
 syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,stilWaves,stilDeclarations,stilGroupBody,
       \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilTimedWrap,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
-      \stilSignalFields,@stilSpecContexts,stilClockList,stilEnvironmentBody,stilNameMapBody,
+      \stilSignalFields,@stilSpecContexts,stilClockList,stilClockFields,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable
 " Once Ann is known, avoid searching the payload for labels and blocks.
@@ -51,6 +52,8 @@ if get(g:, 'stil_version', 2023) !=# '1999'
   " Signal attributes contain clock fields directly. Timing adds one level
   " for signal references, including names shared with vendor statements.
   syntax keyword stilProperty FreeRunningClock nextgroup=@stilClockList skipwhite skipnl skipempty
+  syntax keyword stilProperty contained containedin=stilAttributes FreeRunningClock
+        \ nextgroup=@stilClockFields skipwhite skipnl skipempty
   syntax keyword stilStatement ShiftMultiple
 else
   syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
@@ -246,11 +249,20 @@ if &l:synmaxcol
         \ . '\|Ann\>\|ANN\>\%(' . s:padding . '{\*\)\@=\)' . s:patBody . s:patClose
   unlet s:prior s:override s:patOpen s:patEntry s:patClose
 endif
+" Complete expressions can contain a comment on either side of division.
+" Check remaining divisions in one pass to bound the stack.
+let s:fragment = '\%([^''"{/]*\%(' . s:protected . '\|/[*/]\@!\)\@>\)\='
+let s:expression = '''' . s:fragment . s:fragment . '\%([^'']*/[*/]\)\@![^''"{]*''\s*'
+unlet s:fragment
+" IEEE clock fields and the FreeRunning extension both fit in five statements.
+let s:clockItem = '\h\w*\>\s*\%(' . s:expression . '\|\h\w*\s*\)\=;'
+let s:fields = '{\s*\%(' . s:clockItem . '\s*\)\{1,5}}'
+let s:clock = '{\s*FreeRunningClock\s*' . s:fields . '\s*}'
 syntax cluster stilDeclarationTokens contains=stilName,stilString,stilNumber,stilOperator,stilDelimiter,stilType,@stilTrivia
 execute 'syntax region stilDeclarations contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:declarationEnd . s:semiEnd . s:patEnd . ' contains=@stilDeclarationTokens,stilAttributes,stilDeclarationRows'
 let s:line = '\%(' . s:comment . '\|' . s:entry . '\%(;\|' . s:direction
-      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\)\|' . s:comments . '{\*\@!' . s:patBody . '}\)\s*\)\{1,32}'
+      \ . '\%(;\|{[A-Za-z0-9_; \t]*}\|' . s:clock . '\)\|' . s:comments . '{\*\@!' . s:patBody . '}\)\s*\)\{1,32}'
 call s:BatchRows('stilDeclaration', s:line, '@stilDeclarationTokens,stilAttributes')
 unlet s:line s:direction s:patEnd s:patBody s:inner s:literal s:patPrefix s:patSuffix
 " A split domain name or comment can hide the reference terminator.
@@ -284,22 +296,49 @@ if &l:synmaxcol
         \ . '\)\=\%>' . &l:synmaxcol . 'c{' . s:padding
         \ . '\%([A-Za-z0-9_; \t]*;\s*\)\=' . s:comments . '\%(//.*\)\=\n\)\@<=~'
 endif
-let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|{[A-Za-z0-9_; \t]*}\)\s*\)\{1,32}'
+let s:clock = '{\s*FreeRunning\s*' . s:fields . '\s*}'
+let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|{[A-Za-z0-9_; \t]*}\|' . s:clock . '\)\s*\)\{1,32}'
 call s:BatchRows('stilGroup', s:line, '@stilGroupTokens')
-unlet s:part s:terms s:value s:line
+unlet s:part s:terms s:value s:line s:clock
 " FreeRunningClock can introduce another block inside signal attributes.
 execute 'syntax region stilAttributes contained transparent start=/{/' . s:attributeStart . ' end=/}/'
       \ . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP containedin=stilAttributes'
 unlet s:attributeStart s:entryEnd
+" The backtracking engine also needs a bound for runs of adjacent comments.
+let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
+let s:boundedGap = '\_s*' . s:RepeatBatches(s:gapToken)
+let s:fieldEnd = s:braceEnd
+let s:afterClock = 'Termination\|DefaultState\|Base\|Alignment\|ScanIn\|ScanOut\|DataBitCount'
+if &l:synmaxcol
+  " A trailing comment or annotation can span the hidden terminator's
+  " line. Resume at the next attribute or pin, never at an Ann opener.
+  let s:fieldEnd .= ' end=~\%#=1\%(^\|\%(\*[/}]\)\@2<=\)\ze\s*\%(' . s:entry . '{\*\@!'
+        \ . '\|\%(' . s:afterClock . '\)\>\)~'
+endif
 if get(g:, 'stil_version', 2023) !=# '1999'
   " ScanClock can name a Timing operand. Only the attribute ends in ';'.
-  let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(Termination\|DefaultState\|Base\|Alignment'
-        \ . '\|ScanIn\|ScanOut\|DataBitCount\|WaveformTable\)\>~'
+  let s:clockEnd = &l:synmaxcol ? ' end=~^\ze\s*\%(' . s:afterClock . '\|WaveformTable\)\>~'
         \ . ' end=~^\ze\s*ScanClock\>' . s:gap . ';~' : ''
-  execute 'syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
+  " A hidden field terminator must not close the enclosing Timing list too.
+  let s:opener = ''
+  let s:inner = ''
+  if &l:synmaxcol
+    " Period distinguishes a hidden field opener from the outer list.
+    let s:open = ' start=~\%#=1\s\@1<!\ze' . s:padding . '\%>' . &l:synmaxcol . 'c{'
+    let s:opener = s:open . '~'
+    let s:inner = s:open . '\%(' . s:padding . s:entry . '{\)\=' . s:boundedGap
+          \ . s:RepeatBatches('\%(Ann\|ANN\)\>' . s:boundedGap . '{\*\_.\{-}\*}' . s:boundedGap) . 'Period\>~'
+    unlet s:open
+  endif
+  let s:clock = ' matchgroup=stilDelimiter start=/{/ end=/}/'
         \ . s:declarationEnd . s:nextDeclaration . s:clockEnd
-        \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList,stilClockRow,stilClockField'
-  unlet s:clockEnd
+  syntax cluster stilClockTokens contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockField
+  syntax cluster stilClockPins contains=@stilClockTokens,stilClockFields,stilClockRow
+  execute 'syntax region stilClockList contained transparent' . s:opener . s:clock
+        \ . ' contains=@stilClockPins,stilClockPinRows'
+  execute 'syntax region stilClockFields contained transparent' . s:inner . s:clock . s:fieldEnd
+        \ . ' contains=@stilClockTokens'
+  unlet s:clock s:clockEnd s:opener s:inner
 endif
 unlet s:nextDeclaration s:semiEnd
 " TestMAX accepts both one mapping per statement and a table of mappings.
@@ -307,8 +346,11 @@ syntax region stilMap contained transparent containedin=stilAttributes matchgrou
       \ start=/\<WFCMap\>/ matchgroup=NONE end=/[;}]/ contains=stilMapTable,stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia
 syntax region stilMapTable contained transparent start=/{/ end=/\ze}/
       \ contains=stilWaveformChar,stilOperator,stilDelimiter,@stilTrivia
-syntax region stilFreeRunning contained transparent containedin=stilAttributes matchgroup=stilProperty
-      \ start=/\<FreeRunning\>/ matchgroup=NONE end=/}/ contains=stilExpression,stilNumber,stilUnit,@stilTrivia
+syntax match stilProperty contained containedin=stilAttributes /\<FreeRunning\>/
+      \ nextgroup=stilFreeRunning,stilFreeRunningSpan skipnl skipempty
+execute 'syntax region stilFreeRunning contained transparent start=~\ze\%(\s\|/[*/]\|{\)~ end=/}/' . s:fieldEnd
+      \ . ' contains=stilExpression,stilNumber,stilUnit,@stilTrivia'
+unlet s:fieldEnd s:afterClock
 syntax keyword stilProperty contained containedin=stilFreeRunning Period LeadingEdge TrailingEdge
 syntax keyword stilProperty contained containedin=stilFreeRunning OffState nextgroup=@stilEvent skipwhite skipnl skipempty
 
@@ -322,11 +364,6 @@ unlet s:block
 " IEEE cell names end at a semicolon. Tessent groups records inside braces.
 " Keep label and time-expression searches out of long lists of quoted names.
 syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
-" Complete signal and time expressions can contain a comment on either
-" side of division. Check remaining divisions in one pass to bound the stack.
-let s:part = '\%([^''"{/]*\%(' . s:protected . '\|/[*/]\@!\)\@>\)\='
-let s:expression = '''' . s:part . s:part . '\%([^'']*/[*/]\)\@![^''"{]*''\s*'
-unlet s:part
 " Clause 19 permits either category or variable first. Vendor verbs such
 " as Fixed can be ordinary names at either level and in a Selector.
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
@@ -452,9 +489,6 @@ execute 'syntax match stilProperty #\<InheritScanStructures\>\ze' . s:gap . s:na
 " directly after the last operand without a semicolon.
 execute 'syntax match stilProperty #\<ScanEnable\>\ze' . s:gap . '["A-Za-z_(~]#'
       \ . ' nextgroup=@stilEnable skipwhite skipnl skipempty'
-" The backtracking engine also needs a bound for runs of adjacent comments.
-let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
-let s:boundedGap = '\_s*' . s:RepeatBatches(s:gapToken)
 let s:boundedName = s:QualifiedName(s:segment, s:boundedGap)
 let s:operand = s:RepeatBatches('[(~]' . s:boundedGap) . s:segment
 " A dot continues a name, a bracket or range introduces an index, and
@@ -868,7 +902,7 @@ syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipemp
 syntax keyword stilBlock SubWaveforms nextgroup=@stilSubwaves skipwhite skipnl skipempty
 " Literal openers preserve the expected token even beyond synmaxcol.
 for s:body in ['stilReference', 'stilDeclarations', 'stilSimOption', 'stilParallelMode',
-      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList',
+      \ 'stilWaves', 'stilSubwaves', 'stilVector', 'stilCallTarget', 'stilEnable', 'stilClockList', 'stilClockFields',
       \ 'stilEvent', 'stilEventSlash', 'stilFormula', 'stilRecords', 'stilCount', 'stilTermination',
       \ 'stilBistOutput', 'stilRelationList']
   execute 'syntax cluster ' . s:body . ' contains=' . s:body . ',' . s:body . 'Gap'
@@ -878,17 +912,28 @@ for s:body in ['stilReference', 'stilDeclarations', 'stilSimOption', 'stilParall
         \ . ' contains=stilBlockComment nextgroup=@' . s:body . ' skipwhite skipnl skipempty'
 endfor
 unlet s:body
+if get(g:, 'stil_version', 2023) !=# '1999'
+  " Replay complete clock definitions together, resolving names only on display.
+  call s:BatchRows('stilClockPin', s:entry . s:fields . '\s*', '@stilClockPins')
+endif
 if &l:synmaxcol
   " Confine a flat nested block to its own brace. In 2023 the clock
   " keyword selects clock fields instead of ordinary attributes.
-  let s:fields = ' ~\%#=1{\s*\%(\h\w*\>\s*\%(' . s:expression . '\|\h\w*\s*\)\=;\s*\)\{1,5}}~'
   execute 'syntax match stilAttributes contained transparent keepend containedin=stilAttributes'
-        \ . s:fields . ' contains=TOP'
+        \ . ' ~\%#=1' . s:fields . '~ contains=TOP'
+  " Keep the field terminator before a trailing comment or annotation
+  " that continues on the next line, even when both begin out of view.
+  let s:span = '{\_s*\%(' . s:clockItem . '\_s*' . s:comments . '\)\{1,5}}'
+  execute 'syntax match stilFreeRunningSpan contained transparent keepend'
+        \ . ' ~\%#=1' . s:boundedGap . s:span . '~ contains=stilFreeRunning'
   execute 'syntax match stilClockRow contained transparent keepend'
-        \ . s:fields . ' contains=stilClockList'
+        \ . ' ~\%#=1' . s:span . '~ contains=stilClockLine'
+  syntax match stilClockLine contained display transparent keepend /.\+$/ contains=@stilClockTokens,stilRoutineBrace
+  unlet s:span
   syntax cluster stilClockList add=stilClockRow
-  unlet s:fields
+  syntax cluster stilClockFields add=stilClockRow
 endif
+unlet s:fields s:clockItem
 syntax cluster stilCount add=stilReference,stilFormula,stilNumber
 syntax cluster stilWaveHeader contains=@stilNames,stilOperator,stilWaveTime,stilMapping
 execute 'syntax region stilWaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'

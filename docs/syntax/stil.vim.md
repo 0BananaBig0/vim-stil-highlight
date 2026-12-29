@@ -217,8 +217,26 @@ uses the multiline region.
 At a nonzero column limit, `s:attributeStart` checks the preceding line
 for an opening brace beyond the limit. It accepts comments and simple
 completed fields after that brace. Flat nested blocks can contain up to
-five fields. A 2023 clock uses `stilClockList` so the same field names
-can stay ordinary identifiers in 1999. Keep `stilClockRow` and
+five fields. In 2023 mode `stilClockList` contains the signal references
+in Timing. Each reference opens `stilClockFields`. A clock in Signals
+opens those fields directly. Only the fields use the hidden closing
+brace check, so a sibling named Gated stays inside the clock list.
+When the opener is hidden, a following Period identifies the field
+block. A simple signal reference can precede it on the opener's line.
+Skip comments and complete Ann or ANN records before Period in bounded
+runs. If a trailing comment or annotation spans the hidden terminator's
+line, the next attribute or pin can end the field region at the start
+of a line or just after the comment or annotation.
+The separate `FreeRunning` extension uses the same closing brace check
+in both editions. Use `nextgroup` after that keyword. Checking for a
+second match via `containedin=stilAttributes` slowed ordinary pin lists.
+
+The declaration and group batches accept complete nested clock blocks.
+`stilClockPinRows` batches up to 32 simple single-line clock definitions
+in Timing. At a nonzero column limit `stilClockRow` can also span lines
+between fields. Its display rule `stilClockLine` resolves individual
+tokens. The span ends at the clock's closing brace, before any trailing
+comment or annotation. More complex bodies use the regions. Keep `stilClockRow` and
 `stilTail` in their parents' token lists. Extra `containedin` checks
 for these matches slowed replay even on plain vectors.
 
