@@ -23,6 +23,13 @@ syntax groups at every byte of a 1,052-line fixture at unlimited width.
 The fixture combined four statement forms, offsets, pin names, event
 lists, split pairs and annotations.
 
+Additional regressions cover a second timed or multi-bit block past
+the column limit, arithmetic in a following call, trailing `// TODO`,
+and a procedure containing a quoted or commented brace. A pin lookup
+with 3,000 adjacent comments runs at `maxmempattern=256` KiB. Recovery
+uses the previous line and the following token. Several unfinished
+blocks hidden on one line can still be ambiguous.
+
 | Probe | Cases in 1999 / 2023 mode | Failures before | Failures after |
 |---|---:|---:|---:|
 | Statements after three kinds of data | 48 / 51 | 33 / 36 | 0 / 0 |
@@ -41,21 +48,22 @@ pairs followed by `} } W slow; Ann {* note *}`, then `IddqTestPoint;`.
 
 | Workload | 36e2065 | Updated |
 |---|---:|---:|
-| 3,000 offset rows | 103.97 | 8.63 |
-| 1,000 timed calls | 143.26 | 135.54 |
-| 20,000 vectors | 70.31 | 70.23 |
-| 20,000 wrapped vectors | 112.87 | 115.97 |
-| 3,000 waveform rows | 11.40 | 11.73 |
-| 3,000 single-line definitions | 18.12 | 18.54 |
-| 3,000 timed subwaveform rows | 11.34 | 11.48 |
-| 100 vector jumps | 11.45 | 11.93 |
-| 100 signal jumps | 10.79 | 10.64 |
-| 100 typed cell jumps | 8.94 | 8.71 |
-| 100 indexed cell jumps | 12.18 | 12.25 |
+| 3,000 offset rows | 107.93 | 8.55 |
+| 1,000 timed calls | 150.20 | 156.16 |
+| 20,000 vectors | 73.01 | 75.02 |
+| 20,000 wrapped vectors | 117.04 | 124.99 |
+| 3,000 waveform rows | 12.80 | 12.31 |
+| 3,000 single-line definitions | 19.71 | 19.58 |
+| 3,000 timed subwaveform rows | 11.71 | 11.70 |
+| 100 vector jumps | 12.17 | 12.30 |
+| 100 signal jumps | 11.23 | 11.25 |
+| 100 typed cell jumps | 9.21 | 9.34 |
+| 100 indexed cell jumps | 12.94 | 13.71 |
 
-Median wall time fell from 0.60 to 0.50 seconds. Median peak RSS rose
-from 16,460 to 16,956 KiB. Only complete, simple offset rows showed
-a large speedup. Wrapped vectors took about 3 ms longer in this run.
+Median wall time fell from 0.64 to 0.55 seconds. Median peak RSS was
+16,416 and 16,168 KiB respectively. The large speedup (12.6×) was
+specific to complete, simple offset rows. Wrapped vectors took about
+8 ms longer and timed calls about 6 ms longer in this run.
 
 ## Multiline subwaveforms against 99b123b
 

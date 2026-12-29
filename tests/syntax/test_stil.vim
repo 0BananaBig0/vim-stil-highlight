@@ -1843,6 +1843,7 @@ for g:stil_version in [1999, 2023]
           \ 'Ann /*a*/ /*b*/ {* note *}', 'ANN /*a*/ /*b*/ {* TESSENT_PRAGMA variable x *}',
           \ 'lib. /*a*/ /*b*/ start: W fast;', 'done: /*a*/ /*b*/ Stop;',
           \ 'Include "file.stil" IfNeed Pattern;', 'V { clk=P; }', 'Call load { pin=H; }',
+          \ 'Call test { cnt := (2*3); }', 'Macro calc { cnt := (6/2); }',
           \ 'MatchLoop 5 { V { io=H; } BreakPoint { V { } } }',
           \ repeat('W tp; ', 129) . 'Stop; // end']
     if g:stil_version == 1999
@@ -1909,9 +1910,10 @@ for g:stil_version in [1999, 2023]
     endfor
     " Complete offset rows can be batched. A split pair must use the
     " normal event rules, including an annotation before the next pin.
-    call s:Example(['V {'] + repeat([' @10 io=DU;', ' @20 { pin=H; io=LU; }'], 17)
+    call s:Example(['V {'] + repeat([' @10 io=DU; // TODO note', ' @20 { pin=H; io=LU; } // TODO tail'], 17)
           \ + [' @30 { pin=', ' LH; ANN {* Pattern:1 *}', ' io=DU; }', ' other=HH; } Stop;'],
           \ [[1, '@', 'Operator'], [31, 'DU;', 'Event'], [32, 'pin', 'Name'], [32, 'LU;', 'Event'],
+          \  [31, 'TODO', 'Todo'], [31, 'note', 'LineComment'], [32, 'TODO', 'Todo'], [32, 'tail', 'LineComment'],
           \  [33, '10', 'Number'], [34, '{', 'Delimiter'], [35, 'pin', 'Name'], [36, 'LH', 'Event'],
           \  [36, 'Pattern', 'Annotation'], [37, 'DU', 'Event'], [38, 'HH', 'Data'], [38, 'Stop', 'Statement']])
     " A hidden timed semicolon releases the next offset or pin.
@@ -1927,7 +1929,25 @@ for g:stil_version in [1999, 2023]
     endfor
     " An inner brace can be followed by another assignment on the same
     " hidden part of the line. The following pin still belongs to the vector.
-    for body in [' bus { ' . repeat('H', 80) . '; }', ' @10 { p=' . repeat('DU', 40) . '; }']
+    for [body, continuation, role] in [
+          \ [' @10 { p=' . repeat('DU', 40) . '; } @20 { io=', ' LH; }', 'Event'],
+          \ [' @10 { p=' . repeat('DU', 40) . '; } @20 {', ' io=LH; }', 'Event'],
+          \ [' @10 { p=' . repeat('DU', 40) . '; } @20 io=', ' LH;', 'Event'],
+          \ [' bus { ' . repeat('H', 80) . '; } bus2 {', ' LH; }', 'Data']]
+      setlocal syntax=stil
+      call s:Example(['V {', ' clk=P;', body, continuation, ' other=HH; } Stop;'],
+            \ [[3, 'LH', role], [4, 'HH', 'Data'], [4, 'Stop', 'Statement']])
+    endfor
+    for body in [' bus { ' . repeat('H', 80) . '; }', ' @10 { p=' . repeat('DU', 40) . '; }',
+          \ ' lib.bus { ' . repeat('H', 80) . '; }', ' arr[2] { ' . repeat('H', 80) . '; }',
+          \ ' bus { /* } */ ' . repeat('H', 80) . '; }', ' @10 { "a}b"=' . repeat('DU', 40) . '; }']
+      for tail in ['', ' /* } */ next=H;', ' ANN {* Pattern:0 } *}']
+        setlocal syntax=stil
+        call s:Example(['Procedures {', ' load {', ' V {', ' clk=P;', body . tail,
+              \ ' } Stop;', ' }', ' send { V { io=LH; } }', '}'],
+              \ [[5, '}', 'Delimiter'], [5, 'Stop', 'Statement'], [6, '}', 'Delimiter'],
+              \  [7, 'send', 'Name'], [7, '{', 'Delimiter'], [7, 'LH', 'Data']])
+      endfor
       for tail in [' next=', ' "pin"=H', ' /* } */ x[2]=', ' next= // ; }']
         setlocal syntax=stil
         call s:Example(['V {', ' clk=P;', body . tail, ' LH; } Stop;'],
@@ -1947,6 +1967,17 @@ for g:stil_version in [1999, 2023]
             \ [[2, 'next', 'Name'], [2, 'H;', 'Data'], [2, 'Stop', 'Statement']])
     endfor
     " A dot can continue either a pin or a label. Inspect the suffix.
+    if limit
+      let saved_budget = &maxmempattern
+      set maxmempattern=256
+      try
+        call s:Example(['V {', ' clk=P;', ' @10 { p=' . repeat('DU', 40) . '; } }',
+              \ 'V ' . repeat('/*x*/', 3000) . ' { x=H; }', 'Stop;'],
+              \ [[3, 'V', 'Statement'], [4, 'Stop', 'Statement']])
+      finally
+        let &maxmempattern = saved_budget
+      endtry
+    endif
     for name in ['lib.done', 'lib /* path */ . "done"', '"lib".done']
       setlocal syntax=stil
       call s:Example(['V {', ' @10 { p=' . repeat('DU', 40) . '; } }',

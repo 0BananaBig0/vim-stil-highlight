@@ -95,20 +95,28 @@ color the next pin as data. Test by querying only visible bytes in order.
 `stilTail` checks for a complete payload through its semicolon. Define it
 after the comment rules so a comment at column one can begin the match.
 
-After a hidden brace, `s:braceEnd` releases timed and multi-bit data.
-The enclosing vector uses `s:closed` to skip text terminated by a
-semicolon, closing brace or annotation end. Quoted names and comments
-can contain these delimiters. An unfinished assignment keeps its vector
-open. Check the whole next name before deciding whether a pin follows.
+After a hidden brace, `s:recover` releases timed and multi-bit data
+when a new assignment follows. A second block can continue on the next
+line. The enclosing vector uses `s:closed` to skip text terminated by a
+semicolon, closing brace or annotation end. The `s:inner` check keeps
+the vector open when a line starts and ends just one nested block.
+It skips comments, annotations and quoted names on both sides of the
+closing brace. This leaves the next visible brace for the vector.
+
+Check the whole next name before deciding whether a pin follows.
 Both a pin and a pattern label can contain a dot. Check for the hidden
-brace before looking through comments for a pin to avoid scanning a run
-of comments once per line.
+brace before scanning comments for a pin to avoid repeating the search
+on every comment line. Batch comments and dotted segments to bound
+regex stack usage even with thousands of comments.
 
 `stilTimedRows` groups up to 32 complete lines of simple offset data.
 One line can carry a single assignment or up to 32 assignments in braces.
-The display rule uses `stilTimed` for both forms. For split rows the
-ordinary and timed assignments share `s:assignmentEnd` to detect a new
-pin or offset after a hidden semicolon.
+The display rule includes `stilTimed` and trailing line comments.
+For split rows, ordinary and timed assignments share `s:assignmentEnd`
+to detect a new pin or offset after a hidden semicolon.
+Define `stilTimedTail` after
+`stilTail` so a wrapped event list following a hidden `@20 io=` takes
+precedence over ordinary data.
 
 `stilRoutineList` can start after a hidden domain brace. A complete
 `stilRoutineHead` selects `stilRoutineTail` after a hidden routine brace.
