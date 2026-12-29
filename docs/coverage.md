@@ -30,23 +30,30 @@ missed IfNeed in both hidden workloads.
 
 | Workload | a7e2383 | Updated |
 |---|---:|---:|
-| 2,000 visible Include statements | 118.57 | 119.25 |
-| 2,000 hidden Include statements | 101.41 | 206.76 |
-| 200 hidden Includes with 257 filename segments | 43.39 | 161.58 |
-| 40 wrapped scan calls | 23.78 | 29.14 |
-| 20,000 vectors | 114.26 | 108.06 |
-| 20,000 wrapped vectors | 171.31 | 169.55 |
-| 3,000 waveform rows | 18.42 | 19.06 |
-| 100 jumps in 20,000 vectors | 19.23 | 17.11 |
+| 2,000 visible Include statements | 103.36 | 109.75 |
+| 2,000 hidden Include statements | 80.68 | 205.87 |
+| 200 hidden Includes with 257 filename segments | 42.40 | 146.78 |
+| 40 wrapped scan calls | 23.01 | 22.75 |
+| 20,000 vectors | 93.47 | 96.26 |
+| 20,000 wrapped vectors | 154.04 | 159.42 |
+| 3,000 waveform rows | 17.36 | 16.88 |
+| 100 jumps in 20,000 vectors | 16.68 | 16.05 |
+| Two rows of 65 assignments with 32-byte comments | 6.06 | 10.32 |
 
-The extra context check costs time on hidden statements. In separate
-nine-pair comparisons of the corrected rules, skipping the statement
-scan on plain filename rows reduced the long-path median from 240.00
-to 176.55 ms. Rejecting nearby repeated comment ends before the
-lookbehind reduced replay of eight rows of 1,000 `LH; /*x*/` pairs
-from 1,316.92 to 99.37 ms at a limit of 3,000. Median peak memory
-for the combined benchmark was 16,536 KiB on the baseline and
-16,704 KiB after the change.
+The extra context check costs time on hidden statements. Median peak
+memory for the combined benchmark was 16,704 KiB on the baseline and
+16,720 KiB after the change. The final row was timed separately at a
+column limit of 3,000. Each assignment used `x=LH;` and a block comment
+containing 32 letters.
+
+Separate nine-pair comparisons measured the shortcuts. Skipping the
+statement scan on plain filename rows reduced the long-path median
+from 262.63 to 196.00 ms. Checking the token after a comment and
+requiring the first close on the row reduced the two-row median
+from 34.38 ms at `b28f370` to 15.14 ms. Additional regression checks
+cover a split comment after IfNeed, a second Include after a wrapped
+comment, annotation or filename, and a user statement after a
+commented example.
 
 ## Timing tables on direct jumps against 93c062b
 

@@ -1365,8 +1365,19 @@ for g:stil_version in [1999, 2023]
   endfor
   call extend(lines, ['Selector sel {' . gap . 'Include "a" IfNeed // kind', 'UserKeywords;', 't Max; }'])
   call add(checks, [len(lines), '}', 'Delimiter'])
+  call extend(lines, ['Selector sel {' . gap . 'Include "a" IfNeed /* kind', '*/ Spec;', 't Max; }'])
+  call add(checks, [len(lines), '}', 'Delimiter'])
+  call extend(lines, ['V { a=' . repeat('0', 64) . '; Include "a" IfNeed /* kind', '*/ Spec; clk=P; }'])
+  call extend(checks, [[len(lines), 'Spec', 'Block'], [len(lines), 'P;', 'Data']])
   call extend(lines, ['Selector sel {' . gap . '} // Include "pins" IfNeed', 'UserKeywords CUSTOM;'])
   call add(checks, [len(lines), 'UserKeywords', 'Include'])
+  call extend(lines, ['Selector sel { t Max;' . gap . '} // Include "x" IfNeed',
+        \ 'CUSTOM; Pattern run { V { x=H; } }'])
+  call extend(checks, [[len(lines), 'Pattern', 'Block'], [len(lines), 'H;', 'Data']])
+  for [opener, closer] in [['V { ANN {* a', '*}'], ['V { /* note', 'end */'], ['V { Include "first', 'part";']]
+    call extend(lines, [opener, closer . gap . 'Include "one"', 'IfNeed Pattern; pin=H; }'])
+    call extend(checks, [[len(lines), 'IfNeed', 'Include'], [len(lines), 'Pattern', 'Block']])
+  endfor
   for suffix in ['// Include "x"', '/* Include "x" */', 'ANN {* Include "x" *}', 'a=Include']
     call extend(lines, ['V {' . gap . suffix, 'IfNeed Signals; }'])
     call add(checks, [len(lines), 'IfNeed', 'Data'])
@@ -1377,6 +1388,13 @@ for g:stil_version in [1999, 2023]
   for check in checks
     call call('s:Check', check)
   endfor
+  " Widely spaced comments must not trigger Include recovery per pair.
+  enew!
+  let row = repeat('x=LH; /*' . repeat('x', 32) . '*/', 65)
+  call setline(1, ['V {', row, row, 'pin=P; }'])
+  setlocal synmaxcol=3000 syntax=stil
+  syntax sync fromstart
+  call s:Check(4, 'P;', 'Data')
   let &l:synmaxcol = saved_limit
 endfor
 

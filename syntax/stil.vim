@@ -189,7 +189,9 @@ let s:declarationEnd = ''
 let s:nextDeclaration = ''
 if &l:synmaxcol
   let s:headers = 'Signals\|SignalGroups\|Timing\|Spec\|Selector'
-        \ . '\|PatternExec\|PatternBurst\|PatList\|ScanStructures\|Procedures\|MacroDefs\|Pattern'
+        \ . '\|PatternExec\|PatternBurst\|ScanStructures\|Procedures\|MacroDefs\|Pattern'
+  let s:includeTypes = s:headers . '\|STIL\|Header\|Include\|Ann\|UserKeywords\|UserFunctions'
+  let s:headers .= '\|PatList'
   let s:declarationEnd = ' end=~^\ze\s*\%(' . s:headers . '\)\>'
         \ . s:gap . '\%(' . s:name . s:gap . '\)\={~'
   " A bare word like Spec before { can itself be a waveform character list.
@@ -390,13 +392,17 @@ if &l:synmaxcol
   unlet s:gapOpen s:open
   " These declarations can follow any number of hidden closing braces.
   " A split IfNeed operand belongs to the enclosing Spec or Selector.
-  let s:notOperand = '\%(^\%(.*\<Include\>\)\@=.*\<IfNeed\>' . s:padding . '\%(//.*\)\=\n\)\@<!'
+  " An IfNeed example in a comment must not hide a user statement.
+  let s:notOperand = '\%(\%(^\%(.*\<Include\>\)\@=.*\<IfNeed\>' . s:padding
+        \ . '\%(\%(//.*\)\=\n\|/\*.*\n\%(.\{-}\*/\)\@>\)\)\@<='
+        \ . '\s*\%(' . s:includeTypes . '\)\s*;\)\@!'
   let s:specEnd .= ' end=~\%#=1\ze\<\%(UserKeywords\|UserFunctions\)\>\%(' . s:boundedGap . ';\)\@!~'
   " A hidden } may close just a limit or a category. Keep the next
   " section and split Selector choices inside the specification.
   let s:next = '\ze\s*\%(\%(Category\|Variable\)\>\|' . s:choice . '\)\@!'
         \ . '\h\w*\>\s*\%(;\|' . s:rowName . '{\*\@!\)~'
-  let s:specEnd .= ' end=~\%#=1^' . s:notOperand . s:next . ' end=~\%#=1\*[/}]\zs' . s:next . 'lc=2'
+  let s:specEnd .= ' end=~\%#=1^' . s:notOperand . s:next
+        \ . ' end=~\%#=1\*[/}]\zs' . s:notOperand . s:next . 'lc=2'
   unlet s:next s:notOperand
 endif
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
@@ -1265,16 +1271,25 @@ if &l:synmaxcol
   let s:part = '\%(' . s:comment . '\|"[^"]*"\s*\|\.\s*\|IfNeed\>\s*\)'
   " Bare Include rows need no statement scan, even for a long path.
   let s:prefix = '\%(\%(.*[;{}]\)\@=' . s:prior . s:open . '\|' . s:padding . '\)\@>'
-  let s:include = '\%(^\%(.*' . s:cut . '\<Include\>\)\@=' . s:prefix
+  " A preceding string, comment or annotation can end on this row.
+  " Stop at an opener so an embedded Include stays protected.
+  let s:wrappedEnd = '\%([^";{*/]*\%(\*[/}]\|"\s*;\)\)\='
+  let s:include = '\%(^\%(.*' . s:cut . '\<Include\>\)\@=' . s:wrappedEnd . s:prefix
         \ . s:cut . 'Include\>\%(' . s:boundedGap . '"\)\@=\s*' . s:RepeatBatches(s:part)
   " Resume after whitespace, a wrapped comment or a hidden opening quote.
   " Only the first */ can close a comment from the preceding row.
-  " Reject nearby repeats before searching back through a long line.
-  let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=')
-        \ . ' start=~\%#=1\*/\%(\%(\*/.\{0,32}\*/\)\@36<!\)\@='
+  " Check the next token and 128 bytes of nearby text before testing
+  " the first close and then reading the previous row. A vector may
+  " retry the expression for every assignment on this line.
+  let s:resumeComment = '\%(\s*\%([".;/]\|IfNeed\>\|' . s:includeTypes . '\|$\)\)\@='
+        \ . '\%(\%(\*/.\{0,128}\*/\)\@132<!\)\@='
+        \ . '\%(\%(^\%(.\{-}\*/\)\@>\)\@<=\)\@='
         \ . s:include . '/\*.*\n\%(.\{-}\*/\)\@>\)\@<=~lc=2'
+  let s:pairEnd .= ' end=~\%#=1\*/\ze' . s:resumeComment
+  let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=')
+        \ . ' start=~\%#=1\*/' . s:resumeComment
         \ . ' matchgroup=stilString start=~\%#=1^\%(' . s:include . '"[^"]*\n\)\@<=\)\@=[^"]*\%(\n[^"]*\)\{0,1024}"~'
-  unlet s:prefix s:cut s:open s:part s:include
+  unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
   let s:assignmentStart = s:Resume(s:equal)
   " If a repeat, length or decimal expression wraps, the first token is
   " still an operand. Skip complete pairs inside the outer parentheses.
