@@ -95,14 +95,20 @@ color the next pin as data. Test by querying only visible bytes in order.
 `stilTail` checks for a complete payload through its semicolon. Define it
 after the comment rules so a comment at column one can begin the match.
 
-The hidden closing brace check groups complete statements, annotations
-and comments with `s:RepeatBatches`. A label can prefix a statement.
-Its segments and intervening comments share one counted group to fit
-Vim's regex limit. Keep the next-pin guard separate so closing a multi-bit
-value does not end its parent. Force the hidden brace check before
-looking through comments for a pin. Otherwise replay scans a run of
-comments once per line. Check both editions after changing the pattern.
-Vim limits the number of counted groups in each regex.
+After a hidden brace, `s:braceEnd` releases timed and multi-bit data.
+The enclosing vector uses `s:closed` to skip text terminated by a
+semicolon, closing brace or annotation end. Quoted names and comments
+can contain these delimiters. An unfinished assignment keeps its vector
+open. Check the whole next name before deciding whether a pin follows.
+Both a pin and a pattern label can contain a dot. Check for the hidden
+brace before looking through comments for a pin to avoid scanning a run
+of comments once per line.
+
+`stilTimedRows` groups up to 32 complete lines of simple offset data.
+One line can carry a single assignment or up to 32 assignments in braces.
+The display rule uses `stilTimed` for both forms. For split rows the
+ordinary and timed assignments share `s:assignmentEnd` to detect a new
+pin or offset after a hidden semicolon.
 
 `stilRoutineList` can start after a hidden domain brace. A complete
 `stilRoutineHead` selects `stilRoutineTail` after a hidden routine brace.
