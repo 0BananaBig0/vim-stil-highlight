@@ -166,6 +166,13 @@ its pin mapping. Only `s:mapEnd` releases the pin at the next name.
 The outer `s:waveEnd` waits for a declaration header. This keeps a
 following pin in Waveforms. SubWaveforms can also end at Waveforms.
 
+Inside SubWaveforms, `stilSubwaveEvents` checks the preceding line for a
+hidden opening brace followed by an unfinished event list. It uses the
+shared hidden closing brace rule to release the next definition. Both
+checks depend on the current column limit. Keep the timed row pattern
+shared with Waveforms and the display rules separate. In a definition,
+`D/U[0]` selects an event and only Waveforms can invoke a subwaveform.
+
 Timing replay can start at a pin mapping, a character block or an event
 line. Try up to 32 simple time clauses first, including labels and
 relative times. Reject comment openers on this path. For more complex
