@@ -7,6 +7,60 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Comments in multi-bit vectors against bbd8586
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments at whitespace | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Recovered data with inline block comments before, between or after values. Checked line breaks, line comments and multiline block comments around the inner brace and the next assignment. |
+| Annotation statements | 1999 §13 p. 74, 2023 §13 p. 81 and [Tessent forms](#tool-forms) | Preserved the next pin after Ann and Tessent ANN, including a wrapped TESSENT_PRAGMA. Checked closing markers in examples inside quoted signals, annotations and block comments. |
+| Multi-bit data | 1999 §21.2 p. 101 and 2023 §21.3 pp. 109–110 | Kept the two semicolon-separated values in the inner block. The next pin or offset still belongs to the vector. |
+| Raw events | [Design 2005 extension](#design-2005-extensions) | Fixed a hidden `\e` followed by comments in column one. A long comment sequence could exhaust Vim's regex budget even on ordinary data rows. The new check rules out an unrelated line before reading the comments. |
+
+Vim and terminal gVim each compared direct jumps against full replay
+on five kinds of data row and 15 continuations after 1,200 rows.
+At each of `synmaxcol` 0, 48 and 3000 in both editions, 70 of the
+75 layouts differed at bbd8586 and all 75 matched after the change.
+The previous 192 jump comparisons per setting also passed. Stress
+checks at 256 KiB included 10,000 block comments and 50,000-character
+comment and annotation bodies. Both editors passed the reserved-word
+checks, 38 Siemens examples per edition and the 12 documented pragma
+kinds. Review checks covered 96 closing-marker cases in each editor,
+including markers inside apparent line comments. A trailing block
+comment before a quoted, qualified or indexed pin or numeric offset
+also preserves the data role. Each editor passed another 336 token
+checks for raw events across comments at limits 48 and 3000.
+These tests exercise highlighting only.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The multi-bit workloads jump into ten 1,200-row blocks with a column
+limit of 80. Both versions looked up the same token positions. The
+baseline showed names in place of data on the first three workloads.
+
+| Workload | bbd8586 | Updated |
+|---|---:|---:|
+| Line comment after inner brace | 157.46 | 2.59 |
+| Block comment between values | 262.57 | 3.36 |
+| Tessent annotation before next pin | 161.23 | 3.13 |
+| Ordinary last row | 2.13 | 2.33 |
+| Last row before timed pin | 2.38 | 2.62 |
+| Last row with base and repeat flags | 2.36 | 2.54 |
+| Jump 160 lines above continuation | 157.24 | 156.33 |
+| Similar pattern list | 159.33 | 160.57 |
+| 40 wrapped scan calls | 21.85 | 20.99 |
+| 20,000 vectors | 90.53 | 92.51 |
+| 20,000 wrapped vectors | 144.27 | 151.16 |
+| 3,000 waveform rows | 15.91 | 16.38 |
+| 100 vector jumps | 15.31 | 15.89 |
+
+Median wall time went from 1.35 to 0.76 seconds and median peak RSS
+from 16,640 to 16,152 KiB. Ordinary last-row jumps and wrapped vectors took longer.
+The [bounded search](syntax/stil.vim.md) can miss long gaps or an
+ambiguous closing marker such as `// *}`. That marker could end an
+enclosing annotation. A complete comment or annotation in an
+embedded example can also look like a real vector continuation.
+When the opener is outside the 1,024-line
+window, use `:syntax sync fromstart` for full context.
+
 ## Multi-bit data on direct jumps against ccf6825
 
 | Rule | Evidence (printed pages) | Result |

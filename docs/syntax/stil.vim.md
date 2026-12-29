@@ -523,7 +523,15 @@ an embedded example does not change the enclosing highlight.
 
 For a direct jump near the end of a multi-bit block, check two to
 eight complete rows for a closing brace followed by another pin
-assignment or a numeric offset. Commit each row greedily. Require
+assignment or a numeric offset. First check for a possible brace,
+comment or blank line in that range. Only then check individual
+values. Commit each row greedily and batch inline block comments.
+Allow up to three short gaps before the brace, equals sign or value,
+and four before the pin, where Ann and Tessent ANN can also occur.
+A gap can be a line break with an optional line comment or a block
+comment spanning up to three lines. An annotation can also span
+three lines here. Additional inline comments before a pin or value
+use the normal batched match. Require
 the start of a data value after the equals sign to exclude quoted
 SignalGroups expressions. A pair of closing braces can also end
 a PatList and its PatternBurst, so it provides insufficient evidence.
@@ -533,6 +541,12 @@ vector first and enter its inner data region on the next row. This
 keeps the next pin inside the vector after the inner brace closes.
 The [jump measurements](../coverage.md#multi-bit-data-on-direct-jumps-against-ccf6825)
 include the cost of looking for a continuation in ambiguous rows.
+
+For the Design 2005 raw-event extension, check the previous line
+for a hidden `\e` before matching any comments. Vim can evaluate
+a lookbehind after the rest of a pattern. The enclosing lookahead
+forces the flag check first. Define the recovered match after the
+comment rules so a comment in column one cannot hide the next event.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
