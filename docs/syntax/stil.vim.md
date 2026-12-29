@@ -414,6 +414,34 @@ line. Use the same reserved words to end a stale unbraced list and
 to exclude statement headers from the row matcher. Keep braced
 ScanCells on the narrower scan-field check.
 
+For a hidden scan keyword or a ScanIn or ScanOut operand that starts
+past the column limit, inspect the previous line. Check its length
+first. Skip complete fields, names, comments and annotations in runs
+of up to 128 tokens. An unfinished field starts the appropriate list
+on the next line. Its start consumes a character so an earlier hidden
+semicolon cannot immediately end it. Define the regions after the
+extension, comment and annotation matches. A column-one cell named
+IddqTestPoint then stays a name, and a leading comment or Ann stays
+inside the braced list. Ann uses a match because a Vim keyword would
+take priority over the recovered region. End a recovered ScanOut
+reference before the optional STARC Pseudo type.
+For a hidden ScanCells, check up to 16 following lines for a brace
+after whitespace, complete comments and annotations.
+
+Reuse the quoted-name continuation rule when a hidden name wraps.
+Vim can also see a literal comment or annotation opener past the
+column limit while missing the scan keyword. When whitespace spans
+that limit, start the surrounding list in the gap. For a split note
+before a possible brace, look for its first terminator within 16
+lines and allow up to 16 more lines of separators before the brace.
+
+In braced records, a cell and its type can occupy different lines.
+Batch complete lines even if the semicolon comes with the type. A cold
+jump needs stronger evidence. Require a second CT-prefixed record before
+restarting inside the list, and include type continuations when checking
+for a surrounding comment or annotation. A single pair of names can
+still end an ordinary IEEE list.
+
 `stilUserDecl` groups up to 16 declarations. Each must finish on its
 own line. The matcher reuses the name-list tokens so quotes and block
 comments can hide a semicolon. Only the gap between declarations can

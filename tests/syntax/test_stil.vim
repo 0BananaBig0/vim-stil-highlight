@@ -1195,6 +1195,93 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Scan fields after long statements must retain their operand context.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    for field in ['ScanCells', 'ScanMasterClock', 'ScanSlaveClock']
+      call s:Example(['ScanLength 2;' . gap . field, ' ScanEnable IddqTestPoint;',
+            \ ' ScanInversion 1;', 'IddqTestPoint;'],
+            \ [[1, 'ScanEnable', 'Name'], [1, 'IddqTestPoint', 'Name'],
+            \  [2, 'ScanInversion', 'Property'], [3, 'IddqTestPoint', 'Statement']])
+      call s:Example(['ScanLength 2;' . gap . field . ' chip.a /* name */',
+            \ ' IddqTestPoint;', ' ScanIn si;'], [[1, 'IddqTestPoint', 'Name'], [2, 'ScanIn', 'Property']])
+    endfor
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells {', ' "a" IddqTestPoint;',
+          \ ' ! chip.ff[-1]', ' CT1;', ' ANN {* TESSENT_PRAGMA bit_variable x *}',
+          \ ' } ScanOut so;', 'IddqTestPoint;'],
+          \ [[1, 'IddqTestPoint', 'Name'], [2, '!', 'Operator'], [2, '-', 'Operator'],
+          \ [3, 'CT1', 'Name'], [4, 'bit_variable', 'PragmaKind'],
+          \ [5, 'ScanOut', 'Property'], [6, 'IddqTestPoint', 'Statement']])
+    for field in ['ScanIn', 'ScanOut']
+      call s:Example([field . gap . 'chip.', ' IddqTestPoint;',
+            \ 'ScanLength 2;' . gap . field . ' chip.', ' Fixed;', 'IddqTestPoint;'],
+            \ [[0, field, 'Property'], [1, 'IddqTestPoint', 'Name'],
+            \  [3, 'Fixed', 'Name'], [4, 'IddqTestPoint', 'Statement']])
+    endfor
+    call s:Example(['ScanCells {', ' "a" CT1;' . gap . '} ScanMasterClock',
+          \ ' ScanEnable clk;', ' ScanInversion 1;'], [[2, 'ScanEnable', 'Name'],
+          \ [3, 'ScanInversion', 'Property']])
+    call s:Example(['ScanCells a' . gap . '; ScanIn si; ScanMasterClock',
+          \ 'IddqTestPoint;', 'ScanLength 2;' . gap . 'ScanCells', ' ANN {* note *} {',
+          \ ' "ff" IddqTestPoint;', ' } ScanOut so;'], [[1, 'IddqTestPoint', 'Name'],
+          \ [3, 'note', 'Annotation'], [4, 'IddqTestPoint', 'Name'], [5, 'ScanOut', 'Property']])
+    call s:Example(['ScanLength 2; //' . gap . 'ScanCells', 'IddqTestPoint;',
+          \ 'ScanIn "pin' . gap . 'ScanMasterClock";', 'IddqTestPoint;'],
+          \ [[1, 'IddqTestPoint', 'Statement'], [3, 'IddqTestPoint', 'Statement']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells { "a" CT1; ANN {* note *}',
+          \ '"b" IddqTestPoint;', ' } ScanOut so;',
+          \ 'ScanLength 1;' . gap . 'ScanCells { "a" CT1; } ScanMasterClock',
+          \ 'IddqTestPoint;', ' ScanInversion 0;'], [[1, 'IddqTestPoint', 'Name'],
+          \ [2, 'ScanOut', 'Property'], [4, 'IddqTestPoint', 'Name'], [5, 'ScanInversion', 'Property']])
+    for note in ['// hello', '/* hello */', 'ANN {* hello *}', 'Ann {* hello *}']
+      call s:Example(['ScanLength 2;' . gap . 'ScanCells {', note,
+            \ '"a" CT1;', '"b" IddqTestPoint;', '} ScanOut so;'],
+            \ [[3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
+    endfor
+    call s:Example(['ScanOut' . gap . 'chip.', ' IddqTestPoint Pseudo;',
+          \ 'ScanOut' . gap . 'chip.', ' IddqTestPoint', ' Pseudo;'],
+          \ [[1, 'Iddq', 'Name'], [1, 'Pseudo', 'Type'], [3, 'Iddq', 'Name'], [4, 'Pseudo', 'Type']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanIn chip.', '/* pin */ IddqTestPoint;',
+          \ 'ScanLength 2;' . repeat(' ', 34) . 'ScanCells /* split', ' */ IddqTestPoint;'],
+          \ [[1, 'Iddq', 'Name'], [2, 'ScanCells', 'Property'], [3, 'Iddq', 'Name']])
+    call s:Example(['ScanOut' . gap . 'chip.', '/* pin */ IddqTestPoint Pseudo;',
+          \ 'ScanLength 2;' . gap . 'ScanMasterClock "start', ' end" IddqTestPoint;',
+          \ ' ScanInversion 1;'], [[1, 'pin', 'BlockComment'], [1, 'Iddq', 'Name'],
+          \ [1, 'Pseudo', 'Type'], [3, 'end', 'String'], [3, 'Iddq', 'Name'],
+          \ [4, 'ScanInversion', 'Property']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells /* split', ' */ {',
+          \ ' "a" IddqTestPoint;', ' } ScanIn si;'], [[1, '*/', 'BlockComment'],
+          \ [2, 'Iddq', 'Name'], [3, 'ScanIn', 'Property']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells { ANN {* start', ' end *}',
+          \ ' "a" IddqTestPoint;', ' } ScanOut so;', 'ScanLength 2;' . gap . 'ScanSlaveClock /* pins',
+          \ ' */ IddqTestPoint;'], [[1, 'end', 'Annotation'], [2, 'Iddq', 'Name'],
+          \ [3, 'ScanOut', 'Property'], [5, 'Iddq', 'Name']])
+    if limit
+      let saved_budget = &maxmempattern
+      set maxmempattern=256
+      call s:Example(['ScanLength 2;' . gap . 'ScanCells { /* ' . repeat('x', 10000),
+            \ ' */', ' "ff" IddqTestPoint;', ' } ScanOut so;'],
+            \ [[2, 'Iddq', 'Name'], [3, 'ScanOut', 'Property']])
+      let &maxmempattern = saved_budget
+    endif
+  endfor
+  " A cold jump can land more than 1024 lines from the opening brace.
+  for row in [[' "a"', ' CT1;'], [' ! "a" /* cell */', ' CT1; // type'], [' "a" CT1; "b"', ' CT2;']]
+    enew!
+    call setline(1, ['ScanCells {'] + repeat(row, 600)
+          \ + [' "last" IddqTestPoint;', '} ScanOut so;', 'IddqTestPoint;'])
+    setlocal syntax=stil
+    call s:Check(line('$') - 2, 'Iddq', 'Name')
+    call s:Check(line('$') - 1, 'ScanOut', 'Property')
+    call s:Check(line('$'), 'Iddq', 'Statement')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Spec boundaries can fall beyond synmaxcol at all three nesting levels.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
@@ -3458,6 +3545,7 @@ for g:stil_version in [1999, 2023]
     " Quoted declaration and scan examples cannot occur inside a quoted name.
     if role !=# 'String'
       call extend(samples, [['"pin" In; "po" Out;'], ['"a" CT1;', '"b" CT2;'],
+            \ repeat(['"a"', ' CT1;'], 4),
             \ ['"\a[1] " ; "\b[2] " ; "\c[3] " ;'],
             \ repeat(['"pin" In; "po" Out;'], 4), repeat(['! "bit" CTSIQ;'], 5)])
     endif

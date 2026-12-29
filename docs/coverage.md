@@ -7,6 +7,64 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Scan field continuations against 4ae69a1
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Cell names and inversion | 1999 §§20.1–2 pp. 98–99 and 2023 §§20.2–3 pp. 106–107 | Restored cells after a hidden ScanCells. Checked inversion marks before, between and after names with the published chains. |
+| Clock lists and endpoints | Same clauses, plus the [Tessent scan settings](#scan-clock-lists-and-split-cell-names) | Kept names in both clock lists and in split ScanIn and ScanOut paths. Checked collisions with ScanEnable and IddqTestPoint and the following ScanInversion. |
+| Optional type after ScanOut | STARC SSTAG PDF p. 146 | Preserved Pseudo as a type after a split path, including on the next line. |
+| Quotes, comments and annotations | 1999 §§6.5, 6.8, 13 pp. 58–59, 74 and 2023 §§6.6, 6.9, 13 pp. 65–66, 81 | Ignored apparent keywords in protected text. Preserved scan context across column-one comments, split names and wrapped annotations. |
+| Braced scan records | Tessent Shell v2023.4 STIL_2005_SCAN and STIL_ANNOTATION_INTERVAL, STARC SSTAG PDF p. 143 | Kept multiple semicolon-terminated records in the same list. Restored context on jumps into wrapped CT-prefixed rows. Preserved ANN and the following scan field. |
+
+Vim and terminal gVim each compared 5,919 layouts per edition with
+unlimited highlighting at 4ae69a1. At a column limit of 48 the baseline
+differed on 2,923 layouts. Both 48 and unlimited matched the reference
+after the changes. These comparisons cover token starts in the first
+48 bytes of each ASCII line.
+
+Each editor passed 155 token checks per edition on the identical chains
+in 1999 Figure 34 and 2023 Figure 15 at limits 0, 26, 48 and 3000.
+At 0, 48 and 3000, each editor also passed 96 scan annotation cases
+per edition and limit covering all 12 Tessent pragma kinds, plus 93
+checks with a 256 KiB regex budget and runs of up to 10,000 items.
+The same budget covered six split comments and annotations per
+edition with 10,000 or 20,000 characters before the line break.
+Seven cold jumps per edition used 1,200 repetitions of each record
+layout. Another 80 cases checked sample code in annotations or comments.
+The reserved-word and Siemens example checks passed in both editors.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+Scan fixtures use 3,000 lines with synchronization from the start and
+a lookup of the following IddqTestPoint. Each wrapped cell puts its
+quoted name and CT1 on separate lines. The hidden case puts 60 spaces
+between ScanLength and a braced ScanCells at a limit of 48. The other
+scan lists use 3000.
+
+| Workload | 4ae69a1 | Updated |
+|---|---:|---:|
+| Two typed records per line | 12.16 | 13.45 |
+| Wrapped typed records | 26.22 | 12.07 |
+| Indexed records | 16.56 | 16.36 |
+| Clock lists | 10.73 | 12.44 |
+| IEEE cell lists | 10.85 | 15.17 |
+| 500 complete chains | 95.74 | 106.78 |
+| 1,000 hidden braced lists | 87.81 | 157.15 |
+| 40 scan calls | 17.60 | 19.87 |
+| 20,000 vectors | 80.39 | 88.61 |
+| 20,000 wrapped vectors | 125.06 | 142.77 |
+| 3,000 waveform rows | 14.64 | 16.14 |
+| 100 vector jumps | 13.89 | 14.50 |
+
+Wrapped records used 54% less replay time. Correctly recognizing the
+hidden braced lists cost about 69 ms per 1,000 lists. Combined median
+wall time rose from 0.68 to 0.79 seconds and median peak RSS went from
+17,240 to 16,160 KiB. The plugin adds no file reads. Recovery uses the
+preceding line and the existing 1,024-line synchronization window.
+The split-comment heuristic requires whitespace at the column limit.
+Arbitrary text beyond these limits can remain ambiguous. The checks
+do not audit chain length, physical connectivity or tester behavior.
+
 ## Spec and Selector boundaries against 475c026
 
 | Rule | Evidence (printed pages) | Result |
