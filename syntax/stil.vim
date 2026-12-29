@@ -189,8 +189,9 @@ let s:declarationEnd = ''
 let s:nextDeclaration = ''
 let s:headers = 'Signals\|SignalGroups\|Timing\|Spec\|Selector'
       \ . '\|PatternExec\|PatternBurst\|ScanStructures\|Procedures\|MacroDefs\|Pattern'
-let s:includeTypes = s:headers . '\|STIL\|Header\|Include\|Ann\|UserKeywords\|UserFunctions'
+let s:top = s:headers . '\|STIL\|Header\|UserKeywords\|UserFunctions'
 if &l:synmaxcol
+  let s:includeTypes = s:top . '\|Include\|Ann'
   let s:headers .= '\|PatList'
   let s:declarationEnd = ' end=~^\ze\s*\%(' . s:headers . '\)\>'
         \ . s:gap . '\%(' . s:name . s:gap . '\)\={~'
@@ -1341,7 +1342,7 @@ if &l:synmaxcol
         \ . 'SignalGroups\>' . s:padding . '\%(' . s:destination . '\)\=' . s:blockOpen)
   unlet s:beforeList s:burst s:blockHead s:blockOpen
   unlet s:firstClose s:commentClose s:quoteClose s:beforeUser s:declaration
-  unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment
+  unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
   let s:assignmentStart = s:Resume(s:equal)
   " If a repeat, length or decimal expression wraps, the first token is
   " still an operand. Skip complete pairs inside the outer parentheses.
@@ -1838,7 +1839,7 @@ syntax match stilAnnHead contained display transparent /^\s*A\%(nn\|NN\)\>/ cont
 execute 'syntax match stilAnnotationRun contained transparent keepend ~\%#=1' . s:inlineNote
       \ . s:nextNote . s:inlineNote . '\)\{1,63}~ contains=stilAnnotationLine'
 syntax match stilAnnotationLine contained display transparent keepend /.\+$/ contains=stilStatement,stilAnnotation
-unlet s:inlineNote s:wrapped s:nextNote
+unlet s:wrapped s:nextNote
 " Replay only complete option rows. An asterisk may end the annotation
 " and an unmatched quote changes the meaning of the following line.
 let s:run = '\%([^"*]*\)\@>'
@@ -1959,8 +1960,12 @@ endfunction
 let s:sampleEnd = s:SampleEnd(s:trailing, s:closer)
 " Only complete timing rows confirm a restart. An unmatched quote can
 " end a string before a comment or belong to surrounding annotation text.
-let s:timingEnd = s:SampleEnd(s:comment, '\%(\*[}/]\|"[^"]*$\)')
-unlet s:brace
+let s:textClose = '\%(\*[}/]\|"[^"]*$\)'
+let s:timingEnd = s:SampleEnd(s:comment, s:textClose)
+" A multiline annotation in a sample can hide the surrounding comment
+" or string terminator. Only trust complete inline annotations here.
+let s:pinEnd = s:SampleEnd(s:comment, s:textClose . '\|{\*')
+unlet s:brace s:textClose
 " A jump can start inside a timing table long after its opening brace.
 " Require two complete rows. A repeat identifies a subwaveform reference,
 " while ordinary event rows can also occur inside a Duration definition.
@@ -1987,15 +1992,19 @@ for [s:parent, s:check, s:timing, s:next] in [
         \ . '\%(' . s:pair . s:timingEnd . '\)\@=.*$~'
 endfor
 " A run of names and directions could also be multi-bit data. Require
-" the end of the list and either EOF or a following top-level keyword.
+" the list end and EOF, a new top-level keyword or a vector assignment.
 let s:near = '\%(\%(\s*\)\@>["A-Za-z_][^;={}]*' . s:direction . '\)\@='
       \ . '\%(\%(\%(.*\)\@>\n\)\{2,8}\s*}\)\@='
 let s:pinRow = '\%(' . s:entry . s:direction . '\%(;\|{[^{}]*}\)\s*\)\{1,32}'
 let s:pair = '\%(\%(\s*' . s:pinRow . s:lineComment . '\n\)\@>\)\{2,8}'
-let s:after = '\s*}\s*\%(\%$\|\%(\%(//.*\)\=\n\s*\)\=\%(' . s:includeTypes . '\|ANN\)\>\%(\s*=\)\@!\)'
+" Include and Ann can also follow a multi-bit value inside a vector.
+let s:gapAfter = '\s*\%(\%(//.*\)\=\n\s*\)\='
+let s:after = '\s*}' . s:gapAfter . '\%(\%(A\%(nn\|NN\)\>\s*' . s:inlineNote
+      \ . '\|Include\>\s*"[^"]*"\s*;\)' . s:gapAfter . '\)\{0,3}'
+      \ . '\%(\%$\|\%(' . s:top . '\)\>\%(\s*=\)\@!\|\%(V\|Vector\)\s*{[^{};]*=\)'
 execute 'syntax sync match stilRestart grouphere stilDeclarations ~\%#=1^' . s:near
-      \ . '\%(' . s:pair . '\%(' . s:after . '\)\@=' . s:timingEnd . '\)\@=.*$~'
-unlet s:after s:pinRow s:headers s:includeTypes
+      \ . '\%(' . s:pair . '\%(' . s:after . '\)\@=' . s:pinEnd . '\)\@=.*$~'
+unlet s:pinEnd s:after s:pinRow s:headers s:top s:gapAfter s:inlineNote
 unlet s:parent s:check s:timing s:timingEnd s:pair s:pin s:duration s:charTime s:repeatHead s:charHead
 unlet s:rowName s:times s:eventHead s:afterEvents s:next s:near
 " Only search short gaps around the continuation. A group definition

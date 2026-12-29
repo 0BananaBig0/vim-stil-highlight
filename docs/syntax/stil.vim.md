@@ -591,8 +591,11 @@ line. A split header or deeper hidden nesting can still lose context.
 
 For a jump near the end of Signals, require two to eight rows with
 directions and up to 32 declarations per row. The closing brace must
-lead to EOF or a top-level keyword. Reject apparent assignments and
-look for an enclosing comment, annotation or string terminator.
+lead to EOF, a top-level keyword or a new vector with an assignment.
+Skip up to three complete inline annotations or simple includes.
+Both can also follow multi-bit data. Check for an enclosing comment,
+annotation or string terminator. A multiline annotation can hide
+that evidence, so it prevents this restart within the lookahead.
 Bare group assignments and pattern names can look like vector data
 when the header is more than 1,024 lines away. Use
 `:syntax sync fromstart` to replay from the start in that buffer.

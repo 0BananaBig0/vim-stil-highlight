@@ -1415,9 +1415,20 @@ for g:stil_version in [1999, 2023]
   for [head, ending, role] in [['Ann {*', ['}', 'Signals {', '*}'], 'Annotation'],
         \ ['/*', ['}', 'SignalGroups {', '*/'], 'BlockComment'],
         \ ['Header { Title "', ['}', 'Pattern p {', '"; }'], 'String'],
+        \ ['V { bus {', ['}', 'Include "file";', 'clk=P; }'], 'Data'],
+        \ ['V { bus {', ['} Ann {* note *}', '}'], 'Data'],
+        \ ['V { bus {', ['}', 'ANN {* TESSENT_PRAGMA procedure *}', '}'], 'Data'],
         \ ['V { bus {', ['} clk=P; }'], 'Data'], ['V { bus {', ['}', 'ANN = HL;', '}'], 'Data']]
     enew!
     call setline(1, [head] + repeat(['pin In;'], 40) + ending + ['V { a=HL; }'])
+    setlocal syntax=stil
+    call s:Check(41, 'In', role)
+    call s:Check(line('$'), 'HL', 'Data')
+  endfor
+  for [head, tail, role] in [['/*', '*/', 'BlockComment'], ['Header { Title "', '"; }', 'String']]
+    enew!
+    call setline(1, [head] + repeat(['pin In;'], 40)
+          \ + ['}', 'Pattern p {', 'Ann {*', 'demo', '*}', '}', tail, 'V { a=HL; }'])
     setlocal syntax=stil
     call s:Check(41, 'In', role)
     call s:Check(line('$'), 'HL', 'Data')
