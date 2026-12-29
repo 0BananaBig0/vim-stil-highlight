@@ -124,7 +124,7 @@ rules. Adding braces to `stilDelimiter` would affect all uses of
 
 `s:BatchRows` matches up to 32 complete lines in declarations, Spec,
 Selector, termination overrides, scan lists, waveform mappings, event
-lists and short routines. Each row must be safe to
+lists, subwaveform definitions and short routines. Each row must be safe to
 skip during replay. Vim commits the match at each line end to avoid
 stacking backtracking choices across dense rows. Visible lines use the
 corresponding fields, such as `stilDeclarationFields`, with their normal

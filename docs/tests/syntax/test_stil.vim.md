@@ -22,6 +22,16 @@ highlight links without inspecting a graphical display. Failed assertions
 accumulate in `v:errors`, print to standard error and cause `cquit`.
 For a silent load failure, rerun the failing command with `-V1`.
 
+## Check an edition
+
+The non-event table in the suite uses short fragments to check token
+roles. The edition switch and timing examples cover the remaining terms,
+including spellings with different roles in a vector and an event list.
+The unit loop checks all 130 prefix and unit combinations per edition.
+See the [coverage tables](../../coverage.md) for the source pages.
+When a spelling can also be a name, check it in both roles on the same
+line where possible, as in `Duration: Duration '1ns'`.
+
 ## Add a regression
 
 Put filename and option tests near the top, before the token fixtures.
