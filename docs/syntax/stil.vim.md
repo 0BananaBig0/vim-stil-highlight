@@ -411,6 +411,27 @@ For a block with only a mapping and optional Alignment,
 `stilBaseAttributes` skips searches for labels and other statements.
 A comment after the mapping uses the general attribute rules.
 
+When the Include keyword crosses or follows the column limit,
+`stilNestedInclude` checks the preceding line for an unfinished statement.
+It skips completed statements and opening block headers in greedy batches.
+A row without braces or semicolons only needs a check for leading whitespace
+and comments. The prefix may also finish a wrapped comment, annotation
+or quoted filename before Include. Requiring a filename keeps literal
+Include data independent.
+The rule takes priority over `stilTail` because a block type on a line by
+itself can look like vector data. A split IfNeed operand also keeps an
+enclosing Spec or Selector open. Limit this exception to the 17 block
+types so a user statement after a commented example can end the region.
+
+For a wrapped block comment, only the first closing delimiter can resume
+the statement. Check the following token and reject a second close
+within 132 bytes before testing the first close on the whole row.
+This avoids repeated searches of the preceding row for each assignment
+in a vector. For a hidden opening quote, check for the closing
+quote on the continuation and up to 1,024 more lines. Recovery needs
+the Include keyword on the preceding line. A longer gap before the
+end of a hidden comment can lose this context.
+
 The fallback `stilBase` region, scan lists, nested includes and burst
 domain references share a check for hidden semicolons. For a multiline filename,
 `s:includeEnd` also checks the remaining quoted segments and optional

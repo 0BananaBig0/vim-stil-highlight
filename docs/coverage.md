@@ -7,6 +7,54 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Include continuations against a7e2383
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Include at statement positions and optional IfNeed | 1999 §§7, 10 pp. 69–72, Tables 7–8 and 2023 §§7, 10 pp. 75–79, Tables 26–27 | Restored all 17 block types after a hidden Include. Checked the following statement, including Selector choices and UserKeywords declarations. |
+| Filenames and comments | 1999 §§6.5–7 pp. 58–59 and 2023 §§6.6–8 pp. 65–66 | Recovered quoted segments, dots, split quotes, line comments and block comments across the column limit. |
+| Annotations, assignments and scan records | 1999 §§13, 20–21 pp. 74, 98–101 and 2023 §§13, 20–21 pp. 81, 106–109 and [Tessent forms](#tool-forms) | Preserved literal waveform data and ignored examples inside comments and ANN. Checked braced ScanCells and ScanCellType as vendor fixtures. |
+
+In each editor, the comparison with unlimited replay checked 15,147
+visible token starts per edition at a column limit of 48. It covered
+nine contexts, five splits and 17 block types. A second comparison
+moved Include across the limit one byte at a time. Stress cases used
+10,000 preceding assignments, comments, closed includes or filename
+segments. These checks compare syntax groups without opening any
+included file.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The Include workloads replayed two-line statements in Signals at
+`synmaxcol=48`. A hidden keyword followed 56 spaces. The baseline
+missed IfNeed in both hidden workloads.
+
+| Workload | a7e2383 | Updated |
+|---|---:|---:|
+| 2,000 visible Include statements | 103.36 | 109.75 |
+| 2,000 hidden Include statements | 80.68 | 205.87 |
+| 200 hidden Includes with 257 filename segments | 42.40 | 146.78 |
+| 40 wrapped scan calls | 23.01 | 22.75 |
+| 20,000 vectors | 93.47 | 96.26 |
+| 20,000 wrapped vectors | 154.04 | 159.42 |
+| 3,000 waveform rows | 17.36 | 16.88 |
+| 100 jumps in 20,000 vectors | 16.68 | 16.05 |
+| Two rows of 65 assignments with 32-byte comments | 6.06 | 10.32 |
+
+The extra context check costs time on hidden statements. Median peak
+memory for the combined benchmark was 16,704 KiB on the baseline and
+16,720 KiB after the change. The final row was timed separately at a
+column limit of 3,000. Each assignment used `x=LH;` and a block comment
+containing 32 letters.
+
+Separate nine-pair comparisons measured the shortcuts. Skipping the
+statement scan on plain filename rows reduced the long-path median
+from 262.63 to 196.00 ms. Checking the token after a comment and
+requiring the first close on the row reduced the two-row median
+from 34.38 ms at `b28f370` to 15.14 ms. Additional regression checks
+cover a split comment after IfNeed, a second Include after a wrapped
+comment, annotation or filename, and a user statement after a
+commented example.
+
 ## Timing tables on direct jumps against 93c062b
 
 | Rule | Evidence (printed pages) | Result |
