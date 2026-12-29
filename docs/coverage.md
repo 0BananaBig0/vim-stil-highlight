@@ -7,6 +7,72 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Waveform inheritance and wrapped clauses against 3673424
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Pin and character inheritance | 1999 §§18.1, 18.3 pp. 84–85, 89–90 and 2023 §§18.2, 18.4 pp. 92–94, 98–99 | At pin level, the final segment of InheritWaveform names a waveform. Inside a character definition it selects one or more waveform characters. Match each complete reference through its semicolon. |
+| Opening a character definition | 1999 §§6.15, 18.1 pp. 64–65, 84–86 and 2023 §§6.16, 18.2 pp. 71, 92–95 | A brace beyond the column limit still opens an event list. Keep the character color for a list spelled InheritWaveform before a brace. |
+| Protected text | 1999 §§6.5, 6.8 pp. 58–59 and 2023 §§6.6, 6.9 pp. 65–66 | Quoted semicolons, split names and comments leave the reference intact. The next label or time keeps its own role. |
+| Annotations | 1999 §13 p. 74 and 2023 §13 p. 81, plus [Tessent forms](#tool-forms) | Preserve Ann and ANN between references, including a marker crossing the column limit. A suffix spelled Ann can still be a character list. |
+| Wrapped event lists and repeats | 1999 §18.1 pp. 84–86 and 2023 §18.2 pp. 92–95 | Batch simple pairs of lines ending the first line at a slash or repeat count. Preserve numeric event indices, repeated names and the substitution marker. |
+
+Vim and terminal gVim each compared 5,736 layouts per edition against
+unlimited highlighting at 3673424. The cases varied the lengths of
+gaps, position of comments, quoting, successive statements and the
+following event or block. At a limit of 48 the baseline differed on
+2,401 layouts per edition. The updated plugin matched the reference
+at both 48 and unlimited. These comparisons test visible token roles.
+
+Independent review prompted 2,578 more checks per edition. They
+covered consecutive split quoted segments, comments before hidden
+braces, a hidden list after a visible closer, and comments or multiple
+annotations between references. Both editors matched the unlimited
+reference throughout. Five combined examples also passed at 3000
+with padding beyond that limit.
+
+At limits 0, 48 and 3000 each editor checked 96 combinations of
+timing clauses with all 12 Tessent pragma kinds per edition. These
+are plugin fixtures. Vendor acceptance is unverified. Another 61
+checks per setting covered batch boundaries and the following Stop.
+Stress cases with a 256 KiB regex budget included a 10,000-segment
+path, 10,000 comments, a 20,000-space gap and 129 inheritance rows.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs pinned to
+CPU 4. The inheritance and character cases use 1,000 entries and
+query the final entry and the following Stop with synchronization
+from the start. Hidden markers use a limit of 48 and other new cases
+use 3000. The remaining cases repeat the [timing continuation
+benchmarks](#timing-event-continuations-against-c8a72a4).
+
+| Workload | 3673424 | Updated |
+|---|---:|---:|
+| Pin inheritance | 15.60 | 17.22 |
+| Character inheritance | 56.33 | 19.79 |
+| Hidden inheritance semicolon | 120.23 | 160.90 |
+| Hidden character opener | 93.74 | 127.23 |
+| Complete character blocks | 3.86 | 3.95 |
+| Split after a visible slash | 166.57 | 36.13 |
+| Hidden repeat | 389.97 | 50.21 |
+| Hidden separator | 521.91 | 53.48 |
+| Two time clauses | 28.20 | 28.71 |
+| Two time clauses in SubWaveforms | 23.97 | 25.67 |
+| Trailing comment in Waveforms | 30.79 | 35.31 |
+| Trailing comment in SubWaveforms | 28.18 | 28.51 |
+| Dense rows with trailing comments | 13.67 | 16.76 |
+| 40 wrapped scan calls | 19.97 | 19.25 |
+| 20,000 vectors | 80.34 | 80.11 |
+| 20,000 wrapped vectors | 131.89 | 135.36 |
+| 3,000 waveform rows with repeats | 14.52 | 15.89 |
+| 100 vector jumps | 14.16 | 13.62 |
+
+Median process wall time was 1.9 s before and 1.02 s after. Median
+peak RSS was 16,132 and 15,912 KiB respectively. Hidden inheritance
+semicolons and character openers cost more because the previous
+version skipped required context. The new matches add no file reads
+or persistent per-line state. The 1,024-line synchronization window
+is unchanged.
+
 ## Timing event continuations against c8a72a4
 
 | Rule | Evidence (printed pages) | Result |

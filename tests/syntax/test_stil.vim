@@ -1195,6 +1195,73 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Waveform inheritance has distinct operands at pin and character level.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    call s:Example(['Waveforms { pin {', ' 01' . gap . '{', " edge: '1ns' D/U;",
+          \ ' }', ' LH /* comment */' . gap . "{ '2ns' L/H;", " '3ns' H/L; } } }", 'Stop;'],
+          \ [[1, '01', 'WaveformChar'], [2, 'edge', 'Label'], [2, '1ns', 'Unit'],
+          \  [2, 'U', 'Event'], [4, 'comment', 'BlockComment'], [5, 'H', 'Event'], [6, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' InheritWaveform "a;b".LH' . gap . ';',
+          \ ' 01 { InheritWaveform t.pin.' . gap . 'LH;', ' InheritWaveform "a;b".01' . gap . ';',
+          \ ' ANN {* TESSENT_PRAGMA variable x *}', " edge: '1ns' D/U; } } }", 'Stop;'],
+          \ [[1, 'LH', 'Name'], [2, '01', 'WaveformChar'], [3, 'InheritWaveform', 'Property'],
+          \  [3, 'a;b', 'String'], [3, '01', 'WaveformChar'], [4, 'ANN', 'Statement'],
+          \  [4, 'variable', 'PragmaKind'], [5, 'edge', 'Label'], [5, 'D', 'Event'], [6, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {' . gap . 'InheritWaveform', ' t.pin.LH;',
+          \ ' 01 { ' . gap . 'InheritWaveform', ' t.pin.LH;', " '1ns' D/U; } } }"],
+          \ [[1, 't.pin', 'Name'], [1, 'LH', 'Name'], [3, 't.pin', 'Name'],
+          \  [3, 'LH', 'WaveformChar'], [4, 'D', 'Event']])
+    call s:Example(['Waveforms { pin {', ' InheritWaveform /* name */' . gap . '{',
+          \ " '0ns' D/U; } } }", 'Stop;'], [[1, 'InheritWaveform', 'WaveformChar'],
+          \ [1, 'name', 'BlockComment'], [2, 'D', 'Event'], [3, 'Stop', 'Statement']])
+    for intro in ['Ann', 'ANN']
+      call s:Example(['Waveforms { pin {', ' InheritWaveform t.pin.LH' . repeat(' ', 19)
+            \ . '; ' . intro . ' {* desc *} InheritWaveform', ' t.pin.X;',
+            \ ' 01 { InheritWaveform t.pin.Ann; } } }'],
+            \ [[1, intro, 'Statement'], [2, 'X', 'Name'], [3, 'Ann;', 'WaveformChar']])
+      call s:Example(['Waveforms { pin {', ' InheritWaveform t.pin.LH;' . gap
+            \ . '/* c */ ' . intro . ' {* desc *} InheritWaveform', ' t.pin.X;',
+            \ ' 01 /* a */' . gap . '{ ' . intro . ' {* a *} InheritWaveform',
+            \ ' t.pin.HL;' . gap . '/* b */ InheritWaveform', ' wft.shape.LH; } } }'],
+            \ [[2, 'X', 'Name'], [4, 'HL', 'WaveformChar'], [5, 'LH', 'WaveformChar']])
+    endfor
+    call s:Example(['Waveforms { pin {', ' 01' . gap . "{ '1ns' D/U; } HL {",
+          \ " '2ns' H/L; } } }", 'Stop;'], [[2, '2ns', 'Unit'], [2, 'L', 'Event'], [3, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' 01' . repeat(' ', 31) . "{ '1ns' D/U; } LH {",
+          \ " '2ns' H/L; }", gap . '01 {', " '3ns' D/U; } } }", 'Stop;'],
+          \ [[2, 'H', 'Event'], [4, 'U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin {', ' 01', gap . '{ InheritWaveform t.pin.', ' LH;',
+          \ ' InheritWaveform t.pin.01;' . gap . 'Ann {* a *} Ann {* b *} InheritWaveform t.pin.',
+          \ ' HL; } } }'], [[3, 'LH', 'WaveformChar'], [5, 'HL', 'WaveformChar']])
+    call s:Example(['Waveforms { pin { 01 {', ' InheritWaveform "abc', 'def".' . gap . '"xyz',
+          \ 'zzz".LH;', "edge: '1ns' D/U; } } }", 'Stop;'],
+          \ [[2, 'def', 'String'], [3, 'zzz', 'String'], [3, 'LH', 'WaveformChar'],
+          \  [4, 'edge', 'Label'], [4, 'U', 'Event'], [5, 'Stop', 'Statement']])
+    call s:Example(['Waveforms { pin { 01 {', ' InheritWaveform ".foo' . gap . '".',
+          \ ' LH;', " '1ns' D/U; } } }", 'Stop;', 'Signals { "a" In; }'],
+          \ [[2, 'LH', 'WaveformChar'], [4, 'Stop', 'Statement'], [5, 'Signals', 'Block']])
+    call s:Example(['Waveforms { pin {', ' 01' . gap . '{ InheritWaveform t.pin.',
+          \ ' LH;' . gap . 'InheritWaveform "first', ' part".01; /* split',
+          \ ' */ InheritWaveform wft.shape.X;', " '1ns' L/H; } } }"],
+          \ [[2, 'LH', 'WaveformChar'], [3, 'part', 'String'], [3, '01', 'WaveformChar'],
+          \  [4, 'InheritWaveform', 'Property'], [4, 'X', 'WaveformChar'], [5, 'H', 'Event']])
+    " The first operand after a batch can depend on a hidden keyword.
+    call s:Example(['Waveforms { pin { 01 {'] + repeat([' InheritWaveform wft.shape.LH;'], 32)
+          \ + [gap . 'InheritWaveform', ' t.shape.01;']
+          \ + repeat([" '1ns' D" . gap . '/', ' s[0];'], 33)
+          \ + repeat([" '2ns' " . gap . '\r2', ' E[#]; // }'], 33) + [' } } }', 'Stop;'],
+          \ [[34, '01', 'WaveformChar'], [98, 's', 'Event'], [100, 's', 'Event'],
+          \  [164, 'E', 'Name'], [166, 'E', 'Name'], [166, '#', 'Substitution'],
+          \  [166, '}', 'LineComment'], [168, 'Stop', 'Statement']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Timing event lists and repeated subwaveform names can wrap past synmaxcol.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
