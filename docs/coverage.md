@@ -17,12 +17,18 @@ ATPG behavior.
 | Comments, names and annotations | 1999 §§6.5, 6.8, 13 pp. 58–59, 74 and 2023 §§6.6, 6.9, 13 pp. 65–66, 81 | Protected quoted braces and split comments. Checked Ann and the [Tessent ANN extension](#tool-forms) around block boundaries. |
 | Following declarations | 1999 §§11–12 pp. 73–74 and 2023 §§11–12 pp. 79–81 | Restored UserKeywords and UserFunctions after hidden closing braces. Also checked the extension examples IddqTestPoint and Environment as surrounding editor context. |
 
-Each editor compared 3,752 cases per edition with unlimited highlighting
-at 475c026. At a column limit of 48 the baseline differed on 1,246
+Each editor compared 5,152 cases per edition with unlimited highlighting
+at 475c026. At a column limit of 48 the baseline differed on 2,057
 cases. The revised rules matched the reference at 48 and unlimited.
 The cases varied padding, quoted segments, comments, annotations,
 sibling blocks and the next statement. The comparison covers visible
 token starts in the first 48 bytes of the ASCII fixtures.
+
+Independent review prompted 1,400 of these cases. They cover up to
+three opening braces on one line, successive Selector choices and a
+comment or annotation before the next declaration. Both editors also
+passed the 115 and 125 reserved-word checks and 38 checks per edition
+on the [Siemens examples](#examples-from-the-local-guides).
 
 At limits 0, 48 and 3000 both editors passed 96 combinations of Ann
 and ANN with all 12 Tessent pragma kinds per edition and limit.
@@ -40,24 +46,24 @@ the brace and a limit of 48. Other Spec cases use 3000.
 
 | Workload | 475c026 | Updated |
 |---|---:|---:|
-| Simple assignments | 21.14 | 21.12 |
-| Selector entries | 22.16 | 22.89 |
-| Inline limit blocks | 53.06 | 53.94 |
-| Wrapped limit blocks | 105.47 | 23.88 |
-| Wrapped blocks with hidden openers | 166.64 | 33.78 |
-| 40 scan calls | 37.31 | 36.42 |
-| 20,000 vectors | 153.22 | 155.38 |
-| 20,000 wrapped vectors | 246.53 | 253.50 |
-| 3,000 waveform rows | 29.55 | 30.72 |
-| 100 jumps | 26.72 | 27.63 |
+| Simple assignments | 10.78 | 12.23 |
+| Selector entries | 13.15 | 12.17 |
+| Inline limit blocks | 31.42 | 31.83 |
+| Wrapped limit blocks | 53.94 | 13.31 |
+| Wrapped blocks with hidden openers | 87.23 | 20.35 |
+| 40 scan calls | 18.08 | 17.42 |
+| 20,000 vectors | 80.07 | 84.54 |
+| 20,000 wrapped vectors | 132.39 | 136.71 |
+| 3,000 waveform rows | 15.25 | 15.95 |
+| 100 jumps | 13.20 | 13.49 |
 
-Median wall time for the combined run went from 1.13 to 1.06 seconds
-and peak RSS from 16,896 to 16,916 KiB. Several ordinary cases were
-up to 4% slower. The main savings were on wrapped limits. The matcher
-adds no file reads and leaves the 1,024-line synchronization window
-unchanged. It uses local evidence to recover omitted context. Arbitrary
-user statements and headers split across several hidden lines remain
-ambiguous.
+Median wall time for the combined run went from 0.60 to 0.58 seconds
+and peak RSS from 16,920 to 16,940 KiB. Simple assignments took about
+14% longer and vectors took about 6% longer. The main savings were on
+wrapped limits. The matcher adds no file reads and leaves the 1,024-line
+synchronization window unchanged. It uses local evidence to recover
+omitted context. Arbitrary user statements and headers split across
+several hidden lines remain ambiguous.
 
 ## Waveform inheritance and wrapped clauses against 3673424
 

@@ -378,11 +378,19 @@ let s:specEnd = s:declarationEnd
 if &l:synmaxcol
   " Enter at the first space before a hidden brace. If even the end of
   " the name was hidden, recover on the first body line instead.
-  let s:gapOpen = '~\%#=1\s\@1<!\ze\s*\%>' . &l:synmaxcol . 'c{\*\@!~'
-  let s:open = '~\%#=1^\%(^\%(.*\%>' . (&l:synmaxcol - 1) . 'c\S\s*{\*\@!\)\@='
-        \ . s:padding . '\%(\%(Spec\|Selector\|Category\|Variable\)\>' . s:padding . '\)\='
-        \ . '\%(' . s:destination . '\)\=\%>' . &l:synmaxcol . 'c{' . s:between
-        \ . '\%(' . s:rowName . s:choice . '\s*;\s*\)\=\%(//.*\)\=\n\)\@<=~'
+  let s:prefix = '~\%#=1^\%(^\%(.*\%>' . (&l:synmaxcol - 1) . 'c\S\s*{\*\@!\)\@=' . s:padding
+        \ . '\%(\%(Spec\|Category\|Variable\)\>\s*\%(' . s:rowSegment . '\s*\)\=\%<'
+        \ . (&l:synmaxcol + 1) . 'c{\s*\)\{0,2}'
+        \ . '\%(\%(Spec\|Selector\|Category\|Variable\)\>' . s:padding . '\)\=\%(' . s:destination . '\)\='
+  let s:section = '\%(\%(Category\|Variable\)\>\s*\)\=' . s:rowSegment . '\s*{\*\@!\s*'
+  let s:tail = '\%(//.*\)\=\n\)\@<=~'
+  " Recover stacked openers together, never both in the gap and on the next line.
+  let s:gapOpen = '~\%#=1\s\@1<!\ze\s*\%>' . &l:synmaxcol . 'c{\*\@!'
+        \ . '\%(' . s:between . s:section . '\)\@!~'
+  let s:prefix .= '\%>' . &l:synmaxcol . 'c{' . s:between
+  let s:open = s:prefix
+        \ . '\%(' . s:section . '\)\{0,2}'
+        \ . s:RepeatBatches(s:rowName . s:choice . '\s*;\s*') . s:tail
   let s:specHead = ' end=' . s:gapOpen . ' end=' . s:open
   let s:specStart = ' start=' . s:gapOpen . ' start=' . s:open
   unlet s:gapOpen s:open
@@ -390,8 +398,10 @@ if &l:synmaxcol
   let s:specEnd .= ' end=/\ze\<\%(UserKeywords\|UserFunctions\)\>/'
   " A hidden } may close just a limit or a category. Keep the next
   " section and split Selector choices inside the specification.
-  let s:specEnd .= ' end=~\%#=1^\ze\s*\%(\%(Category\|Variable\)\>\|' . s:choice . '\)\@!'
+  let s:next = '\ze\s*\%(\%(Category\|Variable\)\>\|' . s:choice . '\)\@!'
         \ . '\h\w*\>\s*\%(;\|' . s:rowName . '{\*\@!\)~'
+  let s:specEnd .= ' end=~\%#=1^' . s:next . ' end=~\%#=1\*[/}]\zs' . s:next . 'lc=2'
+  unlet s:next
 endif
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
       \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:specHead . s:execEnd . s:declarationEnd
@@ -411,8 +421,18 @@ let s:wrapped = s:rowName . '{' . s:break . '\%(' . s:limit . s:break . '\)\{1,3
 call s:BatchRows('stilSpec', '\%(' . s:line . '\|' . s:wrapped . '\)', '@stilSpecTokens,stilRoutineBrace')
 unlet s:line s:limits s:limit s:value s:break s:wrapped s:choice
 " Give the hidden opener priority over a batch on the first body line.
-execute 'syntax region stilSpecBody contained transparent' . s:specStart
-      \ . ' matchgroup=stilDelimiter start=/{/ end=/}/' . s:specEnd . ' contains=@stilSpecTokens,stilSpecRows,stilSpecBody'
+let s:body = 'syntax region stilSpecBody contained transparent'
+let s:end = ' end=/}/' . s:specEnd . ' contains=@stilSpecTokens,stilSpecRows,stilSpecBody'
+execute s:body . s:specStart . ' matchgroup=stilDelimiter start=/{/' . s:end
+if &l:synmaxcol
+  " Each extra opener needs its own region at the first visible column.
+  for s:depth in [1, 2]
+    execute s:body . ' start=' . s:prefix . '\%(' . s:section . '\)\{' . s:depth . ',2}'
+          \ . s:tail . ' matchgroup=stilDelimiter' . s:end
+  endfor
+  unlet s:depth s:prefix s:section s:tail
+endif
+unlet s:body s:end
 unlet s:execEnd s:specHead s:specStart s:specEnd
 " A procedure or macro name may be spelled like any vendor statement.
 execute 'syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/'

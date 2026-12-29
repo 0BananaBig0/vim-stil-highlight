@@ -1202,7 +1202,7 @@ for g:stil_version in [1999, 2023]
     let &l:synmaxcol = limit
     setlocal syntax=stil
     let gap = repeat(' ', 60)
-    call s:Example(['Selector mode' . gap . '{', ' Fixed Max;', ' ScanEnable Typ;', '}',
+    call s:Example(['Selector mode' . gap . '{ ANN {* note *}', ' Fixed Max;', ' ScanEnable Typ;', '}',
           \ 'PatternExec main { Selector mode; Category slow;', ' Timing t; }'],
           \ [[0, 'mode', 'Name'], [1, 'Max', 'Property'], [2, 'ScanEnable', 'Name'],
           \  [2, 'Typ', 'Property'], [3, '}', 'Delimiter'], [4, 'mode', 'Name'],
@@ -1238,6 +1238,20 @@ for g:stil_version in [1999, 2023]
           \ ' Variable w {', " fast = '2ns';" . gap . '} }', 'Environment context { }'],
           \ [[2, 'Variable', 'Property'], [2, '{', 'Delimiter'], [3, '2ns', 'Unit'],
           \ [4, 'Environment', 'Block']])
+    for section in ['Category slow', 'Variable v']
+      call s:Example(['Spec "long' . gap . 'name" { ' . section . ' {',
+            \ " ScanEnable = '1ns';", '}', '}', 'UserKeywords aux;'],
+            \ [[1, 'ScanEnable', 'Name'], [1, '=', 'Operator'], [1, '1ns', 'Unit'],
+            \ [2, '}', 'Delimiter'], [3, '}', 'Delimiter'], [4, 'UserKeywords', 'Include']])
+    endfor
+    call s:Example(['Selector "long' . gap . 'name" { Fixed Min; ScanEnable Max;',
+          \ ' delay Typ;', '}', 'Selector mode {', ' delay Meas;' . gap . '}',
+          \ 'Ann {*note*} Environment context { }'], [[1, 'Typ', 'Property'],
+          \ [2, '}', 'Delimiter'], [5, 'note', 'Annotation'], [5, 'Environment', 'Block']])
+    call s:Example(['Spec { Category slow {', " Fixed = '1ns';" . gap . '} }',
+          \ '/*x*/ PatternExec main {', ' Selector mode; Category slow;', ' Timing t; }'],
+          \ [[2, '/*', 'BlockComment'], [2, 'PatternExec', 'Block'],
+          \ [3, 'Selector', 'Block'], [4, 'Timing', 'Block']])
   endfor
 endfor
 let &l:synmaxcol = saved_limit
