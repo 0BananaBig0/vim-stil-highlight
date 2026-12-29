@@ -22,7 +22,6 @@ syntax keyword stilProperty Title Date Source Base Alignment DataBitCount
 syntax keyword stilProperty Period TimeUnit containedin=stilClockList nextgroup=stilExpression skipwhite skipnl skipempty
 syntax keyword stilProperty ScanIn ScanOut InheritWaveformTable
       \ nextgroup=@stilReference skipwhite skipnl skipempty
-syntax keyword stilProperty Duration containedin=stilSubwaves nextgroup=stilExpression skipwhite skipnl skipempty
 syntax cluster stilSpecContexts contains=stilSpecBody,stilSpecFields
 syntax keyword stilProperty Meas Min Typ Max containedin=stilExpression,stilWaveTime,stilQualifier,@stilSpecContexts
 syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl skipempty
@@ -60,6 +59,9 @@ endif
 " Skip stateless tokens during off-screen replay. The backtracking engine
 " handles repeated names and numbers cheaply on dense assignment rows.
 syntax match stilName display /\%#=1\<[A-Za-z_]\w*\>/
+" Duration is a timing field but absent from both reserved-word tables.
+" A keyword would outrank the later label match in Duration: Duration '1ns'.
+syntax match stilProperty display /\<Duration\>/ containedin=stilSubwaves,stilSubwaveFields
 syntax match stilDelimiter display /[][.,]/
       \ containedin=@stilVectorBodies,stilCallTarget,stilGroupBody,
       \stilWaveInherit,stilCharInherit,stilCell
@@ -899,8 +901,9 @@ execute 'syntax region stilCharInherit contained transparent matchgroup=stilProp
       \ . s:eventEnd . ' contains=stilName,stilString,stilNumber,stilOperator,stilInheritedChar,@stilTrivia'
 execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\+\ze'
       \ . s:gap . ';# contains=stilWaveformChar'
+syntax cluster stilSubwaveItems contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia
 execute 'syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:subwaveEnd . ' contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia'
+      \ . s:subwaveEnd . ' contains=@stilSubwaveItems,stilSubwaveRows'
 " SubWaveforms defines event sequences. Only Waveforms can invoke them.
 execute 'syntax region stilSubwaveEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:subwaveEnd . ' contains=@stilNames,stilExpression,stilEvent,stilLabel'
@@ -918,6 +921,10 @@ call s:BatchRows('stilWave', '\%(.*/[*/]\)\@!' . s:times, '@stilWaveItems')
 let s:plain = '\%([^{}"''/]*\)\@>'
 let s:token = '\%(' . s:expression . '\|"[^"]*"\|' . s:inlineNote . '\|' . s:comment . '\|/[*/]\@!\)'
 let s:body = s:plain . s:RepeatBatches(s:token . s:plain)
+" Keep a complete definition local even if its closing brace is off screen.
+let s:definition = s:rowName . ':\s*Duration\s*' . s:expression . '{\*\@!' . s:body . '}\s*'
+call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
+unlet s:definition
 let s:chars = '[a-zA-Z0-9]\+\s*{\*\@!\%(\%([^}]*/[*/]\)\@!' . s:times . '}\|' . s:body . '}\)\@>\s*'
 let s:blocks = '\%(' . s:chars . '\)\{1,32}'
 call s:BatchRows('stilChar', s:blocks, '@stilCharItems')

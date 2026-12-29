@@ -1001,6 +1001,15 @@ for g:stil_version in [1999, 2023]
           \  [33, 'Supply', 'Type'], [33, 'Pseudo', 'Type'], [34, 'split', 'Name'],
           \  [35, 'DefaultState', 'Property'], [35, 'U;', 'Event'], [36, 'IfNeed', 'Include'],
           \  [37, 'Out', 'Type'], [39, 'Timing', 'Block']])
+    " A hidden closing brace must not absorb the next subwaveform.
+    call s:Example(['SubWaveforms {']
+          \ + repeat(["pulse: Duration '1ns' { '0ns' D/U;" . repeat(' ', 48) . '}'], 32)
+          \ + ["Duration: Duration '2ns' { '0ns' L; } // end",
+          \    "split: Duration '3ns' { /* }", " still inside */ '1ns' H;", '}', '}', 'Pattern run { Stop; }'],
+          \ [[1, 'pulse', 'Label'], [32, 'Duration', 'Property'], [32, 'U;', 'Event'],
+          \  [33, 'Duration:', 'Label'], [33, "Duration '", 'Property'], [33, '{', 'Delimiter'],
+          \  [33, 'L;', 'Event'], [33, 'end', 'LineComment'], [34, '{', 'Delimiter'],
+          \  [35, 'inside', 'BlockComment'], [35, 'H;', 'Event'], [37, '}', 'Delimiter'], [38, 'Pattern', 'Block']])
     " A complete nested block has its own closing brace in either edition.
     call s:Example(['Signals {', ' clk In {', " FreeRunningClock { Period '10ns'; OffState U; Gated; }",
           \ ' }', '}', 'Pattern run { Stop; }'],
@@ -1009,6 +1018,9 @@ for g:stil_version in [1999, 2023]
           \  [4, '}', 'Delimiter'], [5, 'Pattern', 'Block']])
     if g:stil_version == 2023
       setlocal syntax=stil
+      call s:Example(['Signals { clk In { FreeRunningClock {', " Period '10ns';" . repeat(' ', 48) . '}',
+            \ ' ScanClock /* field */', ' ; } }', 'Pattern run { Stop; }'],
+            \ [[2, 'ScanClock', 'Property'], [4, 'Pattern', 'Block']])
       call s:Example(['Signals { clk In { FreeRunningClock {', " Period '10ns';" . repeat(' ', 48) . '}',
             \ ' DefaultState D;', '} }', 'Timing { FreeRunningClock { clk {',
             \ " Period '10ns';" . repeat(' ', 48) . '} }', ' WaveformTable fast {', " Period '20ns'; } }"],
@@ -2233,10 +2245,41 @@ for g:stil_version in [1999, 2023]
         \  [6, 'CompareSubstitute', 'Data'], [6, 'Stop', 'Statement']])
 endfor
 
-" IEEE 1450-1999 Tables 9–12 and 2023 Tables 28–31, including both
-" CompareUnknown spellings. Check each side of an event separator.
+" Non-event entries shared by 1999 Table 1 and 2023 Table 19. These are
+" lexical fragments. Separate tests check C, ShiftMultiple, FreeRunningClock
+" and the 1999 CompareZ aliases in their own contexts.
 for g:stil_version in [1999, 2023]
   setlocal syntax=stil
+  for [role, fragment, words] in [
+        \ ['Block', '%s 1.0;', 'STIL'],
+        \ ['Block', '%s { }', 'Category Header History MacroDefs PatList Pattern PatternBurst PatternExec'
+        \ . ' Procedures ScanChain ScanStructures Selector SignalGroups Signals Spec SubWaveforms Timing Waveforms WaveformTable'],
+        \ ['Property', '%s ;', 'Alignment DataBitCount Date DefaultState InheritWaveform InheritWaveformTable'
+        \ . ' Max Meas Min Period ScanCells ScanIn ScanInversion ScanLength ScanMasterClock ScanOut ScanOutLength'
+        \ . ' ScanSlaveClock Source Termination TimeUnit Title Typ Variable'],
+        \ ['Property', '%s Hex 01;', 'Base'],
+        \ ['Statement', '%s { }', 'Ann BreakPoint Call Condition Goto IDDQTestPoint Macro Shift Start Stop Vector W'],
+        \ ['Constant', 'Base %s 01;', 'Dec Hex'],
+        \ ['Constant', '%s;', 'Infinite LSB MSB TerminateHigh TerminateLow TerminateOff TerminateUnknown'],
+        \ ['Include', '%s foo;', 'Include UserFunctions UserKeywords'],
+        \ ['Include', 'Include "file" %s Signals;', 'IfNeed'],
+        \ ['Type', 'Signals { io %s; }', 'In InOut Out Pseudo Supply'],
+        \ ['Repeat', '%s 2 { }', 'Loop MatchLoop']]
+    for word in split(words)
+      call s:Example([printf(fragment, word)], [[0, word, role]])
+    endfor
+  endfor
+
+  " 1999 Tables 3–4 and 2023 Tables 21–22. Include unscaled units.
+  for prefix in [''] + split('EPTGMkmunpfa', '\zs')
+    for unit in split('A Cel F H Hz m Ohm s W V')
+      let value = '1.2e-3' . prefix . unit
+      call s:Example(["Spec { Category cat { x = '" . value . "'; } }"], [[0, value, 'Unit']])
+    endfor
+  endfor
+
+  " 1999 Tables 9–12 and 2023 Tables 28–31, including both
+  " CompareUnknown spellings. Check each side of an event separator.
   for [code, event] in items({
         \ 'D': 'ForceDown', 'U': 'ForceUp', 'Z': 'ForceOff', 'P': 'ForcePrior',
         \ 'L': 'CompareLow', 'H': 'CompareHigh', 'X': 'CompareUnknown', 'x': 'CompareUnknown',
@@ -2708,9 +2751,13 @@ for g:stil_version in [1999, 2023]
   let names = g:stil_version == 1999 ? ['C', 'CompareOff', 'CompareOffWindow']
         \ : ['ScanClock', 'LeadingEdge', 'TrailingEdge', 'Gated', 'OffState',
         \    'FreeRunningClockStart', 'FreeRunningClockStop']
-  for name in names
+  for name in names + ['Duration']
     call s:Example([name . ': Stop;', name . ' /* label */', ': C { pin=H; }'],
           \ [[0, name, 'Label'], [1, name, 'Label'], [2, 'C', 'Statement'], [2, 'H', 'Data']])
+  endfor
+  for label in ['Duration', 'Duration.edge']
+    call s:Example(["SubWaveforms { " . label . ": Duration '1ns' { '0ns' D; } }"],
+          \ [[0, label, 'Label'], [0, "Duration '", 'Property'], [0, '1ns', 'Unit'], [0, 'D;', 'Event']])
   endfor
   call s:Example(["Waveforms { io { 01 { '0ns' CompareOff/CompareOffWindow; } } }"],
         \ [[0, 'CompareOff/', 'Event'], [0, 'CompareOffWindow', 'Event']])

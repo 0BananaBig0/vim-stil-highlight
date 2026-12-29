@@ -1,11 +1,48 @@
 # STIL highlighting coverage
 
-Each row describes representative lexical checks against the plugin at
-`973dc3e`. “Kept” means the example already received the expected color.
+The original tables use `973dc3e` as their baseline. Follow-up checks
+name their own revisions. “Kept” means the example already received the expected color.
 “Fixed” identifies a changed role or a previously unrecognized form.
 The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
+
+## Timing labels and vocabulary against acd5c65
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Reserved words and events | 1999 Tables 1, 9–12, pp. 56, 87–89 and 2023 Tables 19, 28–31, pp. 63, 96–98 | Both editors matched the expected roles at all 115 and 125 table entries respectively. Event tests also cover the spellings in the timing clauses. |
+| Units | 1999 Tables 3–4, pp. 62–63 and 2023 Tables 21–22, p. 69 | Check each of ten unit spellings with twelve prefixes and without a prefix in both editions. These checks exercise token recognition only. |
+| Labels and timing | 1999 §§6.3, 6.8, 18.1, 21.5, pp. 55–56, 59, 84–85, 103 and 2023 §§6.4, 6.9, 18.2, 21.6, pp. 62–63, 65–66, 92, 94, 111 | Both grammars use Duration but omit it from the reserved tables. In `Duration: Duration '1ns'` the colon selects a label and the second word remains a property. Also check a qualified label and a colon after a comment and newline. |
+| Subwaveform boundaries | Same timing clauses | Group up to 32 complete definitions during replay. A closing brace beyond column 48 no longer hides the next definition's property or brace. An open comment stays in the multiline rules. |
+| Signal attributes | 2023 §§14.2, 18.2, pp. 82, 92 | Check ScanClock followed by a comment and a semicolon on the next line after a hidden FreeRunningClock closer. |
+
+Separate probes passed 360 contextual checks in 1999 mode and 324 in
+2023 mode, including labels, references and Tessent name collisions.
+Both editors also passed all 12 Tessent pragma kind checks. With
+`synmaxcol=0`, displayed syntax groups agreed with batching disabled
+for every byte of a 311-line subwaveform fixture in each edition. It
+included divisions, quoted names, comments and Ann and ANN payloads.
+
+Vim 9.2 median milliseconds over nine alternating pairs, using the seven
+workloads below plus a SubWaveforms block with 3,000 copies of
+`pulse: Duration '1ns' { '0ns' D; }`. The latter replayed from the
+start and checked the property and event on the last definition.
+
+| Workload | acd5c65 | Updated |
+|---|---:|---:|
+| 3,000 subwaveform definitions | 188.84 | 16.06 |
+| 20,000 vectors | 69.42 | 70.60 |
+| 20,000 wrapped vectors | 111.52 | 110.49 |
+| 3,000 waveform rows | 11.72 | 11.30 |
+| 100 vector jumps | 10.87 | 11.25 |
+| 100 signal jumps | 10.58 | 10.64 |
+| 100 typed cell jumps | 9.11 | 8.50 |
+| 100 indexed cell jumps | 11.87 | 12.42 |
+
+Median wall time for all eight workloads fell from 0.49 to 0.31 seconds.
+Median peak RSS rose from 16,352 to 16,412 KiB. The large gain applies
+to repeated complete definitions. Other timings varied in both directions.
 
 ## Quoted records and clock references against 7c25fe7
 
