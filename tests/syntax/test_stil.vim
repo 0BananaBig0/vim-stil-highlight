@@ -1341,6 +1341,84 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Direct jumps into timing tables beyond the normal synchronization window.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    for [head, row, token, role, tail] in [
+          \ ['Waveforms {', " pin { 01 { '2ns' D/U; } }", '01', 'WaveformChar', ['}']],
+          \ ['Waveforms {', " chip.bus[-2] data { LH { '2ns' L/H; } } // data", 'LH', 'WaveformChar', ['}']],
+          \ ['Waveforms {', " 'a+b' { H { '2ns' H; } L { '3ns' L; } }", 'L {', 'WaveformChar', ['}']],
+          \ ['Waveforms {', " pin { 01 { '2ns' ForceDown/ForceUp; } }", '01', 'WaveformChar', ['}']],
+          \ ['Waveforms {', " pin { D { '2ns' pulse; } } /* pin */", 'D {', 'WaveformChar', ['}']],
+          \ ['Waveforms { pin {', " W { '2ns' ForceDown; } /* edge */", 'W', 'WaveformChar', ['}', '}']],
+          \ ['SubWaveforms {', " reset: Duration '4ns' { '2ns' V; } /* note */", 'Duration', 'Property', ['}']],
+          \ ['Waveforms { pin {', " LH { '2ns' L/H; }", 'LH', 'WaveformChar',
+          \  ['}', " next { 01 { '1ns' D/U; } }", '}']],
+          \ ['Waveforms { pin { 01 {', " '2ns' S[0];", 'S[', 'Name',
+          \  ['}', " LH { '3ns' L/H; }", '}', " next { 01 { '1ns' D/U; } }", '}']],
+          \ ['SubWaveforms { pulse: Duration ''9ns'' {', " '2ns' S[0];", 'S[', 'Event',
+          \  ['}', " tap: Duration '8ns' { '1ns' H; }", '}']],
+          \ ['Waveforms { pin { 01 {', " '1ns' \\r4 pulse[#]; '2ns' D/U;", '\r4', 'Flag',
+          \  ['}', " LH { '3ns' L/H; }", '}', " next { 01 { '1ns' D/U; } }", '}']],
+          \ ['SubWaveforms {', " pulse: Duration '4ns' { '2ns' S[0]; }", 'S[', 'Event', ['}']]]
+      enew!
+      call setline(1, [head] + repeat([row], 1200) + tail
+            \ + ['ANN {* TESSENT_PRAGMA variable x *}', 'V { pin=LH; } Stop;'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(1201, token, role)
+      call s:Check(1201, '2ns', 'Unit')
+      if role ==# 'Flag'
+        call s:Check(1201, '#', 'Substitution')
+        call s:Check(1203, 'LH', 'WaveformChar')
+      endif
+      if head =~# '^SubWaveforms' && len(tail) > 1
+        call s:Check(1203, 'tap', 'Label')
+      elseif len(tail) > 2
+        call s:Check(line('$') - 3, '01', 'WaveformChar')
+      endif
+      call s:Check(line('$') - 2, '}', 'Delimiter')
+      call s:Check(line('$') - 1, 'variable', 'PragmaKind')
+      call s:Check(line('$'), 'LH', 'Data')
+      call s:Check(line('$'), 'Stop', 'Statement')
+    endfor
+    for [head, row, token, role] in [['Pattern p {', " V { 'a+b'=LH; }", 'V', 'Statement'],
+          \ ['Pattern p {', " C { 'a+b' = LH; }", 'LH', 'Data'],
+          \ ['PatternBurst p {', " Termination { 'a+b' TerminateHigh; }", 'Termination', 'Property'],
+          \ ['SubWaveforms { pulse: Duration ''9ns'' {', " '1ns' S[0];", 'S[', 'Event']]
+      enew!
+      call setline(1, [head] + repeat([row], 40) + ['}'])
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      call s:Check(41, token, role)
+    endfor
+  endfor
+  " Text around an embedded table can include stray quotes. Comments
+  " can also separate a closing quote from the next direction.
+  for [head, tail, role] in [['Ann {*', [' text "', '*}'], 'Annotation'],
+        \ ['/*', [' text "', '*/'], 'BlockComment'],
+        \ ['Signals { "', ['" /* gap */ In; }'], 'String'],
+        \ ['Signals { "', ['" // gap', ' In; }'], 'String']]
+    enew!
+    call setline(1, [head] + repeat([" pin { 01 { '2ns' D/U; } }"], 20) + tail)
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(21, '01', role)
+  endfor
+  for [head, close, role] in [['Ann {*', '*}', 'Annotation'], ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
+        \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String'],
+        \ ['Header { Title "', '"; }', 'String'], ['ScanCells "', '";', 'String']]
+    for row in [" pin { 01 { '2ns' D/U; } }", " pulse: Duration '4ns' { '2ns' V; }",
+          \ " LH { '2ns' L/H; }", " '2ns' \\r4 pulse[#];"]
+      enew!
+      call setline(1, [head] + repeat([row], 20) + [close, 'V { a=H; }'])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(21, '2ns', role)
+      call s:Check(23, 'H;', 'Data')
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Cold jumps into serial scan data and inverted Tessent cell records.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

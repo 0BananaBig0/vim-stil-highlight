@@ -333,6 +333,26 @@ multiline comment or annotation. Keep the timed row pattern
 shared with Waveforms and the display rules separate. In a definition,
 `D/U[0]` selects an event and only Waveforms can invoke a subwaveform.
 
+On a direct jump, two complete pin mappings, Duration definitions,
+character blocks or timed repeats can identify the table. For ordinary
+timed events, check two to eight rows followed by the closing brace
+and another character block or Duration definition. A time followed
+by an event distinguishes a character block from a vector assignment
+or a Termination override. Vim can restore one region at a time.
+Start with the table and re-enter the mapping and events as needed
+at the start of the next row. This preserves the pin after the next
+closing brace.
+
+Before restarting, `s:SampleEnd` checks for an enclosing annotation,
+comment or quoted signal. Skip whole lines without an asterisk or
+double quote. Timing rows accept trailing block comments directly.
+An unmatched quote can end an embedded sample even when a comment
+precedes the signal direction. In that case let Vim look farther
+back for the enclosing string or annotation. Vector rows still
+check the following field or brace. The
+[measurements](../coverage.md#timing-tables-on-direct-jumps-against-93c062b)
+cover long tables and ordinary editing workloads.
+
 Both event lists accept a visible slash even when the previous event
 is beyond `synmaxcol`. In Waveforms, `stilEventLead` and `stilRepeatLead`
 start at the beginning of a line or after a delimiter. A one-byte

@@ -7,6 +7,70 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timing tables on direct jumps against 93c062b
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signal references and character lists | 1999 §§6.14–15, 18.1 pp. 63–64, 84–86 and 2023 §§6.15–16, 18.2 pp. 70–71, 92–95 | Restored numeric and alphabetic waveform characters in long tables. Checked quoted signal expressions, dotted pins, signed indices, optional waveform names and multiple character blocks. |
+| Duration and event definitions | 1999 §§18.1–2 pp. 84–88 and 2023 §§18.2–3 pp. 92–97 | Recovered the table around complete definitions. Checked labels, long and short event names, slashes and the closing braces. |
+| Subwaveform references | 1999 §18.1 p. 86 and 2023 §18.2 p. 95 | Fixed repeat flags and `[#]` substitutions. Checked the plugin's distinction between `S[0]` before another character block and the same spelling before another Duration definition. |
+| Termination overrides and cyclized assignments | 1999 §§17.1, 21.1 pp. 82, 100 and 2023 §§17.2, 21.2 pp. 90, 108 | Kept Termination, V and C in their statement contexts when the target is a quoted signal expression. |
+| Comments, names and annotations | 1999 §§6, 9, 13, 20 pp. 58–59, 71, 74, 98–99 and 2023 §§6, 9, 13, 20 pp. 65–66, 77–78, 81, 106–107 and [Tessent forms](#tool-forms) | Checked embedded samples in quoted signals, block comments, Ann and Tessent ANN. A following TESSENT_PRAGMA and the next vector keep their own colors. |
+
+Vim and terminal gVim compared direct jumps to the last of 1,200
+rows with `:syntax sync fromstart`. The comparison covered visible
+token starts through the following statement. Each editor ran 34
+layouts per edition at each of `synmaxcol` 0, 48 and 3000 with a
+256 KiB regex budget. All 204 layouts differed at 93c062b and
+all matched after the fix. Stress checks included 10,000 block
+comments or event separators and a 20,000-space gap. Both editors
+also passed the 115 and 125 reserved-word checks, the 38 Siemens
+examples per edition and the 12 documented Tessent pragma kinds.
+A further 144 checks in each editor covered quoted Header and
+ScanCells text, a comment between a closing quote and a direction,
+and a stray quote before the end of an annotation or comment.
+
+The [synchronization rules](syntax/stil.vim.md) need two complete
+rows of the same kind. Ordinary timed events can occur in either
+table. For those, the next definition must identify the table within
+two to eight rows. Sparse tables, mixed forms and split quotes
+can still require `:syntax sync fromstart` if the opening block is
+outside the 1,024-line window. These synthetic cases test token
+roles, including deliberate name collisions. They do not establish
+semantic acceptance by a tester.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The first eight workloads visit ten blocks of 1,200 rows each with
+a column limit of 48. The first five check the last row, where the
+baseline missed the target syntax group. Distant jumps visit the
+row 160 lines above the end. The final three workloads visit
+100 positions in 20,000 rows.
+
+| Workload | 93c062b | Updated |
+|---|---:|---:|
+| Pin mappings | 892.02 | 5.98 |
+| Indexed pin with waveform name | 1441.84 | 9.59 |
+| Duration definitions | 1205.74 | 8.62 |
+| Character blocks | 767.73 | 4.25 |
+| Repeated subwaveforms | 1170.62 | 7.23 |
+| Last scan row before a pin | 4.30 | 2.01 |
+| Distant event row | 716.09 | 775.00 |
+| Distant scan row | 150.07 | 167.78 |
+| 40 wrapped scan calls | 28.58 | 30.25 |
+| 20,000 vectors | 116.15 | 118.74 |
+| 20,000 wrapped vectors | 194.97 | 191.71 |
+| 3,000 waveform rows | 20.49 | 19.75 |
+| 100 vector jumps | 22.27 | 18.34 |
+| CT records | 29.79 | 33.24 |
+| Quoted pins | 37.64 | 40.50 |
+| Indexed cells | 54.27 | 57.75 |
+
+Median wall time fell from 7.06 to 1.68 seconds. Median peak RSS rose
+from 16,424 to 16,840 KiB. The largest gains came from jumps into
+complete timing rows. Distant event and scan jumps took an extra
+5.89 ms and 1.77 ms per jump respectively. These checks still have
+to look back for an opener when the next definition is out of reach.
+
 ## Wrapped scan values and cell records against 8096b9a
 
 | Rule | Evidence (printed pages) | Result |
