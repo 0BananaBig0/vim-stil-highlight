@@ -465,10 +465,17 @@ lines and allow up to 16 more lines of separators before the brace.
 
 In braced records, a cell and its type can occupy different lines.
 Batch complete lines even if the semicolon comes with the type. A cold
-jump needs stronger evidence. Require a second CT-prefixed record before
-restarting inside the list, and include type continuations when checking
-for a surrounding comment or annotation. A single pair of names can
-still end an ordinary IEEE list.
+jump needs stronger evidence. Look for two CT-prefixed records or
+two inverted records with quoted names. For ordinary quoted names
+with a type, require two to eight records and a scan field after
+the closing brace. A single pair of names can still end an ordinary
+IEEE list.
+
+Before restarting, check for the end of an enclosing annotation or
+block comment. Skip this check if the next 1,024 lines including
+the current line contain no asterisk. Otherwise commit one row at a
+time, including quoted records and type continuations. Keep a possible
+outer closing marker visible even inside an apparent line comment.
 
 `stilUserDecl` groups up to 16 declarations. Each must finish on its
 own line. The matcher reuses the name-list tokens so quotes and block
@@ -541,6 +548,17 @@ vector first and enter its inner data region on the next row. This
 keeps the next pin inside the vector after the inner brace closes.
 The [jump measurements](../coverage.md#multi-bit-data-on-direct-jumps-against-ccf6825)
 include the cost of looking for a continuation in ambiguous rows.
+
+For wrapped values without internal semicolons, look for a digit,
+`#`, `%` or a scan flag at the start of a row. Letters alone can
+be timed events or names. Check for a semicolon two to eight lines
+ahead before reading individual rows. A pin or offset before the
+closing brace identifies a regular assignment. A recognized pattern
+statement after the brace can also confirm it. Restart the vector
+and let `stilTail` handle the remaining value. A pin or offset just
+after the brace instead identifies a multi-bit block. Re-enter it
+on the next row using `stilMultiResume`. See the
+[scan jump tests and costs](../coverage.md#wrapped-scan-values-and-cell-records-against-8096b9a).
 
 For the Design 2005 raw-event extension, check the previous line
 for a hidden `\e` before matching any comments. Vim can evaluate

@@ -7,6 +7,63 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Wrapped scan values and cell records against 8096b9a
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| ScanCells lists and inversion | 1999 §§20.1–2 pp. 98–99 and 2023 §§20.2–3 pp. 106–107 | Preserved names in unbraced lists, including names that resemble waveform events. |
+| Braced records | [Tessent STIL_2005_SCAN and STARC examples](#scan-clock-lists-and-split-cell-names) | Fixed the type after inverted quoted cells and near a following scan field. Checked a type spelled like a statement as a collision test. |
+| Cyclized and multiple-bit data | 1999 §§21.1–2 pp. 100–101 and 2023 §§21.2–3 pp. 108–110 | Recovered wrapped values before a following pin. A brace before that pin closes an inner data block. |
+| Non-cyclized events | 1999 §21.3 p. 102 and 2023 §21.4 p. 110 | Kept LH and DU as events after a timed assignment. Checked offsets following wrapped data. |
+| Serial data, Call and Macro | 1999 §§21.4, 22.4–5 pp. 102, 105 and 2023 §§21.5, 22.4–5 pp. 110–111, 113 | Fixed jumps near the end of long arguments, including repeat flags and local base mappings. |
+| Comments, quoted names and annotations | 1999 §§6, 13 pp. 58–59, 74 and 2023 §§6, 13 pp. 65–66, 81 and [Tessent forms](#tool-forms) | Kept embedded examples inside their enclosing text. The previous check could lose Ann, ANN or a block comment after 16 quoted records. |
+
+Vim and terminal gVim each compared jumps into the last of 1,200
+rows with replay from the start of the buffer. Each edition at each
+of `synmaxcol` 0, 48 and 3000 covered six scan layouts and eight
+continuations. All 48 differed at 8096b9a and all 48 matched after
+the fix. Another 36 wrapped multi-bit layouts per setting matched.
+The checks used a 256 KiB regex budget. Both editors also exercised
+115 and 125 reserved words, 38 Siemens examples per edition, all 12
+documented pragma kinds and stress rows with 10,000 repeat flags.
+Review cases checked that another vector or scan chain before a
+closing marker leaves the example inside its enclosing text. Stress
+cases included 10,000 inline vectors or annotations on one line.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The first six workloads visit ten blocks of 1,200 rows at a column
+limit of 48. The baseline missed the expected role on the first four.
+The final three workloads each visit 100 positions in 20,000 rows.
+
+| Workload | 8096b9a | Updated |
+|---|---:|---:|
+| Last scan row before a pin | 95.90 | 4.83 |
+| Repeat flag before a timed pin | 134.46 | 5.60 |
+| Last scan row with 256 digits | 959.08 | 24.00 |
+| Last inverted typed cell | 336.88 | 4.25 |
+| Scan row 160 lines above the terminator | 99.38 | 129.99 |
+| Last multi-bit row with two values | 2.11 | 5.65 |
+| 40 wrapped scan calls | 22.21 | 21.28 |
+| 20,000 vectors | 91.73 | 99.28 |
+| 20,000 wrapped vectors | 151.42 | 148.17 |
+| 3,000 waveform rows | 16.87 | 17.63 |
+| 100 vector jumps | 15.88 | 16.04 |
+| CT records | 10.49 | 25.11 |
+| Quoted pins | 14.93 | 31.57 |
+| Indexed cells | 14.06 | 45.80 |
+
+Median wall time fell from 2.12 to 0.72 seconds and median peak RSS
+rose from 19,620 to 20,076 KiB. Checking for enclosing text across
+more quoted rows costs up to 0.32 ms extra per jump in these lists.
+Distant scan jumps also took longer. Both versions colored the
+uncorroborated digits 160 lines above the terminator as numbers.
+
+The [bounded checks](syntax/stil.vim.md) look for a semicolon two
+to eight lines ahead. Alphabetic rows, long comment gaps or two
+closing braces alone can leave the context ambiguous. Use
+`:syntax sync fromstart` when the opener is outside the 1,024-line
+window and the surrounding lines cannot establish the context.
+
 ## Comments in multi-bit vectors against bbd8586
 
 | Rule | Evidence (printed pages) | Result |
