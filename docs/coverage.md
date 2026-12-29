@@ -7,6 +7,64 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Spec and Selector boundaries against 475c026
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Either Spec ordering | 1999 §19.1 pp. 94–95 and 2023 §19.2 pp. 103–104 | Recovered opening braces beyond the column limit on a Spec, a Category or Variable section and a nested limit block. Preserved a following section and its assignments. |
+| Selector definition | 1999 §§19.1–2 pp. 94–96 and 2023 §§19.2–3 pp. 103–105 | Kept Fixed and ScanEnable as names and Min, Typ, Max and Meas as properties. Checked a split choice, a long quoted name and a selection on the header line. |
+| PatternExec reference | 1999 §16.1 p. 81 and 2023 §16.2 p. 88 | Kept the semicolon form separate from a definition. Checked the next Category and Timing. |
+| Comments, names and annotations | 1999 §§6.5, 6.8, 13 pp. 58–59, 74 and 2023 §§6.6, 6.9, 13 pp. 65–66, 81 | Protected quoted braces and split comments. Checked Ann and the [Tessent ANN extension](#tool-forms) around block boundaries. |
+| Following declarations | 1999 §§11–12 pp. 73–74 and 2023 §§11–12 pp. 79–81 | Restored UserKeywords and UserFunctions after hidden closing braces. Also checked the extension examples IddqTestPoint and Environment as surrounding editor context. |
+
+Each editor compared 5,152 cases per edition with unlimited highlighting
+at 475c026. At a column limit of 48 the baseline differed on 2,057
+cases. The revised rules matched the reference at 48 and unlimited.
+The cases varied padding, quoted segments, comments, annotations,
+sibling blocks and the next statement. The comparison covers visible
+token starts in the first 48 bytes of the ASCII fixtures.
+
+Independent review prompted 1,400 of these cases. They cover up to
+three opening braces on one line, successive Selector choices and a
+comment or annotation before the next declaration. Both editors also
+passed the 115 and 125 reserved-word checks and 38 checks per edition
+on the [Siemens examples](#examples-from-the-local-guides).
+
+At limits 0, 48 and 3000 both editors passed 96 combinations of Ann
+and ANN with all 12 Tessent pragma kinds per edition and limit.
+Another 71 checks per setting covered batches through 129 blocks.
+With a 256 KiB regex budget, tests included 10,000 dotted segments,
+10,000 comments, a 20,000-character name and a 20,000-space gap.
+These are editor checks. They cannot verify uniqueness of values,
+resolve a Selector or establish vendor acceptance.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The Spec and Selector cases replay 3,000 lines from the start to a
+following Stop. A wrapped block has one line each for the opener,
+Min, Typ, Max and the closer. The hidden case uses 60 spaces before
+the brace and a limit of 48. Other Spec cases use 3000.
+
+| Workload | 475c026 | Updated |
+|---|---:|---:|
+| Simple assignments | 10.78 | 12.23 |
+| Selector entries | 13.15 | 12.17 |
+| Inline limit blocks | 31.42 | 31.83 |
+| Wrapped limit blocks | 53.94 | 13.31 |
+| Wrapped blocks with hidden openers | 87.23 | 20.35 |
+| 40 scan calls | 18.08 | 17.42 |
+| 20,000 vectors | 80.07 | 84.54 |
+| 20,000 wrapped vectors | 132.39 | 136.71 |
+| 3,000 waveform rows | 15.25 | 15.95 |
+| 100 jumps | 13.20 | 13.49 |
+
+Median wall time for the combined run went from 0.60 to 0.58 seconds
+and peak RSS from 16,920 to 16,940 KiB. Simple assignments took about
+14% longer and vectors took about 6% longer. The main savings were on
+wrapped limits. The matcher adds no file reads and leaves the 1,024-line
+synchronization window unchanged. It uses local evidence to recover
+omitted context. Arbitrary user statements and headers split across
+several hidden lines remain ambiguous.
+
 ## Waveform inheritance and wrapped clauses against 3673424
 
 | Rule | Evidence (printed pages) | Result |

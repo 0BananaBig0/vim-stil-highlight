@@ -370,21 +370,70 @@ unlet s:block
 syntax cluster stilNames contains=stilString,stilName,stilNumber,stilDelimiter,@stilTrivia
 " Clause 19 permits either category or variable first. Vendor verbs such
 " as Fixed can be ordinary names at either level and in a Selector.
+let s:between = '\%(\s*\)\@>' . s:RepeatBatches('\%(' . s:comment . '\|A\%(nn\|NN\)\s*' . s:inlineNote . '\s*\)')
+let s:choice = '\<\%(Min\|Typ\|Max\|Meas\)\>'
+let s:specStart = ''
+let s:specHead = ''
+let s:specEnd = s:declarationEnd
+if &l:synmaxcol
+  " Enter at the first space before a hidden brace. If even the end of
+  " the name was hidden, recover on the first body line instead.
+  let s:prefix = '~\%#=1^\%(^\%(.*\%>' . (&l:synmaxcol - 1) . 'c\S\s*{\*\@!\)\@=' . s:padding
+        \ . '\%(\%(Spec\|Category\|Variable\)\>\s*\%(' . s:rowSegment . '\s*\)\=\%<'
+        \ . (&l:synmaxcol + 1) . 'c{\s*\)\{0,2}'
+        \ . '\%(\%(Spec\|Selector\|Category\|Variable\)\>' . s:padding . '\)\=\%(' . s:destination . '\)\='
+  let s:section = '\%(\%(Category\|Variable\)\>\s*\)\=' . s:rowSegment . '\s*{\*\@!\s*'
+  let s:tail = '\%(//.*\)\=\n\)\@<=~'
+  " Recover stacked openers together, never both in the gap and on the next line.
+  let s:gapOpen = '~\%#=1\s\@1<!\ze\s*\%>' . &l:synmaxcol . 'c{\*\@!'
+        \ . '\%(' . s:between . s:section . '\)\@!~'
+  let s:prefix .= '\%>' . &l:synmaxcol . 'c{' . s:between
+  let s:open = s:prefix
+        \ . '\%(' . s:section . '\)\{0,2}'
+        \ . s:RepeatBatches(s:rowName . s:choice . '\s*;\s*') . s:tail
+  let s:specHead = ' end=' . s:gapOpen . ' end=' . s:open
+  let s:specStart = ' start=' . s:gapOpen . ' start=' . s:open
+  unlet s:gapOpen s:open
+  " These declarations can follow any number of hidden closing braces.
+  let s:specEnd .= ' end=/\ze\<\%(UserKeywords\|UserFunctions\)\>/'
+  " A hidden } may close just a limit or a category. Keep the next
+  " section and split Selector choices inside the specification.
+  let s:next = '\ze\s*\%(\%(Category\|Variable\)\>\|' . s:choice . '\)\@!'
+        \ . '\h\w*\>\s*\%(;\|' . s:rowName . '{\*\@!\)~'
+  let s:specEnd .= ' end=~\%#=1^' . s:next . ' end=~\%#=1\*[/}]\zs' . s:next . 'lc=2'
+  unlet s:next
+endif
 execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
-      \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:execEnd . s:declarationEnd
+      \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:specHead . s:execEnd . s:declarationEnd
       \ . ' contains=@stilNames nextgroup=stilSpecBody'
-unlet s:execEnd
-syntax cluster stilSpecTokens contains=@stilNames,stilSpecBody,stilOperator,stilExpression
-execute 'syntax region stilSpecBody contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:declarationEnd . ' contains=@stilSpecTokens,stilSpecRows'
+syntax cluster stilSpecTokens contains=@stilNames,stilOperator,stilExpression
 syntax keyword stilBlock Category containedin=@stilSpecContexts nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Variable containedin=@stilSpecContexts
 let s:value = '''' . s:timeTerms . '''\s*;'
-let s:limits = '{\s*\%(\%(Min\|Typ\|Max\)\>\s*' . s:value . '\s*\)\{1,3}}'
+let s:limit = '\%(Min\|Typ\|Max\)\>\s*' . s:value
+let s:limits = '{\s*\%(' . s:limit . '\s*\)\{1,3}}'
 let s:line = '\%(' . s:rowName . '\%(=\s*' . s:value . '\|' . s:limits
-      \ . '\|\<\%(Min\|Typ\|Max\|Meas\)\s*;\)' . s:padding . '\)\{1,32}'
-call s:BatchRows('stilSpec', s:line, '@stilSpecTokens')
-unlet s:line s:limits s:value
+      \ . '\|' . s:choice . '\s*;\)' . s:padding . '\)\{1,32}'
+" Match one complete wrapped block or up to 32 inline entries per row.
+" Display its braces without opening a region that can outlive the row.
+let s:break = '\s*\%(\n\s*\)\='
+let s:wrapped = s:rowName . '{' . s:break . '\%(' . s:limit . s:break . '\)\{1,3}}\s*'
+call s:BatchRows('stilSpec', '\%(' . s:line . '\|' . s:wrapped . '\)', '@stilSpecTokens,stilRoutineBrace')
+unlet s:line s:limits s:limit s:value s:break s:wrapped s:choice
+" Give the hidden opener priority over a batch on the first body line.
+let s:body = 'syntax region stilSpecBody contained transparent'
+let s:end = ' end=/}/' . s:specEnd . ' contains=@stilSpecTokens,stilSpecRows,stilSpecBody'
+execute s:body . s:specStart . ' matchgroup=stilDelimiter start=/{/' . s:end
+if &l:synmaxcol
+  " Each extra opener needs its own region at the first visible column.
+  for s:depth in [1, 2]
+    execute s:body . ' start=' . s:prefix . '\%(' . s:section . '\)\{' . s:depth . ',2}'
+          \ . s:tail . ' matchgroup=stilDelimiter' . s:end
+  endfor
+  unlet s:depth s:prefix s:section s:tail
+endif
+unlet s:body s:end
+unlet s:execEnd s:specHead s:specStart s:specEnd
 " A procedure or macro name may be spelled like any vendor statement.
 execute 'syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/'
       \ . ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:declarationEnd . ' contains=@stilNames,stilRoutineList'
@@ -957,7 +1006,6 @@ endif
 " next clause so the 33rd can start a new batch at column one.
 syntax match stilInheritKey contained transparent /\<InheritWaveform\>/ contains=stilProperty
 let s:lead = '~\%#=1\%(^\|[;{}/]\zs\|\<'
-let s:between = '\%(\s*\)\@>' . s:RepeatBatches('\%(' . s:comment . '\|A\%(nn\|NN\)\s*' . s:inlineNote . '\s*\)')
 if &l:synmaxcol
   " A character list can hide both its brace and the first keyword.
   let s:lead .= '\|\%(^\|\>\|/\zs\)' . s:padding . '\%>' . &l:synmaxcol . 'c{\*\@!'

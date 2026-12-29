@@ -241,8 +241,26 @@ comment or annotation. More complex bodies use the regions. Keep `stilClockRow` 
 for these matches slowed replay even on plain vectors.
 
 `stilSpecBody` and `stilSpecFields` share the clause 19 token rules.
-The greedy match accepts up to 32 assignments, limit blocks or selections
-per line. Inside each expression, `s:timeTerms` consumes runs of plain
+When spaces put a single opening brace beyond `synmaxcol`, start the
+body at the gap. When the name reaches the limit or several blocks
+open together, check the previous line before matching the first row.
+Each additional hidden brace opens a separate region at column one,
+up to the three levels of Spec, section and limit block. Selector
+headers can carry runs of complete selections.
+
+A declaration, standalone statement or named block can end stale
+nesting. Start the search at column one or at a literal comment or
+annotation closer. Using `lc=2` includes the previous two bytes in
+the search and avoids testing every byte of a long gap for whitespace.
+Keep Category, Variable and all four Selector choices in scope.
+
+Each of the 32 rows in a greedy match holds up to 32 inline entries or
+one wrapped limit block. The latter can span five lines, with one break
+before each limit and the closing brace. Use `stilRoutineBrace` to color
+the braces independently on displayed lines. An incomplete match falls
+back to the nested regions.
+
+Inside each expression, `s:timeTerms` consumes runs of plain
 text separated by quoted names, block comments or division operators.
 It commits every 128 separators to bound regex stack use. A line comment
 stops the scan. Split assignments use the nested regions.
