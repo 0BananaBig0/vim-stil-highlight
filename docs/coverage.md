@@ -7,6 +7,46 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Quoted records and clock references against 7c25fe7
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments and annotations | 1999 §§6.5, 13, pp. 58, 74 and 2023 §§6.6, 13, pp. 65, 81 | On a jump, check for the end of protected text before treating quoted examples as declarations or scan data. Check a comment that closes immediately after the last record. |
+| Signal declarations and scan lists | 1999 §§14, 20, pp. 74–75, 97–99 and 2023 §§14, 20, pp. 81–82, 105–107 | Retain declaration and scan contexts in real lists longer than the synchronization window. Braced records with CT types and escaped indexed names come from extension fixtures. |
+| Clock references | 2023 §§6.4, 14.2, 15.2, 18.2, pp. 62–63, 82, 85, 92 | Require a semicolon to recover at the ScanClock attribute. An indexed or plain clock named ScanClock keeps the following clock inside the Timing list. This disambiguates a keyword omitted from Table 19. |
+| Subwaveform repeat | 1999 §§6.3, 18.1, pp. 55–56, 84–88 | Added a separate assertion for `\r2 CompareOff;` without an index. The repeat alone selects a name. |
+| Tessent annotations | Shell Reference Manual v2023.4, STIL_ANNOTATION_INTERVAL and the IJTAG variable fixture documented below | Check ANN and wrapped pragma options with braced values and quoted paths. Embedded code samples exercise editor recovery only. |
+
+Both editors passed the earlier 80 jump cases. In a second matrix, each
+edition went from 30 mismatches to zero in 45 comparisons with
+`:syntax sync fromstart`. The second matrix combined Ann, ANN and block
+comments with a quoted signal row, two CT rows or an indexed record and
+1, 3, 10, 32 or 128 intervening lines. The vocabulary and 12 pragma kind
+checks passed again. Clause 7 ordering and cross-reference resolution
+remain outside the editor checks.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs using the
+[handoff workloads](codex-handoff.md#benchmark-reference). Each process
+also made 100 jumps per list at rows `2 + (n * 7919) % 19999` for
+`n = 0..99` after an opener and 20,000 copies of the corresponding
+record row. Each lookup checked the enclosing syntax group at column 3.
+
+| Workload | 7c25fe7 | Updated |
+|---|---:|---:|
+| 20,000 vectors | 70.64 | 66.49 |
+| 20,000 wrapped vectors | 110.32 | 115.34 |
+| 3,000 waveform rows | 11.68 | 11.83 |
+| 100 vector jumps | 10.96 | 11.37 |
+| 100 signal jumps | 9.68 | 10.00 |
+| 100 typed cell jumps | 8.42 | 9.13 |
+| 100 indexed cell jumps | 11.04 | 11.98 |
+
+Median wall time rose from 0.29 to 0.31 seconds and peak RSS changed from
+16,580 to 16,516 KiB. The extra jump checks cost under 1 ms per 100 jumps
+in these samples. Sequential times varied in both directions. The guard
+looks ahead at most 15 more quoted rows to limit work in real scan lists.
+Longer examples or text containing nested code can still confuse recovery.
+
 ## Context checks against 3c26ac3
 
 | Rule | Evidence (printed pages) | Result |
