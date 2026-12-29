@@ -7,6 +7,58 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Annotations and Tessent pragmas against 5dcd870
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Annotation text and boundaries | IEEE 1450-1999 §13, printed p. 74 and 1450-2023 §13, printed p. 81 | Preserve ordinary text and TODO. Stop at the first `*}`, including after embedded asterisks. Keep the following vector separate. |
+| Consecutive records | 2023 §13.1, printed p. 81 | The replay batches of 64 single-line or 32 simple two-line records impose no record count limit. Checked positions on both sides of the boundaries. |
+| Marker, kind and options | [Tessent forms](#tool-forms) and [IJTAG variable examples](#nested-includes-and-consecutive-annotations) | Recover a hidden opener and marker after comments, pins or other annotations. Check Ann and uppercase ANN with all 12 documented kinds. |
+| Wrapped quoted values | Local Tessent compatibility fixtures | A quote at the column limit and later quote pairs determine whether the next option is text. A closing annotation delimiter still ends an unfinished value. |
+
+Vim and terminal-mode gVim gave the same results per edition. The
+comparison checks visible syntax roles at column limit 48 against
+unlimited highlighting. Mismatch counts are affected lines. Each
+layout includes the following statement.
+
+| Layouts | Cases | Before | Updated |
+|---|---:|---:|---:|
+| Offset of the opener, marker and arguments | 640 | 255 | 0 |
+| Quotes on continuation lines | 960 | 306 | 0 |
+| Pragma kinds after different prefixes | 1,620 | 1,409 | 0 |
+
+A separate comparison against 5dcd870 found identical visible roles on
+6,184 lines of complete records per edition at both 48 and unlimited
+columns. At `maxmempattern=256` KiB the checks included 16,000 quote
+pairs, 8,000 consecutive block comments and 4,000 earlier annotations
+on one line. The tests check highlighting only. A jump beyond Vim's
+synchronization window can still lose the surrounding annotation.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
+At limit 48, repeat each annotation row or pair, then check the last
+pragma kind or option and the following Stop with `:syntax sync fromstart`.
+The quoted example uses `variable "data * bus" -pin "dut.so"`. The
+two-line example breaks before `-pin`. The option rows repeat
+`-type read -pin "dut.so" -var_bits {0:4}` inside one annotation.
+Other workloads follow the [timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | 5dcd870 | Updated |
+|---|---:|---:|
+| 10,000 pattern annotations | 78.86 | 79.11 |
+| 10,000 variable pragmas | 58.49 | 43.76 |
+| 10,000 annotations with asterisks | 99.28 | 78.26 |
+| 10,000 quoted pragmas with asterisks | 225.52 | 40.17 |
+| 3,000 two-line pragmas | 152.34 | 96.08 |
+| 5,000 option rows | 34.04 | 18.00 |
+| 20,000 vectors | 70.45 | 69.36 |
+| 20,000 wrapped vectors | 111.89 | 115.97 |
+| 3,000 waveform rows | 12.02 | 11.54 |
+| 100 vector jumps | 11.98 | 11.65 |
+
+Median wall time for the combined workloads fell from 1.28 to 0.98
+seconds and median peak RSS from 17,500 to 16,828 KiB. The quoted
+pragma workload was 5.6× faster. Wrapped vectors took about 4 ms longer.
+
 ## Timed offsets against b462594
 
 | Rule | Evidence (printed pages) | Result |
