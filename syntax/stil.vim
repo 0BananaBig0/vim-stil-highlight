@@ -534,9 +534,18 @@ if &l:synmaxcol
   unlet s:fieldStart s:chunk s:part s:lead s:tail s:records s:operands
   unlet s:cells s:braced s:hidden s:openNote s:commentLine s:noteLine
 endif
+let s:listEnds = ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd
+if &l:synmaxcol
+  " A wrapped name may have only its closing quote on this row.
+  " A semicolon followed by // and an unmatched quote may itself be
+  " inside a complete quoted name. Require paired quotes in that tail.
+  let s:listEnds .= ' end=~\%#=1^\%(^\%([^"]*/[*/]\)\@![^"]*"' . s:RepeatBatches(s:items)
+        \ . '\%>' . &l:synmaxcol . 'c;' . s:padding
+        \ . '\%(//[^"]*' . s:RepeatBatches('"[^"]*"[^"]*') . '\)\=\n\)\@<=~'
+endif
+let s:listEnds .= ' contains=stilScanNameRows,stilInheritQuote,@stilNames'
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<' . s:user . '/'
-      \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
-      \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd . ' contains=stilScanNameRows,stilInheritQuote,@stilNames'
+      \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/' . s:listEnds
 let s:notes = '\%(A\%(nn\|NN\)\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 " Batch complete list lines. A braced list can contain many terminated
 " records, but a semicolon ends an IEEE list. Keep the sync rule stricter.
@@ -554,7 +563,7 @@ let s:decl = '\<' . s:user . s:RepeatBatches(s:items) . ';'
 execute 'syntax match stilUserDecl transparent keepend ~\%#=1' . s:decl
       \ . '\%(\s*\%(//.*\)\=\n\s*' . s:decl . '\)\{0,15}~ contains=stilUserFields'
 syntax match stilUserFields contained display transparent keepend /\%#=1.\+$/ contains=stilInclude,@stilNames,stilOperator
-unlet s:user s:decl s:items s:cellRow s:names s:field
+unlet s:decl s:cellRow s:names s:field
 
 " A jump may resume at a vector in an earlier procedure, losing the list
 " opener. A pattern statement inside the next block identifies a routine.
@@ -1281,14 +1290,25 @@ if &l:synmaxcol
   " Check the next token and 128 bytes of nearby text before testing
   " the first close and then reading the previous row. A vector may
   " retry the expression for every assignment on this line.
-  let s:resumeComment = '\%(\s*\%([".;/]\|IfNeed\>\|' . s:includeTypes . '\|$\)\)\@='
-        \ . '\%(\%(\*/.\{0,128}\*/\)\@132<!\)\@='
+  let s:firstClose = '\%(\%(\*/.\{0,128}\*/\)\@132<!\)\@='
         \ . '\%(\%(^\%(.\{-}\*/\)\@>\)\@<=\)\@='
-        \ . s:include . '/\*.*\n\%(.\{-}\*/\)\@>\)\@<=~lc=2'
+  let s:commentClose = '/\*.*\n\%(.\{-}\*/\)\@>\)\@<=~lc=2'
+  let s:quoteClose = '"[^"]*\n\)\@<=\)\@=[^"]*\%(\n[^"]*\)\{0,1024}"~'
+  let s:resumeComment = '\%(\s*\%([".;/]\|IfNeed\>\|' . s:includeTypes . '\|$\)\)\@='
+        \ . s:firstClose . s:include . s:commentClose
   let s:pairEnd .= ' end=~\%#=1\*/\ze' . s:resumeComment
   let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=')
         \ . ' start=~\%#=1\*/' . s:resumeComment
-        \ . ' matchgroup=stilString start=~\%#=1^\%(' . s:include . '"[^"]*\n\)\@<=\)\@=[^"]*\%(\n[^"]*\)\{0,1024}"~'
+        \ . ' matchgroup=stilString start=~\%#=1^\%(' . s:include . s:quoteClose
+  " Clauses 11 and 12. An IfNeed operand cannot start a declaration.
+  " Skip the statement scan when the row has no terminator.
+  let s:beforeUser = '\%(\%(.*[;}]\)\@=' . s:prior . '\|' . s:padding . '\)\@>'
+  let s:declaration = '\%(.*\<User' . s:hidden . '\)\@=' . s:wrappedEnd . s:beforeUser
+        \ . s:hidden . s:user . s:RepeatBatches(s:items)
+  let s:userStart = s:Resume('\%(^' . s:declaration . '\%(//.*\)\=\n\)\@<=')
+        \ . ' start=~\%#=1\*/' . s:firstClose . '\%(^' . s:declaration . s:commentClose
+        \ . ' matchgroup=stilString start=~\%#=1^\%(\%(^\%(.*"\)\@=' . s:declaration . s:quoteClose
+  unlet s:firstClose s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
   let s:assignmentStart = s:Resume(s:equal)
   " If a repeat, length or decimal expression wraps, the first token is
@@ -1390,6 +1410,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
+unlet s:user s:items
 unlet s:targetGap s:target s:destination s:expression s:gapOnLine
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
@@ -1714,6 +1735,12 @@ execute 'syntax region stilNestedInclude transparent' . s:includeStart . ' match
       \ . ' containedin=@stilStatementBodies,@stilCharacterBodies'
       \ . ' contains=stilString,stilDelimiter,stilInclude,stilBlock,stilLineComment,stilBlockComment'
 unlet s:includeStart s:includeEnd
+" Restore the list before a comment at column one can take priority.
+if &l:synmaxcol
+  execute 'syntax region stilNameList transparent' . s:userStart . s:listEnds
+  unlet s:userStart
+endif
+unlet s:listEnds
 " Multi-bit and timed continuations take priority over a single data row.
 if &l:synmaxcol
   execute 'syntax region stilMultiData contained transparent' . s:Resume(s:multi)

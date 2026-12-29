@@ -7,6 +7,47 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## User declarations against c880ed9
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| UserKeywords | 1999 §§11.1–2 p. 73 and 2023 §§11.2–3 p. 80 | Recover a list starting beyond the column limit. The syntax and examples spell the keyword UserKeywords. |
+| UserFunctions | 1999 §§12.1–2 p. 74 and 2023 §§12.2–3 pp. 80–81 | Keep declarations separate from calls in timing expressions. Checked repeated declarations and quoted segments. |
+| Comment and string boundaries | 1999 §§6.5–8 pp. 58–59 and 2023 §§6.6–9 pp. 65–66 | Preserve comments and strings at column one. Restore the next statement after a hidden closing quote and semicolon. A comment marker inside a quoted name can itself follow a semicolon. |
+| Extension names and statements | [Tessent forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE | Keep IddqTestPoint as a name within a declaration and a statement after it. Checked ANN, TESSENT_PRAGMA and shared scan clock lists. These combinations test highlighting only. |
+
+Vim and terminal gVim compared token starts at a column limit of 48
+with unlimited replay. For each edition, 504 layouts covered 14,532
+positions and 480 more moved the declaration across the limit at
+20 offsets. Stress cases included 10,000 quoted names, comments,
+annotations or preceding declarations with a 256 KiB regex budget.
+The [implementation notes](syntax/stil.vim.md) describe ambiguous
+quotes and comments. No symbol table tracks declared names or
+evaluates functions.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+The hidden declarations start after 56 spaces with a column limit of
+48. The second row ends with IddqTestPoint, which c880ed9 incorrectly
+colored as a statement.
+
+| Workload | c880ed9 | Updated |
+|---|---:|---:|
+| 2,000 complete declarations | 11.99 | 12.89 |
+| 2,000 visible two-line declarations | 76.18 | 86.64 |
+| 2,000 hidden two-line declarations | 152.99 | 222.75 |
+| 100 hidden lists with 256 quoted names each | 63.97 | 132.28 |
+| 100 hidden lists with 256 comments each | 151.85 | 202.46 |
+| 20,000 vectors | 92.24 | 95.45 |
+| 20,000 wrapped vectors | 155.13 | 162.58 |
+| 3,000 waveform rows | 17.78 | 17.14 |
+| 100 jumps in 20,000 vectors | 16.28 | 15.81 |
+
+Median wall time for the combined benchmark rose from 1.00 to
+1.21 seconds. Median peak memory was 16,732 and 16,616 KiB.
+In nine separate pairs, skipping unnecessary statement and quote
+searches reduced the corrected comment workload from 237.65 to
+201.56 ms and the quoted lists from 137.13 to 125.01 ms.
+
 ## Include continuations against a7e2383
 
 | Rule | Evidence (printed pages) | Result |
