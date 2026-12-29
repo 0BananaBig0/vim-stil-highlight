@@ -253,11 +253,30 @@ IfNeed clause after a closing quote. Ignore apparent terminators inside
 comments after Include, a dot or IfNeed. A line starting with a comment
 opener takes the comment interpretation even in an ambiguous path.
 
-After Ann or ANN, `stilAnnotationRun` greedily groups 2–16 complete
+After Ann or ANN, `stilAnnotationRun` greedily groups 2–64 complete
 records on successive lines. `stilAnnotationLine` applies the existing
 statement and pragma rules on display. The enclosing match stops at
 the last closing delimiter so a vector on the same line remains visible.
-Use the regular regions for embedded asterisks and multiline records.
+An atomic match stops at the first `*}` in each record, including those
+with other asterisks. For up to 32 consecutive two-line records without
+embedded asterisks, `stilWrappedRun` groups the headers and leaves each
+annotation region active. Avoid `keepend` on that outer match because
+it can keep a quoted value open through later records.
+
+If Vim sees a hidden `{*` without the marker that follows it,
+`stilPragmaTail` checks the preceding line for an unfinished opener.
+`stilPragmaHead` restores the kind when the marker ended that line.
+Ordinary annotations retain their own TODO and spelling rules.
+
+For a quoted option, `stilPragmaString` counts quotes from the last
+visible column. An even count leaves the quote state unchanged. An odd
+count starts or ends a value. If the marker or kind crosses the column
+limit, the next line can recover an open value from the marker line.
+Require the unfinished `{*` on that line or immediately above it so
+marker text inside a quoted value cannot restart the quote count.
+`stilOptionRows` batches up to 32 option lines that have at most 16
+complete quoted values each. Asterisks and open quotes leave the row
+to the regular rules.
 
 Termination, ScanCellType and braced ScanCells share
 the closing brace check. The braced list starts at the ScanCells keyword

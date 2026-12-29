@@ -108,14 +108,16 @@ let s:padding = '\%(\s*\)\@>' . s:comments
 " A list or vector terminator may be hidden beyond synmaxcol. Inspect
 " the preceding line, skipping quoted names, annotations and comments.
 let s:protected = '"[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/'
-function! s:HiddenTerminator(separator, context = '') abort
+function! s:HiddenTerminator(separator, context = '', limit = &l:synmaxcol) abort
   let chunk = '\%([^{"/' . a:separator . ']*\)\@>'
-  let part = '\%(' . s:protected . '\|/[*/]\@!'
-        \ . '\|\%<' . &l:synmaxcol . 'c' . a:separator . '\)'
+  " s:protected already consumes a plain { and a complete annotation.
+  " Do not step past an unclosed {* in search of a second opener.
+  let visible = a:separator ==# '{' ? '' : '\|\%<' . a:limit . 'c' . a:separator
+  let part = '\%(' . s:protected . '\|/[*/]\@!' . visible . '\)'
   let prefix = '\%(\s*\*/\)\=' . chunk . s:RepeatBatches(part . chunk)
   " A multiline annotation can end on this line without its opening {*.
-  let terminator = a:separator ==# '}' ? '\*\@<!}' : ';'
-  return '\%(^' . a:context . prefix . '\%>' . &l:synmaxcol . 'c' . terminator
+  let terminator = a:separator ==# '}' ? '\*\@<!}' : a:separator
+  return '\%(^' . a:context . prefix . '\%>' . a:limit . 'c' . terminator
 endfunction
 let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
 let s:semiEnd = ''
@@ -1103,7 +1105,7 @@ if &l:synmaxcol
         \ . '\%(' . s:boundedGap . s:notes . '\%([@'']\|' . s:pin . '\)\)\@!~'
   unlet s:prior s:priorOffset s:hiddenBrace s:closed s:statement s:part s:pin s:inner
 endif
-unlet s:inlineNote s:body s:entry s:gapToken
+unlet s:body s:entry s:gapToken
 syntax cluster stilVectorTokens contains=stilName,stilString,stilNumber,stilExpression,stilAssignment,
       \stilIntegerAssignment,stilMultiData,stilTimed,stilTail,@stilTrivia
 execute 'syntax region stilVector contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -1346,23 +1348,69 @@ if &l:synmaxcol
   unlet s:single s:timedOpen
 endif
 unlet s:dataRun s:separator s:blockEnd s:valueEnd
-syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
-syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
-      \ contains=stilPragma,stilPragmaOption,stilPragmaString
-" Tessent often emits several records per vector. Replay up to 16 complete
-" annotations together, leaving embedded asterisks and split text to the regions.
-syntax cluster stilAnnotations contains=stilAnnotation,stilAnnotationRun
-let s:annotation = '{\*[^*]*\*}'
-execute 'syntax match stilAnnotationRun contained transparent keepend ~\%#=1' . s:annotation
-      \ . '\%(\s*\n\s*A\%(nn\|NN\)\s*' . s:annotation . '\)\{1,15}~ contains=stilAnnotationLine'
+syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
+syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
+syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields
+let s:quoteStart = ''
+let s:quote = '/"/'
+if &l:synmaxcol
+  " Vim can find a hidden literal {* but miss the marker lookahead.
+  " Recover only in ordinary annotation text, after an unclosed opener.
+  let s:open = '~\%#=1^\%(' . s:HiddenTerminator('{', '\%(.*{\*\)\@=') . '\*\s*'
+  execute 'syntax region stilPragmaTail contained transparent keepend'
+        \ . ' start=' . s:open . 'TESSENT_PRAGMA\>.*\n\)\@<=\)\@=~'
+        \ . ' start=' . s:open . '\n\)\@<=\)\@=\ze\_s*TESSENT_PRAGMA\>~'
+        \ . ' end=/\*}/ contains=@stilPragmaFields,stilPragmaHead'
+  execute 'syntax match stilPragmaHead contained transparent ' . s:open . 'TESSENT_PRAGMA\s*\n\)\@<=\)\@=~'
+        \ . ' nextgroup=stilPragmaKind skipwhite skipnl skipempty'
+  unlet s:open
+  let s:edge = '\%#=1\%' . &l:synmaxcol . 'c'
+  " Count the last column with the hidden suffix. Complete pairs leave
+  " the current state unchanged. One extra quote starts or ends a value.
+  let s:run = '\%([^"]*\)\@>'
+  let s:pairs = s:run . s:RepeatBatches('"' . s:run . '"' . s:run)
+  let s:quote = '~\%#=1\%<' . &l:synmaxcol . 'c"~'
+  let s:toggle = '~' . s:edge . s:pairs . '\zs"' . s:run . '$~'
+  " Count from the marker after the unfinished opener. A second marker
+  " inside the quoted value cannot start the count again.
+  let s:marker = s:HiddenTerminator('{', '\%(.*{\*\)\@=', 0) . '\*\s*TESSENT_PRAGMA\>'
+  " On a separate marker line the normal quote rule suffices unless
+  " the marker or kind itself reaches the column limit.
+  let s:marker .= '\|^\%({\*\s*\n\)\@<=\s*TESSENT_PRAGMA\>\%(\s\+\h\w*\)\=\%>' . &l:synmaxcol . 'c\)'
+  let s:quoteStart = ' start=' . s:toggle . ' end=' . s:toggle
+        \ . ' start=~\%#=1^\%(' . s:marker . s:pairs
+        \ . '\%>' . (&l:synmaxcol - 1) . 'c"' . s:run . '\n\)\@<=~'
+  unlet s:edge s:pairs s:run s:toggle s:marker
+endif
+" Keep ordinary annotation regions active across two-line records so
+" a quoted option on the first line still protects the second.
+syntax cluster stilAnnotations contains=stilAnnotation,stilAnnotationRun,stilWrappedRun
+let s:wrapped = '{\*[^*]*\n[^*]*\*}'
+let s:nextNote = '\%(\s*\n\s*A\%(nn\|NN\)\s*'
+execute 'syntax match stilWrappedRun contained transparent ~\%#=1' . s:wrapped
+      \ . s:nextNote . s:wrapped . '\)\{1,31}~ contains=stilAnnHead,stilAnnotation'
+syntax match stilAnnHead contained display transparent /^\s*A\%(nn\|NN\)\>/ contains=stilStatement
+" Commit the first *} of each single-line record, including those with
+" asterisks in the text. Only displayed lines need their individual roles.
+execute 'syntax match stilAnnotationRun contained transparent keepend ~\%#=1' . s:inlineNote
+      \ . s:nextNote . s:inlineNote . '\)\{1,63}~ contains=stilAnnotationLine'
 syntax match stilAnnotationLine contained display transparent keepend /.\+$/ contains=stilStatement,stilAnnotation
-unlet s:annotation
-syntax region stilPragmaString contained transparent start=/"/ end=/"/ contains=NONE
+unlet s:inlineNote s:wrapped s:nextNote
+" Replay only complete option rows. An asterisk may end the annotation
+" and an unmatched quote changes the meaning of the following line.
+let s:run = '\%([^"*]*\)\@>'
+let s:optionRow = '-\h' . s:run . '\%("[^"*]*"' . s:run . '\)\{0,16}\%($\)\@='
+call s:BatchRows('stilOption', s:optionRow, 'stilPragma,stilPragmaOption,stilPragmaString')
+syntax cluster stilPragmaFields add=stilOptionRows
+unlet s:run s:optionRow
+syntax match stilPragmaOption contained display /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
+execute 'syntax region stilPragmaString contained transparent start=' . s:quote
+      \ . s:quoteStart . ' end=' . s:quote . ' contains=NONE'
+unlet s:quoteStart s:quote
 syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
       \ pattern_set vector_set icl_checksum boundary_scan boundary_scan_bit
       \ ssn_mapping procedure simulation_only
-syntax match stilPragmaOption contained display /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
 " A standalone code example can occur inside Ann, /* ... */ or a quoted

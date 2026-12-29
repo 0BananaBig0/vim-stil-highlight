@@ -248,9 +248,10 @@ hidden closing braces together on the previous line. Split closing braces
 or intervening comments can make the block boundary ambiguous.
 Waveforms can also end a preceding SubWaveforms definition.
 
-Vim groups up to 16 consecutive single-line Ann or ANN records during
-replay. Multiline annotations and text with embedded asterisks use the
-ordinary annotation rules. This optimization preserves pragma colors.
+Vim groups up to 64 single-line or 32 simple two-line Ann or ANN records
+during replay. An asterisk ends a record only before a closing brace.
+Inside a Tessent pragma Vim can group up to 32 complete option lines.
+Quoted option names retain annotation colors across line breaks.
 Vim can also group up to 16 complete UserKeywords or UserFunctions
 declarations on consecutive lines, including trailing line comments.
 Vim groups up to 16 consecutive Call and Macro statements with simple

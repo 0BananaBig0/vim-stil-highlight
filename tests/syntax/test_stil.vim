@@ -3179,7 +3179,73 @@ for g:stil_version in [1999, 2023]
     let &l:synmaxcol = limit
     setlocal syntax=stil
     " Tessent IJTAG symbolic variables can produce consecutive pragmas.
-    for batch in [15, 16, 17]
+    let gap = repeat(' ', 60)
+    " A marker inside ordinary annotation text does not start a pragma.
+    call s:Example(['Ann {* plain' . gap . 'ANN {* TESSENT_PRAGMA variable',
+          \ ' -pin text TODO *} Stop;'], [[1, '-pin', 'Annotation'],
+          \  [1, 'TODO', 'Todo'], [1, 'Stop', 'Statement']])
+    for head in ['Ann' . gap . '{*', 'ANN /* note */' . gap . '{*', gap . 'ANN {*',
+          \ 'Ann {* first' . gap . '*} ANN {*', 'ANN /* long' . gap . '*/ {*']
+      call s:Example(['V {', head, ' TESSENT_PRAGMA variable -pin "io" *}', ' clk=LH; } Stop;'],
+            \ [[2, 'TESSENT_PRAGMA', 'Pragma'], [2, 'variable', 'PragmaKind'],
+            \  [2, '-pin', 'PragmaOption'], [3, 'LH', 'Data'], [3, 'Stop', 'Statement']])
+      call s:Example([head . ' TESSENT_PRAGMA', ' procedure -type read *} Stop;',
+            \ head . ' ordinary', ' procedure -type read TODO *} Stop;'],
+            \ [[1, 'procedure', 'PragmaKind'], [1, '-type', 'PragmaOption'], [1, 'Stop', 'Statement'],
+            \  [3, 'procedure', 'Annotation'], [3, '-type', 'Annotation'], [3, 'TODO', 'Todo'],
+            \  [3, 'Stop', 'Statement']])
+    endfor
+    for head in ['Ann {* TESSENT_PRAGMA variable', 'ANN' . gap . '{* TESSENT_PRAGMA variable']
+      call s:Example([head . gap . '"first', ' -pin text" -type read *} Stop;',
+            \ head . ' "first' . gap . '"', ' -pin io *} Stop;'],
+            \ [[1, '-pin', 'Annotation'], [1, '-type', 'PragmaOption'], [1, 'Stop', 'Statement'],
+            \  [3, '-pin', 'PragmaOption'], [3, 'Stop', 'Statement']])
+    endfor
+    " A quote on the last visible column and several more beyond the
+    " limit can either end an option value or leave it open.
+    for prefix in ['', 'Ann {* TESSENT_PRAGMA procedure *} ', 'V { "TESSENT_PRAGMA"=LH; } ']
+      call s:Example([prefix . 'Ann {* TESSENT_PRAGMA variable -pin ' . gap
+            \ . '"foo TESSENT_PRAGMA bar"', ' -type read *} Stop;',
+            \ prefix . 'ANN {* TESSENT_PRAGMA variable "first',
+            \ ' a TESSENT_PRAGMA' . gap . '"', ' -pin io *} Stop;'],
+            \ [[1, '-type', 'PragmaOption'], [1, 'Stop', 'Statement'],
+            \  [3, 'TESSENT_PRAGMA', 'Annotation'], [4, '-pin', 'PragmaOption'],
+            \  [4, 'Stop', 'Statement']])
+    endfor
+    for pad in [30, 48, 60]
+      call s:Example(['Ann {*', repeat(' ', pad) . 'TESSENT_PRAGMA variable "first',
+            \ ' -pin text" -type read *} Stop;', 'Ann {* TESSENT_PRAGMA variable "first',
+            \ repeat(' ', pad) . 'TESSENT_PRAGMA text' . gap . '"', ' -pin io *} Stop;'],
+            \ [[2, '-pin', 'Annotation'], [2, '-type', 'PragmaOption'],
+            \  [5, '-pin', 'PragmaOption']])
+    endfor
+    for pad in [39, 40, 60]
+      let part = ' -type "' . repeat('x', pad)
+      call s:Example(['ANN {* TESSENT_PRAGMA variable', part . '" "more',
+            \ ' -pin text" -type read *} Stop;', 'Ann {* TESSENT_PRAGMA procedure "start',
+            \ repeat('x', pad + 12) . '" "next', ' -pin text" -type read *} Stop;'],
+            \ [[1, '-type', 'PragmaOption'], [2, '-pin', 'Annotation'], [2, '-type', 'PragmaOption'],
+            \  [5, '-pin', 'Annotation'], [5, '-type', 'PragmaOption'], [5, 'Stop', 'Statement']])
+    endfor
+    for batch in [31, 32, 33]
+      let rows = [' ANN {* TESSENT_PRAGMA variable "first', ' -pin text" -type read *}']
+      call s:Example(repeat(rows, batch) + ['Ann {* plain', ' TODO *} V { x=LH; } Stop;'],
+            \ [[2, 'ANN', 'Statement'], [2, 'variable', 'PragmaKind'],
+            \  [2 * batch - 1, '-pin', 'Annotation'], [2 * batch - 1, '-type', 'PragmaOption'],
+            \  [2 * batch, 'Ann', 'Statement'], [2 * batch + 1, 'TODO', 'Todo'],
+            \  [2 * batch + 1, 'LH', 'Data'], [2 * batch + 1, 'Stop', 'Statement']])
+    endfor
+    for batch in [15, 16, 17, 63, 64, 65]
+      call s:Example(['Ann {* TESSENT_PRAGMA variable x']
+            \ + repeat([' -type read -pin "dut -port so"'], batch)
+            \ + [' -type "two', ' -pin text" -var_bits {0} *} Stop;'],
+            \ [[1, '-type', 'PragmaOption'], [batch, '-pin', 'PragmaOption'],
+            \  [batch, '-port', 'Annotation'], [batch + 2, '-pin', 'Annotation'],
+            \  [batch + 2, '-var_bits', 'PragmaOption'], [batch + 2, 'Stop', 'Statement']])
+      call s:Example(repeat(['Ann {* TESSENT_PRAGMA variable "a * b" -pin x *}'], batch)
+            \ + ['ANN {* x ** y *} V { clk=LH; } Stop;'],
+            \ [[0, 'variable', 'PragmaKind'], [batch - 1, '-pin', 'PragmaOption'],
+            \  [batch, '**', 'Annotation'], [batch, 'LH', 'Data'], [batch, 'Stop', 'Statement']])
       let note = ' Ann {* TESSENT_PRAGMA variable status -type read -pin so *}'
       call s:Example(['Ann {* Pattern:0 Vector:124 TesterCycle:243 *}']
             \ + repeat([note], batch - 1)
