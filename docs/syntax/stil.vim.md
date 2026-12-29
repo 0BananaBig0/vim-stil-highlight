@@ -299,7 +299,14 @@ When the end of Base itself is hidden, `stilBaseLead` checks the start
 of the line or the text after a brace or semicolon. Check this position
 before scanning comments. A deferred lookbehind retried long prefixes.
 Define the rule after the comment rules so a leading comment can be
-part of the match. `stilBaseComment` and `stilBaseLine` keep comment
+part of the match. After a split comment, annotation or hidden
+semicolon, Vim may have skipped the entire prefix. `stilBaseTail`
+checks the preceding line for a hidden Base and its radix before
+scanning the continuation. The four-byte allowance also covers Base
+straddling the limit. This recovery needs the radix on the previous
+line and alphanumeric data at the start of the current line.
+
+`stilBaseComment` and `stilBaseLine` keep comment
 ends separate from the end of the mapping. Complete flat declarations
 with inline block comments can use the usual batches of up to 32 lines.
 For a block with only a mapping and optional Alignment,

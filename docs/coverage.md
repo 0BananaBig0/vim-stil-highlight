@@ -24,6 +24,14 @@ at 2fd6fb2. Both 48 and unlimited now agree with that reference on all
 2,880 layouts. A separate 846 cases per edition covered adjacent and
 split comments, annotations and blocks ending after Alignment.
 
+Independent review found a missed Base after a split comment,
+annotation or hidden semicolon on the previous line. Both editors
+passed another 1,320 layouts per edition after that fix, plus 240
+SignalVariable cases. For each edition and each limit of 0, 48 and
+3000, 192 annotation cases checked all 12 documented Tessent pragma
+kinds after mappings, with both Ann and ANN. A line comment containing
+a fake mapping must leave the next attribute alone.
+
 Each editor also checked 1,200 jumps within 768-line blocks at limits
 0, 48 and 3000. With a 256 KiB regex budget, separate stress cases used
 10,000 adjacent comments, 10,000 character pairs, a single overlong
@@ -40,27 +48,27 @@ The vector, waveform and jump inputs follow the
 
 | Workload | 2fd6fb2 | Updated |
 |---|---:|---:|
-| Base Hex, single-line signal | 8.99 | 9.73 |
-| Same with an inline block comment | 99.91 | 10.27 |
-| Base Hex, wrapped character list | 84.82 | 76.58 |
-| Base Dec, inline comment and Alignment on next line | 109.64 | 94.71 |
-| Base Dec, single-line group | 9.47 | 8.91 |
-| Hidden radix, characters on next line | 109.56 | 89.47 |
-| Hidden semicolon before a split comment | 112.75 | 143.94 |
-| 20,000 ordinary signals | 67.02 | 71.88 |
-| 20,000 ordinary groups | 61.89 | 63.34 |
-| One mapping with 1,000 adjacent comments, unlimited | 2.83 | 2.82 |
-| 40 wrapped scan calls | 17.35 | 17.95 |
-| 20,000 vectors | 75.22 | 74.65 |
-| 20,000 wrapped vectors | 124.41 | 123.23 |
-| 3,000 waveform rows | 12.52 | 12.53 |
-| 100 vector jumps | 12.62 | 13.14 |
+| Base Hex, single-line signal | 8.53 | 8.56 |
+| Same with an inline block comment | 93.39 | 9.09 |
+| Base Hex, wrapped character list | 76.90 | 68.96 |
+| Base Dec, inline comment and Alignment on next line | 100.53 | 86.19 |
+| Base Dec, single-line group | 8.29 | 8.62 |
+| Hidden radix, characters on next line | 99.41 | 82.67 |
+| Hidden semicolon before a split comment | 103.62 | 129.76 |
+| 20,000 ordinary signals | 61.31 | 62.70 |
+| 20,000 ordinary groups | 58.78 | 58.67 |
+| One mapping with 1,000 adjacent comments, unlimited | 2.51 | 2.57 |
+| 40 wrapped scan calls | 16.28 | 16.51 |
+| 20,000 vectors | 68.50 | 70.93 |
+| 20,000 wrapped vectors | 113.53 | 114.32 |
+| 3,000 waveform rows | 11.47 | 11.86 |
+| 100 vector jumps | 11.49 | 11.88 |
 
 Greedy batches of up to 32 complete declaration lines now accept
-inline block comments. Median combined wall time fell from 1.03 s
-to 0.92 s and median peak RSS from 18,840 to 17,988 KiB. The largest
+inline block comments. Median combined wall time fell from 0.95 s
+to 0.85 s and median peak RSS from 18,888 to 17,108 KiB. The largest
 gain was on single-line signals with comments. Recovery before a split
-comment took about 28% longer. Ordinary declarations and some other
+comment took about 25% longer. Ordinary signals and some other
 cases also took longer in this run.
 
 ## Clock fields and following declarations against 8d79d2b

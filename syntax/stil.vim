@@ -547,7 +547,7 @@ syntax keyword stilConstant contained containedin=stilIntegerFields Test
 syntax region stilSignalVariable contained transparent matchgroup=stilType start=/\<SignalVariable\>/
       \ matchgroup=NONE end=/;/ end=/\ze[{}]/ contains=@stilNames,stilOperator nextgroup=stilSignalFields
 syntax region stilSignalFields contained transparent matchgroup=stilDelimiter start=/{/ end=/}/
-      \ contains=@stilNames,stilBase,stilBaseLead,stilInitialData
+      \ contains=@stilNames,stilBase,stilBaseLead,stilBaseTail,stilInitialData
 syntax keyword stilProperty contained containedin=stilSignalFields Alignment
 syntax keyword stilConstant contained containedin=stilSignalFields MSB LSB
 syntax region stilInitialData contained transparent matchgroup=stilProperty start=/\<InitialValue\>/
@@ -1346,8 +1346,8 @@ syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=s
 " Start before the gap so a hidden radix still selects waveform characters.
 " Keep the terminator ahead of any following multiline comment or Ann.
 syntax keyword stilProperty Base containedin=stilSignalFields nextgroup=stilBaseMapping skipnl skipempty
-let s:base = s:boundedGap . '\%(Hex\|Dec\)\>' . s:boundedGap
-      \ . s:RepeatBatches('\%([A-Za-z0-9]\+\)\@>' . s:boundedGap) . ';'
+let s:characters = s:RepeatBatches('\%([A-Za-z0-9]\+\)\@>' . s:boundedGap) . ';'
+let s:base = s:boundedGap . '\%(Hex\|Dec\)\>' . s:boundedGap . s:characters
 let s:baseTokens = '~ contains=stilRadix,stilBaseComment,stilBaseLine'
 execute 'syntax match stilBaseMapping contained transparent keepend ~\%#=1' . s:base . s:baseTokens
 if &l:synmaxcol
@@ -1355,6 +1355,15 @@ if &l:synmaxcol
   " scanning the prefix and prefer this match over a standalone comment.
   execute 'syntax match stilBaseLead transparent keepend ~\%#=1\%(^\|[;{]\@1<=\)\@='
         \ . s:padding . '\<Base\>\%>' . &l:synmaxcol . 'c' . s:base . s:baseTokens . ',stilProperty'
+  " A preceding event or reference can skip whitespace past the start
+  " of Base. Recover the list only after a radix outside quoted text.
+  let s:prior = s:HiddenTerminator('B', '\%(.*\<Base\>\)\@=', max([0, &l:synmaxcol - len('Base')]))
+        \ . '\%(\<B\)\@1<=ase\>' . s:padding . '\%(Hex\|Dec\)\>' . s:padding
+        \ . '[ A-Za-z0-9\t]*\%(//.*\)\=\n\)\@<='
+  " Test the preceding line before following a long run of words.
+  execute 'syntax match stilBaseTail transparent keepend ~\%#=1^\%(\s*[A-Za-z0-9]\)\@='
+        \ . '\%(' . s:prior . '\)\@=\s*' . s:characters . '~ contains=stilWaveformChar,stilBaseComment,stilBaseLine'
+  unlet s:prior
 endif
 " A complete mapping with optional alignment needs no label or block searches.
 syntax cluster stilDeclarationTokens add=stilBaseAttributes
@@ -1362,7 +1371,7 @@ syntax cluster stilGroupTokens add=stilBaseAttributes
 execute 'syntax match stilBaseAttributes contained transparent keepend ~\%#=1{\s*Base\>'
       \ . s:base . '\_s*\%(Alignment\s\+\%(MSB\|LSB\)\s*;\s*\)\=}~'
       \ . ' contains=stilProperty,stilConstant,stilBaseLead'
-unlet s:base s:baseTokens
+unlet s:base s:baseTokens s:characters
 " Bound split comments separately so they cannot inherit the mapping's end.
 let s:baseComment = '\%(\s*/\*\_.\{-}\*/\)\@>'
 execute 'syntax match stilBaseComment contained transparent keepend ~\%#=1\%(\s\@1<!\)\@='

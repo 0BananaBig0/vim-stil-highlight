@@ -1217,6 +1217,16 @@ for g:stil_version in [1999, 2023]
               \ [[1, 'L', 'WaveformChar'], [1, 'ScanIn', 'Property']])
         call s:Example([head[:-2] . '/*' . gap . '; */Base ' . radix, ' L H; ScanIn; } }'],
               \ [[0, '/*', 'BlockComment'], [1, 'H', 'WaveformChar'], [1, 'ScanIn', 'Property']])
+        call s:Example([head . '/* split', ' */' . gap . 'Base ' . radix, ' LH; ScanOut; } }'],
+              \ [[1, '*/', 'BlockComment'], [2, 'LH', 'WaveformChar'], [2, 'ScanOut', 'Property']])
+        call s:Example([head . 'ScanIn' . gap . '; Base ' . radix, ' LH; ScanOut; } }'],
+              \ [[0, 'ScanIn', 'Property'], [1, 'LH', 'WaveformChar'], [1, 'ScanOut', 'Property']])
+        for prefix in ['Ann {* desc *}', 'ANN {* Pattern:0 *}', 'DefaultState U' . gap . ';']
+          call s:Example([head . prefix . gap . 'Base ' . radix, ' LH; ScanOut; } }'],
+                \ [[1, 'LH', 'WaveformChar'], [1, 'ScanOut', 'Property']])
+        endfor
+        call s:Example([head . 'ScanIn; //' . gap . '; Base ' . radix, ' ScanOut; } }'],
+              \ [[1, 'ScanOut', 'Property']])
         call s:Example([head . repeat(' ', 46 - len(head)) . 'Base ' . radix, ' L H; ScanIn; } }'],
               \ [[0, 'Base', 'Property'], [1, 'H', 'WaveformChar'], [1, 'ScanIn', 'Property']])
         call s:Example([head . 'Base ' . radix . ' L' . gap . '// ;', ' X; Alignment LSB; } }'],
