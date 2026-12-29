@@ -1195,6 +1195,55 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Timing event lists and repeated subwaveform names can wrap past synmaxcol.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    for [head, tail] in [['Waveforms { pin { 01 {', '} } }'],
+          \ ["SubWaveforms { pulse: Duration '5ns' {", '} }']]
+      call s:Example([head, " '1ns' " . gap . 'D', ' /s[0];',
+            \ " '2ns' D" . gap . '/ // next', ' /* index */ CompareSubstitute[1];',
+            \ " '3ns/2' D/U; // } /*", " '4ns' L/H;", tail, 'Stop;'],
+            \ [[2, '/', 'EventSlash'], [2, 's[', 'Event'], [4, 'index', 'BlockComment'],
+            \  [4, 'CompareSubstitute', 'Event'], [5, '/', 'Operator'],
+            \  [5, 'U', 'Event'], [5, '/*', 'LineComment'], [6, 'H', 'Event'], [8, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['Waveforms { pin { 01 {', " '1ns' D" . gap . '/', ' /* split', ' */ E[0];',
+          \ " '2ns' " . gap . '\r2', ' /* split', ' */ E; } } }'],
+          \ [[3, '*/', 'BlockComment'], [3, 'E', 'Event'], [6, 'E', 'Name']])
+    call s:Example(["Waveforms { pin { 01 { '1ns' D" . gap . '/ /* split', ' */ s[0];',
+          \ " '2ns' " . gap . '\r2 /* split', ' next', ' */ E; } } }'],
+          \ [[1, 's', 'Event'], [3, 'next', 'BlockComment'], [4, 'E', 'Name']])
+    call s:Example(['Waveforms { pin { 01 {', " '1ns +", " 2ns' D" . gap . '/', ' S[0];',
+          \ " '2ns +", " 2ns' " . gap . '\r2', ' E;', ' edge: ' . gap . "'5ns' D/", ' s[0];',
+          \ " '6ns' U;" . gap . "'7ns' " . '\r2', ' S;', ' /* split', ' */' . gap . "'8ns' D/",
+          \ ' E[0];', "'9ns'D" . gap . '/', ' s[1]; } } }'],
+          \ [[2, '2ns', 'Unit'], [3, 'S', 'Event'], [6, 'E', 'Name'], [7, 'edge', 'Label'],
+          \  [8, 's', 'Event'], [10, 'S', 'Name'], [13, 'E', 'Event'], [15, 's', 'Event']])
+    call s:Example(['Waveforms { pin { 01 {', " '1ns' " . gap . '\r3 /* count */',
+          \ ' S;', " '2ns' " . gap . '\r2 // name', ' CompareSubstitute;',
+          \ " '3ns' D" . gap . '/', ' s[0];', " '4ns' " . gap . '// \r3',
+          \ ' S;', " '5ns' " . gap . '/* / */', ' s[0];',
+          \ " '6ns' " . gap . '\r2', ' D; } } }'],
+          \ [[2, 'S', 'Name'], [4, 'CompareSubstitute', 'Name'], [6, 's', 'Event'],
+          \  [8, 'S', 'Event'], [10, 's', 'Name'], [12, 'D', g:stil_version == 1999 ? 'Name' : 'Event']])
+    " Replay past a quoted comment opener before displaying the event.
+    enew!
+    let &l:synmaxcol = limit
+    call setline(1, ['Waveforms { pin { 01 {', ' ''"x/*y"'' D' . gap . '/', ' s[0];', '} } }']
+          \ + repeat([''], 120) + ['Stop;'])
+    setlocal syntax=stil
+    syntax sync fromstart
+    call s:Check(line('$'), 'Stop', 'Statement')
+    call s:Check(2, 'x/*', 'String')
+    call s:Check(3, 's[', 'Event')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A Base mapping can cross the column limit before its radix or semicolon.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

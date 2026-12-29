@@ -7,6 +7,66 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Timing event continuations against c8a72a4
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Event lists and indices | 1999 §18.1 pp. 84–86 and 2023 §18.2 pp. 92–95 | Keep the slash and the event after it when the preceding code is past the column limit. In Waveforms, a hidden slash selects an event even for an indexed extension spelling such as `s[0]`. |
+| Repeated subwaveforms | Same clauses, plus 1999 §6.3 pp. 55–56 and 2023 §6.4 pp. 62–63 | A hidden `\r2` selects a name. Keep the edition distinction for D and CompareOff. Bare ambiguous spellings still favor events. |
+| Comments and expressions | 1999 §§6.5, 6.13 pp. 58, 61–63 and 2023 §§6.6, 6.14 pp. 65, 68–70 | Keep division inside a time expression. Carry the operand across a split comment. Ignore comment openers in quoted names during replay. |
+| Tessent annotations | [Tool forms](#tool-forms) and the plugin fixtures | Check Ann and ANN after the timing block with all 12 pragma kinds and a following vector. These combinations test the editor only. |
+
+In Vim and terminal-mode gVim, each edition had 4,180 layout checks
+at a column limit of 48. These compare visible token roles with the
+unlimited baseline, including the following statement. The first
+3,060 varied padding from 1 to 60 columns. Another 1,120 varied the
+positions of split comments, labels and additional events. The old
+plugin differed on 892 checks in 1999 mode and 832 in 2023 mode.
+Both limits now match the baseline throughout. The cases include
+lexical fragments and deliberate collisions.
+
+Independent review identified another boundary after a split time,
+a label or an earlier clause. A further 682 checks per edition covered
+these cases and adjacent tokens, with 304 discrepancies per edition
+before the fix and none after it.
+
+Each editor also checked 96 Tessent combinations per edition at
+limits 0, 48 and 3000. At each setting 60 jumps into 768 lines of
+timing data checked events, names and trailing comments. With a
+256 KiB regex budget, stress cases
+included 10,000 event separators, 10,000 block comments and a
+20,000-space gap.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4.
+The timing workloads use 3,000 entries with `:syntax sync fromstart`,
+querying the following Stop and the final entry. The dense case uses
+200 rows of 32 clauses. The column limit was 3000 except for the two
+hidden markers and the scan case at 48. The remaining workloads
+follow the [timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | c8a72a4 | Updated |
+|---|---:|---:|
+| Two time clauses | 43.09 | 45.12 |
+| Same with a trailing line comment | 527.08 | 52.49 |
+| Two clauses in SubWaveforms | 41.86 | 41.11 |
+| Same with a trailing line comment | 649.62 | 45.88 |
+| Dense rows with trailing comments | 437.47 | 19.59 |
+| Split after a visible slash | 232.21 | 279.09 |
+| Hidden repeat | 324.00 | 588.11 |
+| Hidden separator | 610.69 | 812.05 |
+| 40 wrapped scan calls | 31.07 | 33.13 |
+| 20,000 vectors | 122.63 | 123.44 |
+| 20,000 wrapped vectors | 225.79 | 212.50 |
+| 3,000 waveform rows with repeats | 22.26 | 24.77 |
+| 100 vector jumps | 23.77 | 21.29 |
+
+Batching now accepts a line comment after the final semicolon.
+Wrapped clauses cost more to resolve, particularly the two cases
+where the baseline gave the wrong role. Median process peak RSS
+was 15,832 and 15,808 KiB respectively. The change adds no file
+reads or persistent per-line storage. The 1,024-line synchronization
+window and the configured column limit still apply.
+
 ## Base mappings and following attributes against 2fd6fb2
 
 | Rule | Evidence (printed pages) | Result |

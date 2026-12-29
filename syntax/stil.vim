@@ -885,7 +885,7 @@ if &l:synmaxcol
   execute 'syntax match stilGroupValue contained transparent keepend ~\%#=1' . s:signals . '~ contains=stilGroupExpression'
   syntax match stilGroupExpression contained transparent display /'.*/ contains=stilExpression
 endif
-unlet s:signals s:timeTerms s:timeEnd
+unlet s:signals s:timeEnd
 
 " Give complete clause 17 rows priority over an expression at column one.
 " If the row also closes the block, contain just the quoted expression.
@@ -966,20 +966,42 @@ execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\+\z
 syntax cluster stilSubwaveItems contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia
 execute 'syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:subwaveEnd . ' contains=@stilSubwaveItems,stilSubwaveRows'
-syntax cluster stilWaveItems contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
+syntax cluster stilWaveItems contains=@stilNames,stilWaveTime,stilEvent,stilEventSlash,stilLabel,stilQualifier,stilFlag,
       \stilSubstitution,stilCharInherit,stilSubwaveRef,stilSubwaveRepeat
+if &l:synmaxcol
+  " Carry a hidden separator or repeat through comments to its operand.
+  " Consume complete event pairs in batches, leaving the last slash.
+  let s:space = '\%(' . s:boundedGap . '\)\@>'
+  let s:stamp = '''' . s:timeTerms . ''''
+  " Protect quoted comment openers during replay. Resolve the inner
+  " expression only when Vim displays the line.
+  execute 'syntax match stilLeadTime contained transparent keepend ~\%#=1' . s:stamp . '~ contains=stilLeadTimeFields'
+  syntax match stilLeadTimeFields contained transparent display /'.*/ contains=stilWaveTime
+  " lc=1 can see a preceding delimiter, including the end of a split
+  " expression or comment. Keep the match at column one on a fresh line.
+  let s:lead = '~\%#=1\%(^\|[/;:{'']\zs\)' . s:padding . '\%(' . s:stamp . s:space . '\)\='
+  let s:code = '\%(\h\w*\|?\)' . s:space
+  let s:slash = '/[*/]\@!'
+  let s:codes = '\%(' . s:code . s:RepeatBatches(s:slash . s:space . s:code . '\%(' . s:slash . '\)\@=') . '\)\='
+  let s:operand = '\%>' . &l:synmaxcol . 'c' . s:space . '\ze' . s:substitute
+        \ . '~ms=s,lc=1 contains=stilLeadTime,stilEvent,stilEventSlash,stilFlag,@stilTrivia nextgroup='
+  execute 'syntax match stilRepeatLead contained transparent '
+        \ . s:lead . '\\r\d\+' . s:operand . 'stilName'
+  execute 'syntax match stilEventLead contained transparent '
+        \ . s:lead . s:codes . s:slash . s:operand . 'stilEvent'
+  unlet s:stamp s:space s:lead s:code s:codes s:slash s:operand
+endif
+unlet s:timeTerms
 execute 'syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:eventEnd . ' contains=@stilWaveItems,stilWaveRows'
+      \ . s:eventEnd . ' contains=@stilWaveItems,stilWaveRows,stilRepeatLead,stilEventLead'
 " Try complete time clauses first, including labels and relative times.
-" A division or event separator is safe here, but a comment can hide a brace.
-let s:time = '''[][a-zA-Z0-9_ \t.,@()+*/?:=!<>-]*''[][a-zA-Z0-9_ \t.\\#?/]*;'
+" A comment can hide a semicolon. Leave trailing // to BatchRows.
+let s:time = '''\%([^;]*/[*/]\)\@![][a-zA-Z0-9_ \t.,@()+*/?:=!<>-]*''[][a-zA-Z0-9_ \t.\\#?/]*;'
 let s:times = '\%(\s*\%(\h\w*\s*:\s*\)\=' . s:time . '\)\{1,32}\s*'
-let s:timedRows = '\%(.*/[*/]\)\@!' . s:times
-call s:BatchRows('stilWave', s:timedRows, '@stilWaveItems')
+call s:BatchRows('stilWave', s:times, '@stilWaveItems')
 " SubWaveforms defines event sequences. Only Waveforms can invoke them.
-syntax cluster stilSubwaveTokens contains=@stilNames,stilExpression,stilEvent,stilLabel
-call s:BatchRows('stilSubwaveEvent', s:timedRows, '@stilSubwaveTokens')
-unlet s:timedRows
+syntax cluster stilSubwaveTokens contains=@stilNames,stilExpression,stilEvent,stilEventSlash,stilLabel
+call s:BatchRows('stilSubwaveEvent', s:times, '@stilSubwaveTokens')
 " Keep braces inside complete strings, annotations and comments inert.
 " Leave unfinished rows to the multiline regions.
 let s:plain = '\%([^{}"''/]*\)\@>'
@@ -1008,7 +1030,7 @@ unlet s:subwaveStart s:label
 let s:definition = s:comments . s:destination . ':' . s:padding . 'Duration' . s:padding
       \ . s:expression . s:comments . '{\*\@!' . s:body . '}' . s:padding
 unlet s:comments
-let s:chars = '[a-zA-Z0-9]\+\s*{\*\@!\%(\%([^}]*/[*/]\)\@!' . s:times . '}\|' . s:body . '}\)\@>\s*'
+let s:chars = '[a-zA-Z0-9]\+\s*{\*\@!\%(' . s:times . '}\|' . s:body . '}\)\@>\s*'
 let s:blocks = '\%(' . s:chars . '\)\{1,32}'
 call s:BatchRows('stilChar', s:blocks, '@stilCharItems')
 let s:mapping = '\%(' . s:entry . '\|' . s:expression . '\)\%(' . s:rowName . '\)\={\s*' . s:blocks . '}\s*'
