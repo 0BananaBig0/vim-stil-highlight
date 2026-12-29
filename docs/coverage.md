@@ -7,6 +7,70 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Base mappings and following attributes against 2fd6fb2
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Signal and group attributes | 1999 §§14.1, 15.1 pp. 75, 77 and 2023 §§14.2, 15.2 pp. 82, 85 | Recognize Base Hex and Base Dec even when the end of Base or the radix falls past the column limit. Restore Alignment, MSB, LSB and scan attributes after the semicolon. |
+| Waveform character lists | 1999 §6.15 pp. 64–65 and 2023 §6.16 p. 71 | Keep characters on subsequent lines, including digits and letter sequences such as Ann, Hex and Dec. |
+| Comments | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Skip apparent terminators inside line and block comments. Preserve split comments before and after the mapping. |
+| Annotations | 1999 §13 p. 74 and 2023 §13 p. 81, plus [Tessent examples](#tool-forms) | Keep Ann and ANN after the semicolon separate from the mapping. Check a TESSENT_PRAGMA variable annotation. Vendor acceptance of the combined layouts is unverified. |
+| Vector overrides | 1999 §21.1 pp. 100–101 and 2023 §21.2 pp. 108–109 | Characters attached to `\h` and `\d` still define a local mapping. The following separate token retains its data color. |
+
+For each edition, Vim and terminal-mode gVim compared 24 layouts in
+each of Signals and SignalGroups at 60 padding lengths. With a column
+limit of 48, 1,148 of 2,880 layouts differed from unlimited highlighting
+at 2fd6fb2. Both 48 and unlimited now agree with that reference on all
+2,880 layouts. A separate 846 cases per edition covered adjacent and
+split comments, annotations and blocks ending after Alignment.
+
+Independent review found a missed Base after a split comment,
+annotation or hidden semicolon on the previous line. Both editors
+passed another 1,320 layouts per edition after that fix, plus 240
+SignalVariable cases. For each edition and each limit of 0, 48 and
+3000, 192 annotation cases checked all 12 documented Tessent pragma
+kinds after mappings, with both Ann and ANN. A line comment containing
+a fake mapping must leave the next attribute alone.
+
+Each editor also checked 1,200 jumps within 768-line blocks at limits
+0, 48 and 3000. With a 256 KiB regex budget, separate stress cases used
+10,000 adjacent comments, 10,000 character pairs, a single overlong
+token and 33 lines with 32 declarations per line. These probes check
+editor behavior, including incomplete or artificial input.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs pinned to
+CPU 4. Mapping cases replay 1,000 declarations with
+`:syntax sync fromstart` and query the following Stop and the final
+Alignment. The limit was 3000 except for the hidden radix, hidden
+semicolon and wrapped scan cases at 48 and the unlimited comment case.
+The vector, waveform and jump inputs follow the
+[timed offset checks](#timed-offsets-against-b462594).
+
+| Workload | 2fd6fb2 | Updated |
+|---|---:|---:|
+| Base Hex, single-line signal | 8.53 | 8.56 |
+| Same with an inline block comment | 93.39 | 9.09 |
+| Base Hex, wrapped character list | 76.90 | 68.96 |
+| Base Dec, inline comment and Alignment on next line | 100.53 | 86.19 |
+| Base Dec, single-line group | 8.29 | 8.62 |
+| Hidden radix, characters on next line | 99.41 | 82.67 |
+| Hidden semicolon before a split comment | 103.62 | 129.76 |
+| 20,000 ordinary signals | 61.31 | 62.70 |
+| 20,000 ordinary groups | 58.78 | 58.67 |
+| One mapping with 1,000 adjacent comments, unlimited | 2.51 | 2.57 |
+| 40 wrapped scan calls | 16.28 | 16.51 |
+| 20,000 vectors | 68.50 | 70.93 |
+| 20,000 wrapped vectors | 113.53 | 114.32 |
+| 3,000 waveform rows | 11.47 | 11.86 |
+| 100 vector jumps | 11.49 | 11.88 |
+
+Greedy batches of up to 32 complete declaration lines now accept
+inline block comments. Median combined wall time fell from 0.95 s
+to 0.85 s and median peak RSS from 18,888 to 17,108 KiB. The largest
+gain was on single-line signals with comments. Recovery before a split
+comment took about 25% longer. Ordinary signals and some other
+cases also took longer in this run.
+
 ## Clock fields and following declarations against 8d79d2b
 
 | Rule | Evidence (printed pages) | Result |
