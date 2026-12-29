@@ -1237,6 +1237,37 @@ for g:stil_version in [1999, 2023]
           \ 'ScanLength 1;' . gap . 'ScanCells { "a" CT1; } ScanMasterClock',
           \ 'IddqTestPoint;', ' ScanInversion 0;'], [[1, 'IddqTestPoint', 'Name'],
           \ [2, 'ScanOut', 'Property'], [4, 'IddqTestPoint', 'Name'], [5, 'ScanInversion', 'Property']])
+    for note in ['// hello', '/* hello */', 'ANN {* hello *}', 'Ann {* hello *}']
+      call s:Example(['ScanLength 2;' . gap . 'ScanCells {', note,
+            \ '"a" CT1;', '"b" IddqTestPoint;', '} ScanOut so;'],
+            \ [[3, 'IddqTestPoint', 'Name'], [4, 'ScanOut', 'Property']])
+    endfor
+    call s:Example(['ScanOut' . gap . 'chip.', ' IddqTestPoint Pseudo;',
+          \ 'ScanOut' . gap . 'chip.', ' IddqTestPoint', ' Pseudo;'],
+          \ [[1, 'Iddq', 'Name'], [1, 'Pseudo', 'Type'], [3, 'Iddq', 'Name'], [4, 'Pseudo', 'Type']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanIn chip.', '/* pin */ IddqTestPoint;',
+          \ 'ScanLength 2;' . repeat(' ', 34) . 'ScanCells /* split', ' */ IddqTestPoint;'],
+          \ [[1, 'Iddq', 'Name'], [2, 'ScanCells', 'Property'], [3, 'Iddq', 'Name']])
+    call s:Example(['ScanOut' . gap . 'chip.', '/* pin */ IddqTestPoint Pseudo;',
+          \ 'ScanLength 2;' . gap . 'ScanMasterClock "start', ' end" IddqTestPoint;',
+          \ ' ScanInversion 1;'], [[1, 'pin', 'BlockComment'], [1, 'Iddq', 'Name'],
+          \ [1, 'Pseudo', 'Type'], [3, 'end', 'String'], [3, 'Iddq', 'Name'],
+          \ [4, 'ScanInversion', 'Property']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells /* split', ' */ {',
+          \ ' "a" IddqTestPoint;', ' } ScanIn si;'], [[1, '*/', 'BlockComment'],
+          \ [2, 'Iddq', 'Name'], [3, 'ScanIn', 'Property']])
+    call s:Example(['ScanLength 2;' . gap . 'ScanCells { ANN {* start', ' end *}',
+          \ ' "a" IddqTestPoint;', ' } ScanOut so;', 'ScanLength 2;' . gap . 'ScanSlaveClock /* pins',
+          \ ' */ IddqTestPoint;'], [[1, 'end', 'Annotation'], [2, 'Iddq', 'Name'],
+          \ [3, 'ScanOut', 'Property'], [5, 'Iddq', 'Name']])
+    if limit
+      let saved_budget = &maxmempattern
+      set maxmempattern=256
+      call s:Example(['ScanLength 2;' . gap . 'ScanCells { /* ' . repeat('x', 10000),
+            \ ' */', ' "ff" IddqTestPoint;', ' } ScanOut so;'],
+            \ [[2, 'Iddq', 'Name'], [3, 'ScanOut', 'Property']])
+      let &maxmempattern = saved_budget
+    endif
   endfor
   " A cold jump can land more than 1024 lines from the opening brace.
   for row in [[' "a"', ' CT1;'], [' ! "a" /* cell */', ' CT1; // type'], [' "a" CT1; "b"', ' CT2;']]

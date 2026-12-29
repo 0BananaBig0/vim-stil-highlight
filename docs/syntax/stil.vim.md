@@ -420,9 +420,20 @@ first. Skip complete fields, names, comments and annotations in runs
 of up to 128 tokens. An unfinished field starts the appropriate list
 on the next line. Its start consumes a character so an earlier hidden
 semicolon cannot immediately end it. Define the regions after the
-extension matches so a column-one cell named IddqTestPoint stays a name.
+extension, comment and annotation matches. A column-one cell named
+IddqTestPoint then stays a name, and a leading comment or Ann stays
+inside the braced list. Ann uses a match because a Vim keyword would
+take priority over the recovered region. End a recovered ScanOut
+reference before the optional STARC Pseudo type.
 For a hidden ScanCells, check up to 16 following lines for a brace
 after whitespace, complete comments and annotations.
+
+Reuse the quoted-name continuation rule when a hidden name wraps.
+Vim can also see a literal comment or annotation opener past the
+column limit while missing the scan keyword. When whitespace spans
+that limit, start the surrounding list in the gap. For a split note
+before a possible brace, look for its first terminator within 16
+lines and allow up to 16 more lines of separators before the brace.
 
 In braced records, a cell and its type can occupy different lines.
 Batch complete lines even if the semicolon comes with the type. A cold

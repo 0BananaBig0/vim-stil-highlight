@@ -42,9 +42,6 @@ syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,sti
       \stilSignalFields,@stilSpecContexts,stilClockList,stilClockFields,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMapping,stilMapTable,stilWaveInherit,stilCharInherit
-" Once Ann is known, avoid searching the payload for labels and blocks.
-syntax keyword stilStatement Ann containedin=@stilStatementBodies,stilNestedInclude
-      \ nextgroup=@stilAnnotations skipwhite skipnl skipempty
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilCount skipwhite skipnl skipempty
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
@@ -509,15 +506,31 @@ if &l:synmaxcol
         \ . s:RepeatBatches(s:part . s:chunk) . '\<Scan'
   " Consume one character so a hidden semicolon from the preceding
   " statement cannot also end this region at column one.
-  let s:tail = '\%(//.*\)\=\n\)\@<=\_[^;}]~'
+  let s:tail = '\%(//.*\|"[^"]*\)\=\n\)\@<=\_[^;}]~'
   let s:scanStart = s:lead . s:operands . s:tail
-  let s:recordStart = s:lead . 'Cells\>' . s:between . '\%({\*\@!'
-        \ . s:records . '\|\%(\%(\%(//.*\)\=\n' . s:between . '\)\{1,16}{\*\@!\)\@=\)' . s:tail
+  let s:cells = 'Cells\>' . s:between
+  let s:braced = s:cells . '{\*\@!' . s:records
+  let s:recordStart = s:lead . '\%(' . s:braced . '\|' . s:cells
+        \ . '\%(\%(\%(//.*\)\=\n' . s:between . '\)\{1,16}{\*\@!\)\@=\)' . s:tail
+  " Start in whitespace at the column limit when Vim can still see a
+  " literal comment or annotation opener but skips the scan keyword.
+  let s:hidden = ' start=~\%#=1\s\%' . (&l:synmaxcol + 1) . 'c\s*Scan'
+  let s:commentLine = '\%(.*\*/\)\@!'
+  let s:noteLine = '\%(.*\*}\)\@!'
+  let s:openNote = '\%(/\*' . s:commentLine . '\|{\*' . s:noteLine . '\)'
+  let s:scanStart .= s:hidden . s:operands . '\ze' . s:openNote . '~'
+  " Only look ahead when a split note precedes the possible opening brace.
+  " Stop at its first terminator or after 16 lines.
+  let s:recordStart .= s:hidden . '\%(' . s:braced . '\ze' . s:openNote . '\|' . s:cells
+        \ . '\ze\%(/\*\%(' . s:commentLine . '.*\n\)\{1,16}.\{-}\*/'
+        \ . '\|A\%(nn\|NN\)\s*{\*\%(' . s:noteLine . '.*\n\)\{1,16}.\{-}\*}\)\@>'
+        \ . s:between . '\%(\%(//.*\)\=\n' . s:between . '\)\{0,16}{\*\@!\)~'
   unlet s:fieldStart s:chunk s:part s:lead s:tail s:records s:operands
+  unlet s:cells s:braced s:hidden s:openNote s:commentLine s:noteLine
 endif
 execute 'syntax region stilNameList transparent matchgroup=stilInclude start=/\<' . s:user . '/'
       \ . ' matchgroup=stilProperty start=/\<Scan\%(Master\|Slave\)Clock\>/'
-      \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd . ' contains=stilScanNameRows,@stilNames'
+      \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd . ' contains=stilScanNameRows,stilInheritQuote,@stilNames'
 let s:notes = '\%(A\%(nn\|NN\)\>' . s:gap . '{\*\%(\_[^*]\|\*\+\_[^*}]\)*\*\+}' . s:gap . '\)*'
 " Batch complete list lines. A braced list can contain many terminated
 " records, but a semicolon ends an IEEE list. Keep the sync rule stricter.
@@ -841,18 +854,6 @@ if get(g:, 'stil_version', 2023) ==# '1999'
   execute 'syntax match stilStatement #\<IDDQ\>' . s:gap . '\<TestPoint\>\ze' . s:gap . ';#'
         \ . ' contains=stilLineComment,stilBlockComment'
 endif
-
-" A cell at column one can look like IddqTestPoint or ScanEnable.
-" Give the previous line's scan keyword priority over those extensions.
-execute 'syntax region stilCells transparent' . s:scanStart . ' matchgroup=stilProperty start=/\<ScanCells\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:scanEnd . ' contains=stilScanNameRows,@stilNames'
-" A restart inside a distant comment or incomplete pattern has no parent
-" list. Release it at a stray comment end or a new block such as V {.
-execute 'syntax region stilCellList transparent' . s:recordStart . ' matchgroup=stilProperty start=~\<ScanCells\>\ze'
-      \ . s:gap . s:notes . '{\*\@!~ matchgroup=NONE end=/}/'
-      \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
-      \ . s:recordEnd . ' contains=stilScanRecordRows,@stilNames'
-unlet s:scanStart s:recordStart s:scanEnd s:recordEnd
 
 " A V after a time expression is CompareValid. Elsewhere it can start a vector.
 syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
@@ -1304,7 +1305,7 @@ if &l:synmaxcol
         \ . s:boundedGap . '\%>' . &l:synmaxcol . 'c{\*\@!~ matchgroup=stilDelimiter end=/}/'
         \ . s:vectorEnd . ' contains=@stilVectorTokens'
 endif
-unlet s:rowSegment s:target s:suffix s:destination s:expression s:notes s:gapOnLine
+unlet s:rowSegment s:target s:suffix s:destination s:expression s:gapOnLine
 " Match the complete row from the opening brace. keepend prevents inner
 " assignments from leaking past a closing brace beyond 'synmaxcol'.
 " Only displayed rows need individual assignment matches.
@@ -1460,6 +1461,9 @@ unlet s:raw
 syntax match stilSubstitution contained display /[#%]/
 " A following operand distinguishes modulus from a parameter placeholder.
 execute 'syntax match stilOperator contained display #%\ze' . s:gap . '["''(A-Za-z_0-9+-]#'
+" Keep Ann below recovered scan regions in the match priority order.
+syntax match stilStatement /\<Ann\>/ containedin=@stilStatementBodies,stilNestedInclude
+      \ nextgroup=@stilAnnotations skipwhite skipnl skipempty
 " Ann can also be three literal waveform characters.
 execute 'syntax match stilStatement contained containedin=@stilCharacterBodies #\<Ann\>\ze' . s:gap . '{\*#'
       \ . ' nextgroup=@stilAnnotations skipwhite skipnl skipempty'
@@ -1664,6 +1668,19 @@ syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skip
 syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
       \ pattern_set vector_set icl_checksum boundary_scan boundary_scan_bit
       \ ssn_mapping procedure simulation_only
+" A cell at column one can look like IddqTestPoint or ScanEnable.
+" Give the previous line's scan keyword priority over those extensions.
+execute 'syntax region stilCells transparent' . s:scanStart . ' matchgroup=stilProperty start=/\<ScanCells\>/'
+      \ . ' matchgroup=NONE end=/[;}]/ end=/\ze\<Pseudo\>/' . s:scanEnd
+      \ . ' contains=stilScanNameRows,stilInheritQuote,@stilNames'
+" A restart inside a distant comment or incomplete pattern has no parent
+" list. Release it at a stray comment end or a new block such as V {.
+execute 'syntax region stilCellList transparent' . s:recordStart . ' matchgroup=stilProperty start=~\<ScanCells\>\ze'
+      \ . s:gap . s:notes . '{\*\@!~ matchgroup=NONE end=/}/'
+      \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
+      \ . s:recordEnd . ' contains=stilScanRecordRows,stilInheritQuote,@stilNames'
+unlet s:notes s:scanStart s:recordStart s:scanEnd s:recordEnd
+
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
 " A standalone code example can occur inside Ann, /* ... */ or a quoted
