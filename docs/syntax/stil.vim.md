@@ -521,6 +521,19 @@ timed block immediately below can confirm a restart. Check for a
 closing comment, annotation or quoted signal after the timed row so
 an embedded example does not change the enclosing highlight.
 
+For a direct jump near the end of a multi-bit block, check two to
+eight complete rows for a closing brace followed by another pin
+assignment or a numeric offset. Commit each row greedily. Require
+the start of a data value after the equals sign to exclude quoted
+SignalGroups expressions. A pair of closing braces can also end
+a PatList and its PatternBurst, so it provides insufficient evidence.
+
+Vim restores one region at a synchronization point. Restore the
+vector first and enter its inner data region on the next row. This
+keeps the next pin inside the vector after the inner brace closes.
+The [jump measurements](../coverage.md#multi-bit-data-on-direct-jumps-against-ccf6825)
+include the cost of looking for a continuation in ambiguous rows.
+
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare
 `:setlocal synmaxcol=48` with `:setlocal synmaxcol=0`, running

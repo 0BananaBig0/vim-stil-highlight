@@ -7,6 +7,51 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Multi-bit data on direct jumps against ccf6825
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Multi-bit data | 1999 §21.2 p. 101 and 2023 §21.3 pp. 109–110 | Fixed direct jumps near the last value when a following pin or offset identifies the surrounding vector. Inner semicolons separate values. The first closing brace ends the multi-bit block. |
+| Vector fields and statements | 1999 §§21.1, 21.3 and 22 pp. 100–108 and 2023 §§21.2, 21.4 and 22 pp. 108–117 | Recovered assignments and timed events in V, Vector, C, Condition, Call and Macro. Checked the following Stop even when the inner brace or a subsequent equals sign fell beyond the column limit. |
+| Signal groups and pattern names | 1999 §15.1 p. 77 and §17 pp. 81–83, 2023 §15.2 p. 85 and §17 pp. 89–91 | Kept ScanIn and ScanOut as properties before a group expression and LH and HL as names in PatList. |
+| Embedded examples | 1999 §§6, 13 pp. 55–59, 74 and 2023 §§6, 13 pp. 62–66, 81 and [Tessent forms](#tool-forms) | Kept the enclosing comment, quoted signal, Ann or Tessent ANN around timed blocks, quoted pins, paths and multiline assignments. |
+
+Vim and terminal gVim each matched full replay for 192 jumps per
+edition at each of `synmaxcol` 0, 48 and 3000 with a 256 KiB regex
+budget. The comparison used six statement heads, eight continuations
+and four entry points around the last three rows of 1,200 and the
+following brace. Both editors also recognized the last of 10,000
+`LH; HL;` rows before `} pin=X; } Stop;`. Checks of 115 and 125
+reserved words, 38 Siemens examples per edition and all 12 documented
+Tessent pragma kinds passed. Both editors handled rows containing
+10,000 repeated fragments of data, dotted name segments or comments
+with the same regex budget.
+
+Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
+Each jump workload visits ten blocks of 1,200 rows at a limit of 48.
+The baseline missed the data role on the three final-row workloads.
+
+| Workload | ccf6825 | Updated |
+|---|---:|---:|
+| Last row before a pin | 145.65 | 2.13 |
+| Last row before a timed pin | 144.19 | 2.47 |
+| Last row with five values including base and repeat flags | 364.48 | 2.86 |
+| Jump 160 lines above the continuation | 152.97 | 169.18 |
+| Pattern list with similar rows | 149.62 | 169.63 |
+| 40 wrapped scan calls | 23.76 | 22.76 |
+| 20,000 vectors | 99.40 | 100.06 |
+| 20,000 wrapped vectors | 156.64 | 157.83 |
+| 3,000 waveform rows | 16.75 | 17.97 |
+| 100 vector jumps | 14.82 | 15.70 |
+
+Median peak RSS for the combined run rose from 15,992 to 16,328 KiB.
+The extra check costs time when no continuation matches. Plain rows
+deep inside a block can still resemble pattern names when the opener
+is outside the 1,024-line window. Two closing braces alone cannot
+identify a vector. A comment ending at the end of a continuation line
+or a literal closing marker in a line comment can also prevent a
+restart. Use `:syntax sync fromstart` for full replay.
+
 ## Pattern data and statement continuations against ca52f95
 
 | Rule | Evidence (printed pages) | Result |
@@ -33,7 +78,7 @@ the same budget covered 10,000 dotted segments in references, call
 targets and readbacks. The reserved word and Siemens STILVerify
 example checks passed in both editors.
 
-Both editors recognized multi-bit data on a cold jump 500 rows into
+At ccf6825 both editors recognized multi-bit data on a cold jump 500 rows into
 a block. In 10,000 identical rows of `LH; HL;`, a jump to the last
 row exceeded the 1,024-line synchronization window. Both editors
 showed names there until replay from the start restored the data role.
