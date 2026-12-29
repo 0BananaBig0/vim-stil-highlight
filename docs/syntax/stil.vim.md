@@ -110,6 +110,14 @@ regions. `stilCallBody` starts at a visible target when the opening
 brace is hidden. It shares `@stilVectorTokens` with `stilVector` so
 ordinary vectors never search for procedure names.
 
+`s:targetGap` lets a name start in the whitespace before a hidden
+first segment. A visible segment on the following line can then
+complete a call target or a statement reference. When a second vector
+starts past the column limit, `s:nextVector` checks the preceding
+line for an unfinished header after complete statements. Define that
+start after comments and annotations so they can occupy column one.
+The first visible line can also start with a timed offset.
+
 `s:Wrapped` greedily checks up to 16 separators. Each can be a line
 break with an optional line comment or an inline block comment.
 Only inline block comments apply inside a call grouped by line.
@@ -127,6 +135,19 @@ start so a flag or substitution in column one keeps its first byte.
 Inside the assignment, `stilPayloadRows` groups up to 32 complete data
 lines during replay. Readbacks, formulas, block comments and the final
 semicolon use the ordinary payload rules.
+
+In multi-bit blocks a semicolon separates values. `s:multi` skips
+complete fields, including balanced inner blocks, and recovers a
+hidden opening brace. Give this start priority over `stilTail`, which
+stops at the first semicolon. Keep `stilMultiRows` in the parent
+region's token list so other regions skip the batch check. Leave a
+trailing Ann or ANN for the annotation rule on the next line.
+
+Design 2005 readbacks and raw events can start beyond the limit.
+Check for a flag after the assignment, skipping complete names and
+comments. Consume one readback name with its optional selector or one
+contiguous raw event list. An indexed readback must stay in the
+assignment even though it looks like the start of a new pin.
 
 If a hidden assignment starts with a parenthesized repeat, length or
 decimal operand, `stilFormulaTail` can restore the formula on the next

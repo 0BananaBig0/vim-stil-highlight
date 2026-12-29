@@ -1195,6 +1195,71 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Pattern data and targets can start beyond the column limit.
+for g:stil_version in [1999, 2023]
+  for limit in [48, 0]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    let gap = repeat(' ', 60)
+    for head in ['V', 'Vector', 'Condition', 'C', 'Call load', 'Macro load']
+      call s:Example([head . ' { bus' . gap . '{', ' LH; \h01 F;', ' \r3 HL; #; %;',
+            \ ' } pin=01; } Stop;'], [[1, 'LH', 'Data'], [1, '\h', 'Flag'],
+            \ [1, '01', 'WaveformChar'], [1, 'F', 'Data'], [2, '\r3', 'Flag'],
+            \ [2, '#', 'Substitution'], [2, '%', 'Substitution'],
+            \ [3, '01', 'Data'], [3, 'Stop', 'Statement']])
+      call s:Example([head . ' { a=H;' . gap . 'bus { 01;', ' ANN {* TESSENT_PRAGMA vector_set sample *}',
+            \ ' V; Ann; LH; } @20 { pin=DU; } } Stop;'],
+            \ [[1, 'vector_set', 'PragmaKind'], [2, 'V', 'Data'], [2, 'Ann', 'Data'],
+            \ [2, 'LH', 'Data'], [2, 'DU', 'Event'], [2, 'Stop', 'Statement']])
+      call s:Example([head . gap . '{', ' pin=X; } Stop;'],
+            \ [[1, 'pin', 'Name'], [1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+      call s:Example([head . gap . '{ /* note', ' */', ' pin=X; } Stop;'],
+            \ [[1, '*/', 'BlockComment'], [2, 'pin', 'Name'], [2, 'X', 'Data'], [2, 'Stop', 'Statement']])
+      call s:Example(['V { a' . gap . '=01; } ' . head . ' {', ' pin=X; } Stop;'],
+            \ [[1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+      call s:Example(['V { a=H; }' . gap . head . ' { b=L;', ' pin=X; } Stop;'],
+            \ [[1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+      call s:Example(['V { a=H; }' . gap . head . ' {', ' @20 pin=DU; } Stop;',
+            \ 'V { a=H; }' . gap . head . ' {', 'ANN {* TESSENT_PRAGMA vector_set v *}',
+            \ ' pin=X; } Stop;'], [[1, 'DU', 'Event'], [1, 'Stop', 'Statement'],
+            \ [3, 'vector_set', 'PragmaKind'], [4, 'X', 'Data'], [4, 'Stop', 'Statement']])
+      call s:Example([head . ' { Fixed' . gap . '{', ' LH; \h01 FF; } pin=X; } Stop;'],
+            \ [[1, 'FF', 'Data'], [1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+      call s:Example([head . ' { bus' . gap . '{ /* words', ' end */',
+            \ ' LH; \d01 3; } pin=X; } Stop;'], [[1, 'end', 'BlockComment'],
+            \ [2, '3', 'Data'], [2, 'X', 'Data'], [2, 'Stop', 'Statement']])
+    endfor
+    for cmd in ['Call', 'Macro']
+      call s:Example([cmd . gap . 'lib.', ' IddqTestPoint { pin=X; } Stop;'],
+            \ [[1, 'Iddq', 'Name'], [1, 'X', 'Data'], [1, 'Stop', 'Statement']])
+    endfor
+    for cmd in ['ScanChain', 'Goto', 'W', 'WaveformTable']
+      call s:Example([cmd . gap . 'lib.', ' IddqTestPoint; Stop;'],
+            \ [[0, cmd, 'Statement'], [1, 'Iddq', 'Name'], [1, 'Stop', 'Statement']])
+    endfor
+    call s:Example(['V { a' . gap . '= \Wchip.', ' IddqTestPoint HL; pin=X; } Stop;',
+          \ 'V { a' . gap . '= \e', ' UDZ; pin=X; } Stop;'],
+          \ [[1, 'Iddq', 'Name'], [1, 'HL', 'Data'], [1, 'X', 'Data'],
+          \ [3, 'UDZ', 'Event'], [3, 'X', 'Data']])
+    call s:Example(['V { a' . gap . ':= (', ' count + 1); pin=X; } Stop;'],
+          \ [[1, 'count', 'Name'], [1, '1', 'Number'], [1, 'X', 'Data']])
+    call s:Example(['V { a=' . gap . '\W', 'IddqTestPoint[-1..0] HL; pin=X; } Stop;',
+          \ 'V { a' . gap . '= \Wlib. /* read', ' */', 'bus[0] LH; pin=X; } Stop;'],
+          \ [[1, 'Iddq', 'Name'], [1, '..', 'Operator'], [1, 'HL', 'Data'],
+          \ [3, '*/', 'BlockComment'], [4, 'bus', 'Name'], [4, 'LH', 'Data']])
+    call s:Example(['V { a' . repeat(' ', 42) . '= \m\Wlib.', 'bus[0] LH; pin=X; } Stop;',
+          \ 'V { ' . repeat(' ', 34) . '@20 { io=U; } bus {', ' HL; \h01 FF; } pin=X; } Stop;'],
+          \ [[0, '=', 'Operator'], [1, 'bus', 'Name'], [1, 'LH', 'Data'],
+          \ [3, 'HL', 'Data'], [3, 'FF', 'Data'], [3, 'Stop', 'Statement']])
+    call s:Example(['V { bus {'] + repeat([' LH; \h01 FF; \r2 HL;'], 33)
+          \ + [' Ann', ' {* TESSENT_PRAGMA vector_set sample *}', ' LH; } pin=X; } Stop;'],
+          \ [[32, 'FF', 'Data'], [33, '\r2', 'Flag'], [34, 'Ann', 'Statement'],
+          \ [35, 'vector_set', 'PragmaKind'], [36, 'X', 'Data'], [36, 'Stop', 'Statement']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Scan fields after long statements must retain their operand context.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]
