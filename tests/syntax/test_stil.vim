@@ -1341,6 +1341,124 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Split declaration headers retain a brace past the column limit.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    for [head, first, row, token, role, tail] in [
+          \ ['Signals', ' a In;', 'io[3..0] InOut;', 'InOut', 'Type', '}'],
+          \ ['SignalGroups', " old = 'a+b';", 'alias=IddqTestPoint;', 'IddqTestPoint', 'Name', '}'],
+          \ ['SignalGroups lib."dom"', '', 'pins=bus[3..0];', '3', 'Number', '}'],
+          \ ['PatternBurst pb { PatList', ' one;', 'IddqTestPoint;', 'IddqTestPoint', 'Name', '} }']]
+      for opening in [[gap . '{'], ['/*' . gap . '*/ {'], ['// gap', '', gap . '{' . first],
+            \ ['/* note', '*/ ' . gap . '{' . first], [' /* } */ ' . gap . '{' . first]]
+        call extend(lines, [head] + opening + [row, tail, 'Pattern p { IddqTestPoint; V { a=HL; } }'])
+        call extend(checks, [[len(lines)-2, token, role], [len(lines), 'IddqTestPoint', 'Statement'],
+              \ [len(lines), 'HL', 'Data']])
+        if head !~# '^SignalGroups'
+          call add(checks, [len(lines)-1, '}', 'Delimiter'])
+        endif
+        if opening[0] =~# '^/\*'
+          call add(checks, [len(lines)-len(opening)-2, '/*', 'BlockComment'])
+        endif
+      endfor
+    endfor
+    for prefix in [['SignalGroups', 'dom' . gap . ';'], ['Signals', gap . '{ a In; }'],
+          \ ['SignalGroups', gap . '{ one = pin; }'], ['PatternBurst pb { PatList', gap . '{ one; } }']]
+      call extend(lines, prefix + ['IddqTestPoint;', 'V { a=HL; }'])
+      call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    endfor
+    for [header, field] in [['Signals {', 'pin In'], ['SignalGroups {', "group = 'a+b'"],
+          \ ['SignalGroups {', 'group = pin']]
+      for opening in [gap . '{', '/*' . gap . '*/ {', '/* ok */' . gap . '{ ScanIn;']
+        call extend(lines, [header, field, opening, 'DefaultState U;', '} }', 'V { a=HL; }'])
+        call extend(checks, [[len(lines)-2, 'DefaultState', 'Property'], [len(lines), 'HL', 'Data']])
+      endfor
+    endfor
+    call extend(lines, ['SignalGroups', 'lib."dom"' . gap . '{', 'alias=IddqTestPoint;', '}'])
+    call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    call extend(lines, ['SignalGroups {', 'alias = ', 'lib."pin"' . gap . '{', 'DefaultState U;', '} }'])
+    call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
+    for before in ['  /* gap */ ', '  Ann {* note *} ', '  ANN {* TESSENT_PRAGMA procedure *} ']
+      call extend(lines, ['PatternBurst pb { PatList', gap . '{', before . 'IddqTestPoint;', '} }'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+      call extend(lines, ['SignalGroups', 'dom /* gap */' . gap . '{', before . 'alias=IddqTestPoint;', '}'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+      call extend(lines, ['Signals {', 'pin In', gap . '{', before . 'DefaultState U;', '} }'])
+      call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
+    endfor
+    call extend(lines, ['PatternBurst pb { PatList', gap . '{', '  FreeRunning;', '} }',
+          \ 'Signals', gap . '{', '  FreeRunning In;', '}',
+          \ 'SignalGroups', gap . '{', '  FreeRunning = IddqTestPoint;', '}'])
+    call extend(checks, [[len(lines)-9, 'FreeRunning', 'Name'], [len(lines)-5, 'FreeRunning', 'Name'],
+          \ [len(lines)-1, 'IddqTestPoint', 'Name']])
+    call extend(lines, ['Signals {', 'pin In', gap . '{', '  /* split', '  */ DefaultState U;', '} }'])
+    call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
+    for text in [['  /* split', '  * note', '  */ '], ['  ANN {*', '  TESSENT_PRAGMA procedure', '  *} ']]
+      for [head, row, role] in [['Signals', 'FreeRunning In;', 'Name'], ['Signals { pin In', 'DefaultState U;', 'Property']]
+        call extend(lines, [head, gap . '{'] + text[:-2] + [text[-1] . row, head ==# 'Signals' ? '}' : '} }'])
+        call add(checks, [len(lines)-1, matchstr(row, '^\w\+'), role])
+      endfor
+    endfor
+    for suffix in ['', ' DefaultState U;']
+      call extend(lines, ['Signals {', 'pin In', gap . '{' . suffix, '}', 'io Out;', '}'])
+      call add(checks, [len(lines), '}', 'Delimiter'])
+    endfor
+    for suffix in ['', ' Start first;']
+      call extend(lines, ['PatternBurst pb { PatList {', 'run', gap . '{' . suffix, '}', 'IddqTestPoint;', '} }'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    endfor
+    for [head, name, rest, tail] in [['Signals', 'FreeRunning', 'In;', '}'],
+          \ ['SignalGroups', 'FreeRunning', '= IddqTestPoint;', '}'],
+          \ ['PatternBurst pb { PatList', 'FreeRunning', ';', '} }']]
+      for entry in [[name, rest], [name . ' /* pin */ ' . rest], [name . ' // pin', '  ' . rest]]
+        call extend(lines, [head, gap . '{'] + entry + [tail, 'IddqTestPoint;', 'V { a=HL; }'])
+        call extend(checks, [[len(lines)-len(entry)-2, name, 'Name'],
+              \ [len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+        if head ==# 'Signals'
+          call add(checks, [len(lines)-3, 'In;', 'Type'])
+        endif
+      endfor
+    endfor
+    call extend(lines, ['Signals {', 'clk In', gap . '{', 'FreeRunning /* clock */',
+          \ "{ Period '1ns'; }", '} }'])
+    call extend(checks, [[len(lines)-2, 'FreeRunning', 'Property'], [len(lines)-1, 'Period', 'Property']])
+    for closer in [['  }'], ['  // note', '  }'], ['  /* end */', '}']]
+      call extend(lines, ['SignalGroups {', 'group = pin', gap . '{ DefaultState U;']
+            \ + closer + ['alias=IddqTestPoint;', '}'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+      call extend(lines, ['PatternBurst pb { PatList {', 'run', gap . '{ Start first;']
+            \ + closer + ['IddqTestPoint;', '} }'])
+      call add(checks, [len(lines)-1, 'IddqTestPoint', 'Name'])
+    endfor
+    call extend(lines, ['Signals', gap . '{', 'ScanClock', 'In;', '}', 'IddqTestPoint;', 'V { a=HL; }'])
+    call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    call extend(lines, ['PatternBurst pb { PatList', gap . '{', 'FreeRunning', '{ Start first; }', '} }'])
+    call add(checks, [len(lines)-2, 'FreeRunning', 'Name'])
+    for trivia in ['// gap', '/* gap */', '']
+      call extend(lines, ['PatternBurst pb { PatList', trivia, gap . '{', 'ScanClock', ';', '} }'])
+      call add(checks, [len(lines)-2, 'ScanClock', 'Name'])
+      if g:stil_version == 2023
+        call extend(lines, ['Signals {', 'clk In', trivia, gap . '{', 'ScanClock', ';', '} }'])
+        call add(checks, [len(lines)-2, 'ScanClock', 'Property'])
+      endif
+    endfor
+    call extend(lines, ['Signals {', 'pin In // PatList', gap . '{', 'DefaultState U;', '} }'])
+    call add(checks, [len(lines)-1, 'DefaultState', 'Property'])
+    call setline(1, lines)
+    for check in checks
+      call call('s:Check', check)
+    endfor
+    let &l:synmaxcol = saved_limit
+  endfor
+endfor
+
 " Hidden declaration braces must retain their signal and pattern lists.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

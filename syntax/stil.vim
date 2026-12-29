@@ -244,7 +244,7 @@ if &l:synmaxcol
         \ . s:patEntry . s:patBody . '}' . s:padding . s:patClose
   let s:entryEnd = s:prior . '\%(\%(' . s:patOpen . '\|\%(Ann\|ANN\)\>\)' . s:patEntry . '\|' . s:override
         \ . '\|Ann\>\|ANN\>\%(' . s:padding . '{\*\)\@=\)' . s:patBody . s:patClose
-  unlet s:prior s:override s:patOpen s:patEntry s:patClose
+  unlet s:prior s:patOpen s:patEntry s:patClose
 endif
 " Complete expressions can contain a comment on either side of division.
 " Check remaining divisions in one pass to bound the stack.
@@ -291,6 +291,7 @@ let s:groupBodyEnd = ' end=/\ze}/' . s:declarationEnd . s:semiEnd
 execute 'syntax region stilGroupBody contained transparent matchgroup=stilDelimiter start=/{/' . s:groupBodyEnd
 " Clause 15. A signal expression can quote every bus bit individually.
 let s:value = '\%(' . s:entry . '\|' . s:signals . '\)'
+let s:afterClock = 'Termination\|DefaultState\|Base\|Alignment\|ScanIn\|ScanOut\|DataBitCount'
 let s:attributeStart = ''
 if &l:synmaxcol
   " A pin direction or group value can start on its own line. Require
@@ -299,12 +300,39 @@ if &l:synmaxcol
   " semicolons inside earlier quoted names and comments.
   let s:plain = '\%([^";/{}]*\)\@>'
   let s:earlier = s:plain . s:RepeatBatches('\%(' . s:literal . '\)' . s:plain)
+  " An isolated name and brace could be a group domain or an attribute
+  " opener. Require a field after comments and short annotations.
+  " Expand two optional lines to fit Vim's counted-group limit. Stop
+  " at the first closer. Longer spans retain the attribute fallback.
+  let s:wrap = '\%(\%(\%(.*\*CLOSE\)\@!.*\n\)\=\)\@>'
+  let s:skip = '\%(\%(\s*\)\@>\%(/\*' . repeat(substitute(s:wrap, 'CLOSE', '/', ''), 2)
+        \ . '.\{-}\*/\|\%(//.*\)\=\n\|A\%(nn\|NN\)\s*{\*'
+        \ . repeat(substitute(s:wrap, 'CLOSE', '}', ''), 2) . '.\{-}\*}\)\)\@>'
+  let s:skip = '\%(\%(' . s:skip . '\)\{0,16}\)\@>\s*'
+  " FreeRunning can name a pin, group or pattern. Only a following
+  " block confirms the property, even across comments and line breaks.
+  let s:field = s:skip . '\%(' . s:override . '\|\%(' . s:afterClock . '\)\>'
+        \ . '\%(\s*\%([.=]\|' . s:direction . '\)\)\@!\|FreeRunning\%(Clock\)\=\>'
+        \ . s:skip . '{\*\@!\%(\s*' . s:override . '\)\@!'
+        \ . '\|ScanClock\>\s*\%(' . s:comment . '\)\=\%(\%(//.*\)\=\n\s*\)\=;'
+        \ . '\|/\*\|A\%(nn\|NN\)\s*{\*\)'
+  " Check the previous header before inferring a field from its spelling.
+  let s:header = '\%(^[^/]*\<\%(Signals\|SignalGroups\|PatList\)\>\s*\%(//.*\)\=\n\)\@<='
   let s:attributeStart = ' start=~\%#=1^\%(^\%(.*{\%>' . &l:synmaxcol . 'c\)\@='
-        \ . '\%(' . s:RepeatBatches(s:earlier . ';') . s:padding
-        \ . '\%(Signals\|PatList\|SignalGroups\)\>\)\@!' . s:terms . '\%(' . s:signals . s:comments
-        \ . '\)\=\%>' . &l:synmaxcol . 'c{' . s:padding
-        \ . '\%([A-Za-z0-9_; \t]*;\s*\)\=' . s:comments . '\%(//.*\)\=\n\)\@<=~'
-  unlet s:plain s:earlier
+        \ . '\%(' . s:header . '\|\%(^' . s:header . '\s*\%(' . s:comment
+        \ . '\|//.*\)\=\n\)\@<=\)\@!\%(\s*\)\@>'
+        \ . '\%(' . s:RepeatBatches('\%(' . s:comment . '\|' . s:earlier . ';\s*\)\@>')
+        \ . '\%(\%(Signals\|PatList\|SignalGroups\)\>\|\%(' . s:destination
+        \ . '\)\={.*\n\%(' . s:field . '\)\@!\)\)\@!' . s:terms . '\%(' . s:signals . s:comments
+        \ . '\)\=\%>' . &l:synmaxcol . 'c{\s*'
+        \ . s:RepeatBatches('\%(' . s:comment . '\|[A-Za-z0-9_ \t]*;\s*\)\@>') . '\%(//.*\)\=\n\)\@<=~'
+  " A closing brace at column one wins against an empty attribute
+  " start there. Start in the gap after a pin, group or pattern entry.
+  let s:attributeStart .= ' start=~\%#=1^\%(\%(.*{\%>' . &l:synmaxcol . 'c\)\@='
+        \ . '\%(^\%(\s*\)\@>\%(\%(Signals\|SignalGroups\|PatList\)\>\)\@!' . s:entry
+        \ . '\%(' . s:direction . '\|=\s*' . s:value . '\)\=\n\)\@<='
+        \ . s:padding . '\%>' . &l:synmaxcol . 'c{[^{}]*\n' . s:skip . '}\)\@=.~rs=s'
+  unlet s:plain s:earlier s:field s:skip s:wrap s:override s:header
 endif
 let s:clock = '{\s*FreeRunning\s*' . s:fields . '\s*}'
 let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|' . s:attributes . '\|' . s:clock . '\)\s*\)\{1,32}'
@@ -318,7 +346,6 @@ unlet s:attributeStart s:entryEnd
 let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
 let s:boundedGap = '\_s*' . s:RepeatBatches(s:gapToken)
 let s:fieldEnd = s:braceEnd
-let s:afterClock = 'Termination\|DefaultState\|Base\|Alignment\|ScanIn\|ScanOut\|DataBitCount'
 if &l:synmaxcol
   " A trailing comment or annotation can span the hidden terminator's
   " line. Resume at the next attribute or pin, never at an Ann opener.
@@ -1333,7 +1360,20 @@ if &l:synmaxcol
   let s:blockHead = '\%(^\%(.*{' . s:hidden . '\)\@=' . s:wrappedEnd . '\%(\s*\)\@>'
   let s:blockOpen = s:hidden . '{\s*' . s:RepeatBatches('\%(' . s:comment . '\|' . s:values
         \ . '\%(;\|' . s:inlineNote . '\|{\*\@!' . s:body . '}\)\s*\)\@>')
-        \ . '\%(//.*\)\=\n\)\@<='
+        \ . '\%(//.*\)\='
+  " Across a newline Vim still knows which list is expected. Check
+  " only at column one or just after a wrapped comment, and commit
+  " a complete gap once to avoid rescanning each suffix.
+  let s:splitList = ''
+  let s:splitGroup = ''
+  for [s:anchor, s:offset] in [['^', ''], ['\*/' . s:firstClose, ',lc=2']]
+    let s:splitHead = ' start=~\%#=1' . s:anchor . '\%(' . s:padding
+    let s:splitEnd = s:blockOpen . '$\)\@=.~rs=s' . s:offset
+    let s:splitList .= s:splitHead . s:splitEnd
+    let s:splitGroup .= s:splitHead . '\%(' . s:destination . '\)\=' . s:splitEnd
+  endfor
+  unlet s:splitHead s:splitEnd s:anchor s:offset
+  let s:blockOpen .= '\n\)\@<='
   " Only PatList can occur inside PatternBurst. Omitting that opener
   " for group definitions keeps the domain below Vim's repetition limit.
   let s:declarationsStart = s:Resume(s:blockHead . s:RepeatBatches('\%(' . s:burst . '\|' . s:beforeList . '\)')
@@ -1771,6 +1811,11 @@ unlet s:includeStart s:includeEnd
 " Restore the list before a comment at column one can take priority.
 if &l:synmaxcol
   execute 'syntax region stilNameList transparent' . s:userStart . s:userGap . s:listEnds
+  execute 'syntax region stilDeclarations contained transparent' . s:splitList
+        \ . ' matchgroup=stilDelimiter' . s:declarationsEnd
+  execute 'syntax region stilGroupBody contained transparent' . s:splitGroup
+        \ . ' matchgroup=stilDelimiter' . s:groupBodyEnd
+  unlet s:splitList s:splitGroup
   execute 'syntax region stilDeclarations transparent' . s:declarationsStart
         \ . ' matchgroup=stilDelimiter' . s:declarationsEnd
   execute 'syntax region stilGroupBody transparent' . s:groupBodyStart
