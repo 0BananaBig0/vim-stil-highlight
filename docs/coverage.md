@@ -7,6 +7,44 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Multiline subwaveforms against 99b123b
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Duration and event scope | 1999 §18.1, pp. 84–86 and 2023 §18.2, pp. 92–95 | When the opening brace is past `synmaxcol`, recover the event list on the next line. Test splits before the colon, within a comment or time expression and before the brace. Use the next labeled Duration or Waveforms header to recover after a hidden closer. Keep event scope when another definition opens on the same hidden part of a line. |
+| Timed event lists | Same clauses and 1999 Tables 9–12, pp. 87–89 and 2023 Tables 28–31, pp. 96–98 | Batch complete timed event rows. Check the label, slash, event, index and transition back to Waveforms. Subwaveform references remain specific to Waveforms. |
+| Protected text | 1999 §§6.5, 13, pp. 58, 74 and 2023 §§6.6, 13, pp. 65, 81. Tessent ANN and pragma examples in [tool forms](#tool-forms) | Braces in comments, Ann and ANN payloads leave the event list open. The Tessent cases test highlighting inside a synthetic example. |
+
+In both editors and editions, 60 of 70 layouts disagreed with unlimited
+highlighting before this change and zero disagreed afterwards. The probe
+compared columns 1–47 at `synmaxcol=48` with `synmaxcol=0` for ten headers
+and seven event tails. At unlimited width, all byte positions in two
+additional fixtures (437 lines of event cases and 311 lines of definitions)
+agreed with the baseline. Both editors also passed the 115 and 125
+reserved-word checks and all 12 documented Tessent pragma kinds.
+
+Vim 9.2 medians in milliseconds across nine alternating pairs. The
+[eight workloads below](#timing-labels-and-vocabulary-against-acd5c65)
+ran alongside a multiline definition with 3,000 copies of
+` edge: '0ns' D/U[0]; '1ns' V;`. The replay from the start checked
+the label, U and index on the last row.
+
+| Workload | 99b123b | Updated |
+|---|---:|---:|
+| 3,000 timed event rows | 222.85 | 10.95 |
+| 3,000 single-line definitions | 18.27 | 17.95 |
+| 20,000 vectors | 69.90 | 68.81 |
+| 20,000 wrapped vectors | 116.65 | 113.72 |
+| 3,000 waveform rows | 12.57 | 10.99 |
+| 100 vector jumps | 11.49 | 11.34 |
+| 100 signal jumps | 11.69 | 10.78 |
+| 100 typed cell jumps | 8.98 | 8.52 |
+| 100 indexed cell jumps | 12.13 | 11.77 |
+
+Median wall time fell from 0.58 to 0.33 seconds and median peak RSS from
+16,336 to 16,308 KiB. The large gain applies to long runs of simple timed
+events. The smaller differences varied across runs.
+
 ## Timing labels and vocabulary against acd5c65
 
 | Rule | Evidence (printed pages) | Result |

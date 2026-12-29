@@ -203,7 +203,8 @@ if &l:synmaxcol
         \ . s:waveClose
   " Two braces close the event list and its pin. Keep Waveforms for the next pin.
   let s:mapEnd = s:namedHeader . ' end=~\%#=1^\%(\s*["''A-Za-z_]\)\@=' . s:waveClose
-  let s:subwaveEnd = s:waveEnd . ' end=~^\ze\s*Waveforms\>' . s:gap . '{~'
+  " Waveforms can follow the last visible closing brace on the same line.
+  let s:subwaveEnd = s:waveEnd . ' end=~\ze\<Waveforms\>' . s:gap . '{\*\@!~'
   unlet s:namedHeader s:waveClose
   " A new group assignment or pin direction can also end an attribute list.
   let s:nextDeclaration = ' end=~\%#=1^\ze\s*' . s:entry . '\%(==\@!\|' . s:direction . '[;{]\)~'
@@ -811,7 +812,6 @@ syntax match stilFunction contained /\%#=1\<[A-Za-z_]\w*\>\ze(/
 let s:label = '\%(\.\@1<!' . s:segment . '\)\@>' . s:suffix
 execute 'syntax match stilLabel keepend ~\%#=1' . s:label . '\ze' . s:boundedGap . ':=\@!~'
       \ . ' contains=stilQuotedSegment,stilLineComment,stilBlockComment'
-unlet s:label
 syntax match stilEventSlash contained +/\%([/*]\)\@!+ nextgroup=@stilEvent skipwhite skipnl skipempty
 syntax cluster stilExprTokens contains=@stilNames,stilUnit,stilOperator,stilFunction,stilQualifier
 execute "syntax region stilExpression matchgroup=stilDelimiter start=/'/ end=/'/" . s:exprEnd
@@ -904,9 +904,6 @@ execute 'syntax match stilInheritedChar contained transparent #\<[A-Za-z0-9]\+\z
 syntax cluster stilSubwaveItems contains=stilLabel,stilExpression,stilSubwaveEvents,@stilTrivia
 execute 'syntax region stilSubwaves contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
       \ . s:subwaveEnd . ' contains=@stilSubwaveItems,stilSubwaveRows'
-" SubWaveforms defines event sequences. Only Waveforms can invoke them.
-execute 'syntax region stilSubwaveEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:subwaveEnd . ' contains=@stilNames,stilExpression,stilEvent,stilLabel'
 syntax cluster stilWaveItems contains=@stilNames,stilWaveTime,stilEvent,stilLabel,stilQualifier,stilFlag,
       \stilSubstitution,stilCharInherit,stilSubwaveRef,stilSubwaveRepeat
 execute 'syntax region stilEvents contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
@@ -915,12 +912,35 @@ execute 'syntax region stilEvents contained transparent matchgroup=stilDelimiter
 " A division or event separator is safe here, but a comment can hide a brace.
 let s:time = '''[][a-zA-Z0-9_ \t.,@()+*/?:=!<>-]*''[][a-zA-Z0-9_ \t.\\#?/]*;'
 let s:times = '\%(\s*\%(\h\w*\s*:\s*\)\=' . s:time . '\)\{1,32}\s*'
-call s:BatchRows('stilWave', '\%(.*/[*/]\)\@!' . s:times, '@stilWaveItems')
+let s:timedRows = '\%(.*/[*/]\)\@!' . s:times
+call s:BatchRows('stilWave', s:timedRows, '@stilWaveItems')
+" SubWaveforms defines event sequences. Only Waveforms can invoke them.
+syntax cluster stilSubwaveTokens contains=@stilNames,stilExpression,stilEvent,stilLabel
+call s:BatchRows('stilSubwaveEvent', s:timedRows, '@stilSubwaveTokens')
+unlet s:timedRows
 " Keep braces inside complete strings, annotations and comments inert.
 " Leave unfinished rows to the multiline regions.
 let s:plain = '\%([^{}"''/]*\)\@>'
 let s:token = '\%(' . s:expression . '\|"[^"]*"\|' . s:inlineNote . '\|' . s:comment . '\|/[*/]\@!\)'
 let s:body = s:plain . s:RepeatBatches(s:token . s:plain)
+" A long Duration expression can hide the opener of a multiline definition.
+" Require an unfinished body so a complete row never opens another region.
+let s:subwaveStart = ''
+if &l:synmaxcol
+  " Skip complete tokens before the brace. A split time expression may
+  " leave just its closing apostrophe and comments on this line.
+  let s:subwaveStart = ' start=~\%#=1^\%(^\%(' . s:padding . 'SubWaveforms' . s:padding
+        \ . '{\*\@!\)\=' . s:body . '\%(''' . s:padding . '\)\='
+        \ . '\%>' . &l:synmaxcol . 'c{\*\@!' . s:body . '\%(//.*\)\=\n\)\@<=~'
+  " A hidden closer may be followed by another opener or a multiline
+  " annotation. A new Duration definition unambiguously ends the events.
+  let s:subwaveEnd .= ' end=~\%#=1\ze\%(\<\h\|"\)\@=' . s:label . s:boundedGap . ':'
+        \ . s:boundedGap . 'Duration\>~'
+endif
+execute 'syntax region stilSubwaveEvents contained transparent' . s:subwaveStart
+      \ . ' matchgroup=stilDelimiter start=/{/ end=/}/' . s:subwaveEnd
+      \ . ' contains=@stilSubwaveTokens,stilSubwaveEventRows'
+unlet s:subwaveStart s:label
 " BatchRows and the expression already consume trailing space. Only look
 " for comments there to avoid rescanning a long gap on incomplete rows.
 let s:definition = s:comments . s:destination . ':' . s:padding . 'Duration' . s:padding

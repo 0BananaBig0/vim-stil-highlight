@@ -1022,6 +1022,46 @@ for g:stil_version in [1999, 2023]
             \ " '0ns' D; }", '}'], [[1, 'Duration', 'Property'], [1, '{', 'Delimiter'],
             \ [2, 'D;', 'Event'], [3, '}', 'Delimiter']])
     endif
+    " Split definitions can hide either brace on a different line.
+    let gap = repeat(' ', 48)
+    for [header, closer] in [
+          \ [["SubWaveforms { pulse: Duration '1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns'", gap . '{'], ' }'],
+          \ [['SubWaveforms {', 'pulse: Duration', " '1ns'" . gap . '{ D; // first'], ' }'],
+          \ [['SubWaveforms {', 'pulse', ": Duration '1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' /* open", '*/' . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration 'a +", "1ns'" . gap . '{'], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' {",
+          \    " '0ns' D;" . gap . "} next: Duration '1ns' {"], ' }'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' {"], gap . '} /* end */'],
+          \ [['SubWaveforms {', "pulse: Duration '1ns' {"], gap . '} // end']]
+      let row = len(header)
+      call s:Example(header + [" '0ns' D/U[0];" . closer,
+            \ "Duration: Duration '2ns' { L; }", '}', 'Waveforms { pin { 01 { D; } } }'],
+            \ [[row, 'U[', 'Event'], [row, '0]', 'Number'],
+            \  [row+1, 'Duration:', 'Label'], [row+1, "Duration '", 'Property'],
+            \  [row+1, '{', 'Delimiter'], [row+1, 'L;', 'Event'],
+            \  [row+2, '}', 'Delimiter'], [row+3, '01', 'WaveformChar']])
+    endfor
+    for [opening, closing, role] in [['/*', '*/', 'BlockComment'], ['Ann {*', '*}', 'Annotation'],
+          \ ['ANN {*', '*}', 'Annotation']]
+      call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {",
+            \ " '0ns' D;" . gap . '} ' . opening . ' start', ' note ' . closing,
+            \ " /* next */ Duration: Duration '2ns' { L; }", '}'],
+            \ [[3, 'note', role], [4, "Duration '", 'Property'], [4, '{', 'Delimiter'], [5, '}', 'Delimiter']])
+    endfor
+    call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {",
+          \ " '0ns' D;" . gap . '}', '} Waveforms { pin { 01 { D/U; } } }'],
+          \ [[3, 'Waveforms', 'Block'], [3, '01', 'WaveformChar'], [3, 'U;', 'Event']])
+    call s:Example(['SubWaveforms {', "pulse: Duration '1ns' {"]
+          \ + repeat([" edge: '0ns' D/U[0]; '1ns' V;"], 33)
+          \ + [' /* ignore' . gap . '} */', ' ANN {* TESSENT_PRAGMA procedure load' . gap . '} *}',
+          \    ' Ann {* note' . gap . '} *}', ' L/H[1];', '}', '}', 'Timing next { }'],
+          \ [[2, 'edge', 'Label'], [33, 'D/', 'Event'], [33, '/', 'EventSlash'],
+          \  [34, '0]', 'Number'], [34, 'V;', 'Event'], [35, 'ignore', 'BlockComment'],
+          \  [36, 'procedure', 'PragmaKind'], [37, 'note', 'Annotation'], [38, 'H[', 'Event'],
+          \  [38, '1]', 'Number'], [40, '}', 'Delimiter'], [41, 'Timing', 'Block']])
     " A complete nested block has its own closing brace in either edition.
     call s:Example(['Signals {', ' clk In {', " FreeRunningClock { Period '10ns'; OffState U; Gated; }",
           \ ' }', '}', 'Pattern run { Stop; }'],
