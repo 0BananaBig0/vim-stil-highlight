@@ -26,6 +26,9 @@ the fix. Another 36 wrapped multi-bit layouts per setting matched.
 The checks used a 256 KiB regex budget. Both editors also exercised
 115 and 125 reserved words, 38 Siemens examples per edition, all 12
 documented pragma kinds and stress rows with 10,000 repeat flags.
+Review cases checked that another vector or scan chain before a
+closing marker leaves the example inside its enclosing text. Stress
+cases included 10,000 inline vectors or annotations on one line.
 
 Vim 9.2 medians in milliseconds from nine alternating pairs on CPU 4.
 The first six workloads visit ten blocks of 1,200 rows at a column
@@ -34,24 +37,24 @@ The final three workloads each visit 100 positions in 20,000 rows.
 
 | Workload | 8096b9a | Updated |
 |---|---:|---:|
-| Last scan row before a pin | 158.45 | 3.25 |
-| Repeat flag before a timed pin | 202.10 | 4.78 |
-| Last scan row with 256 digits | 1455.45 | 9.72 |
-| Last inverted typed cell | 545.43 | 7.77 |
-| Scan row 160 lines above the terminator | 148.39 | 193.43 |
-| Last multi-bit row with two values | 3.57 | 3.84 |
-| 40 wrapped scan calls | 38.33 | 36.64 |
-| 20,000 vectors | 153.55 | 149.95 |
-| 20,000 wrapped vectors | 248.31 | 248.54 |
-| 3,000 waveform rows | 26.90 | 29.45 |
-| 100 vector jumps | 24.69 | 26.65 |
-| CT records | 18.31 | 39.82 |
-| Quoted pins | 23.21 | 53.11 |
-| Indexed cells | 24.86 | 71.06 |
+| Last scan row before a pin | 95.90 | 4.83 |
+| Repeat flag before a timed pin | 134.46 | 5.60 |
+| Last scan row with 256 digits | 959.08 | 24.00 |
+| Last inverted typed cell | 336.88 | 4.25 |
+| Scan row 160 lines above the terminator | 99.38 | 129.99 |
+| Last multi-bit row with two values | 2.11 | 5.65 |
+| 40 wrapped scan calls | 22.21 | 21.28 |
+| 20,000 vectors | 91.73 | 99.28 |
+| 20,000 wrapped vectors | 151.42 | 148.17 |
+| 3,000 waveform rows | 16.87 | 17.63 |
+| 100 vector jumps | 15.88 | 16.04 |
+| CT records | 10.49 | 25.11 |
+| Quoted pins | 14.93 | 31.57 |
+| Indexed cells | 14.06 | 45.80 |
 
-Median wall time fell from 3.25 to 1.09 seconds and median peak RSS
-went from 19,576 to 19,048 KiB. Checking for enclosing text across
-more quoted rows costs up to 0.46 ms extra per jump in these lists.
+Median wall time fell from 2.12 to 0.72 seconds and median peak RSS
+rose from 19,620 to 20,076 KiB. Checking for enclosing text across
+more quoted rows costs up to 0.32 ms extra per jump in these lists.
 Distant scan jumps also took longer. Both versions colored the
 uncorroborated digits 160 lines above the terminator as numbers.
 

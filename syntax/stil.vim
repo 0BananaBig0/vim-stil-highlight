@@ -1786,7 +1786,10 @@ let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:line . '\{0,1023}\)\@>' . s:closer . '\
 " and their own trailing comments, leaving an outer */ or *} visible.
 let s:row = '\%(\%([^*]*\)\@>$\|' . s:RepeatBatches(s:record . '\s*')
       \ . '\%(\%(!\s*\)\="[^"]*"\|CT\w\+\s*;\)\=' . s:padding . '\%(//\%(.*\*[}/]\)\@!.*\)\=\)'
-let s:moreRows = '\%(\%(\n\%(\%([^*{=]*\)\@>$\|\s*\%(\%(!\s*\)\="\|CT\w\+\s*;\)\@=' . s:row
+" The closing marker may follow another ScanChain or vector.
+let s:text = '\%([^"{*/]*\)\@>'
+let s:text .= s:RepeatBatches('\%({\*\@!\|"[^"]*"\|/[*/]\@!\|\*[}/]\@!\)' . s:text)
+let s:moreRows = '\%(\%(\n\%(\%([^*]*\)\@>$\|\s*\%(\%(!\s*\)\="\|CT\w\+\s*;\)\@=' . s:row
       \ . '\|' . s:text . '\)\)\@>\)'
 " Most lists have no possible closer in the window.
 let s:marker = '\%(\%([^*]*\%(\n[^*]*\)\{0,1023}\)\@>\*\)\@='
@@ -1829,7 +1832,11 @@ execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' 
 let s:plain = '\%([^"{*/]*\)\@>'
 let s:field = '\%(}\|@\s*\d\|' . s:rowSegment . '\s*[.=[]\|A\%(nn\|NN\)\>\s*{\*\)'
 let s:trailing = s:comment . '\%(\S\|\n\s*' . s:field . '\)\@='
-let s:text = s:plain . s:RepeatBatches('\%(\*[}/]\@!\|"[^"]*"\|' . s:trailing . '\|/\*\@!\)' . s:plain)
+" Follow consecutive vector blocks and complete inline annotations.
+let s:brace = '{\%(\*\@!\|\%(\*.\{-}\*}\)\@>\)'
+let s:text = s:plain . s:RepeatBatches('\%(' . s:brace . '\|\*[}/]\@!\|"[^"]*"\|'
+      \ . s:trailing . '\|/\*\@!\)' . s:plain)
+unlet s:brace
 let s:line = '\%(\%(' . s:text . '\n\)\@>\)'
 let s:sampleEnd = '\%(\%(' . s:line . '\{0,1023}\)\@>' . s:text
       \ . '\%(' . s:closer . '\|/\*\)\)\@!'
@@ -1857,13 +1864,11 @@ let s:chunk = s:dataRun . '\%(' . s:comment . s:dataRun . '\)\='
 let s:stream = s:chunk . s:lineComment
 let s:following = '\%(' . s:patternOpener . '\|ScanChain\>\|I\%(DDQ\|ddq\)TestPoint\>\)'
 let s:last = s:chunk . ';\%(' . s:nextField . '\|' . s:between . '}' . s:notes . s:following . '\)'
-" A following inline vector can still be part of a quoted example.
-let s:inlineBlock = '\%(\%(' . s:text . '{\*\@!\)\=\)\@>'
 let s:terminator = '\%(\%(\%(.*\)\@>\n\)\{2,8}\%([^;]*\)\@>;\)\@='
 let s:wrapped = '\%#=1^' . s:serial . s:terminator . s:stream
       \ . '\%(\%(\%(\n\s*[A-Za-z0-9#%\\]' . s:stream . '\)\@>\)\{1,7}\n'
 execute 'syntax sync match stilRestart grouphere stilVector ~' . s:wrapped
-      \ . s:last . s:inlineBlock . s:sampleEnd . '\)\@=~'
+      \ . s:last . s:sampleEnd . '\)\@=~'
 " A pin after the brace identifies a wrapped multi-bit value. Two
 " closing braces alone can also end a call and the enclosing pattern.
 execute 'syntax sync match stilRestart grouphere stilVectorResume ~' . s:wrapped
@@ -1872,7 +1877,7 @@ execute 'syntax region stilMultiResume contained transparent start=~\%#=1^\%(^' 
       \ . s:stream . '\n\)\@<=\ze\s*[A-Za-z0-9#%\\]~ matchgroup=stilDelimiter end=/}/' . s:recover
       \ . ' contains=@stilPayload,stilAnnotation,stilMultiRows'
 unlet s:wrapped s:terminator
-unlet s:dataRun s:chunk s:following s:serial s:stream s:last s:inlineBlock s:nextField s:patternOpener
+unlet s:dataRun s:chunk s:following s:serial s:stream s:last s:nextField s:patternOpener
 unlet s:recover s:vectorEnd s:entry s:values s:dataRow s:afterData s:sampleEnd s:direction
 unlet s:closer s:lineComment s:short s:note s:near s:plain s:text s:line s:trailing s:field s:rowSegment
 unlet s:break s:between s:notes s:gap s:restart s:textEnd

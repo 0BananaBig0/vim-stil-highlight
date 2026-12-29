@@ -1432,12 +1432,22 @@ for g:stil_version in [1999, 2023]
   for [head, endmark, role] in [['Ann {*', '*}', 'Annotation'],
         \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
         \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
+    if role !=# 'Annotation'
+      enew!
+      call setline(1, [head] + repeat([' 01'], 40) + [' ; } V { p=H; } Ann {* note *}', endmark])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(41, '01', role)
+    endif
     for sample in [[' 01', ' 01; clk=P; } Stop;'], [' \r4 01', ' ; } Stop;'],
           \ [' 01', ' ; } V { pin=H; }'], [' 01', ' ; pin=H; } V { q=X; }'],
-          \ [' ! "ff" IddqTestPoint;', ' } ScanIn si;'], [' "ff" CT1;', ' } ScanIn si;']]
+          \ [' 01', ' ; } V { p=H; } V { q=X; }'], [' 01', ' ; } pin=X; } V { p=H; }'],
+          \ [' 01', ' ; clk=P; }', 'V { p=H; }'], [' 01', ' ; } Stop;', 'V { q=X; }'],
+          \ [' ! "ff" IddqTestPoint;', ' } ScanIn si;', ' } ScanChain c2 { ScanLength 1; }'],
+          \ [' "ff" IddqTestPoint;', ' } ScanIn si;', ' V { pin=H; }'],
+          \ [' "ff" CT1;', ' } ScanIn si;']]
       if role ==# 'String' && sample[0] =~# '"' | continue | endif
       enew!
-      call setline(1, [head] + repeat([sample[0]], 40) + [sample[1], endmark])
+      call setline(1, [head] + repeat([sample[0]], 40) + sample[1:] + [endmark])
       setlocal synmaxcol=48 syntax=stil
       call s:Check(41, sample[0][1:2], role)
       if sample[0] =~# '"'
