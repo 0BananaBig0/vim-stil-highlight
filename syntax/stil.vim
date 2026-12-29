@@ -36,7 +36,7 @@ syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
 syntax keyword stilStatement W Start Stop Goto nextgroup=@stilReference skipwhite skipnl skipempty
 syntax cluster stilVectorBodies contains=stilVector,stilCallBody
 syntax cluster stilStatementBodies contains=@stilVectorBodies,stilWaves,stilDeclarations,stilGroupBody,
-      \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilCellList,stilRoutineList,stilClockBody,
+      \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilTimedWrap,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,@stilSpecContexts,stilClockList,stilEnvironmentBody,stilNameMapBody,
       \stilFileFields,stilReportBody,stilRecords,stilTermination
@@ -996,6 +996,9 @@ execute 'syntax match stilCallTarget contained transparent ~\%#=1' . s:target . 
 " only the preceding line, ignoring braces in names, comments and notes.
 let s:vectorEnd = ''
 let s:recover = ''
+let s:assignmentStart = ''
+let s:timedEnd = ''
+let s:blockStart = ''
 " Share the inline annotation rule with complete procedure and macro rows.
 let s:gapOnLine = '\s*\%(' . s:comment . '\)\='
 let s:note = 'A\%(nn\|NN\)\>' . s:gapOnLine . s:inlineNote
@@ -1003,19 +1006,54 @@ if &l:synmaxcol
   " Skip terminated fragments after the hidden brace. Commit each run
   " before testing the terminator so a wrapped '=LH' stays open.
   let s:plain = '\%([^";{}*/]*\)\@>'
-  let s:token = '\%("[^"]*"\|{\*\@!\|' . s:comment . '\|/[*/]\@!\|\*[}/]\@!\)'
-  let s:trailer = s:plain . s:RepeatBatches(s:token . s:plain)
+  " Repeat and length operands can contain arithmetic and quoted names.
+  " Only the statement scan may cross an opening brace.
+  let s:token = '\%("[^"]*"\|' . s:comment . '\|/[*/]\@!\|\*[}/]\@!\)'
+  let s:values = s:plain . s:RepeatBatches(s:token . s:plain)
+  let s:trailer = s:plain . s:RepeatBatches('\%({\*\@!\|' . s:token . '\)' . s:plain)
         \ . '\%([;}]\|' . s:inlineNote . '\)'
   " Batch comments together with statements to stay within Vim's
   " counted-group limit when checking both sides of an inner brace.
   let s:space = '\%(\s*\)\@>'
-  let s:boundary = s:hiddenBrace . s:space
-        \ . s:RepeatBatches('\%(' . s:comment . '\|' . s:trailer . s:space . '\)\@>')
+  let s:prior = s:space . s:RepeatBatches('\%(' . s:comment . '\|' . s:trailer . s:space . '\)\@>')
+  let s:boundary = s:hiddenBrace . s:prior
   let s:closed = s:boundary . '\%(//.*\)\=\n\)\@<='
-  unlet s:plain s:token s:trailer s:space
+  unlet s:plain s:trailer s:space
+  " A long scan stream can outlive the 16 separators checked by stilTail.
+  " Recover its hidden = from the preceding line, skipping complete
+  " statements and protected text. Leave @ offsets and := to their rules.
+  " Signal expressions can contain any number of quoted pin names.
+  " Only double quotes and comments protect punctuation inside them.
+  let s:plain = '\%([^";/@:=}{]*\)\@>'
+  let s:left = s:plain . s:RepeatBatches('\%(' . s:protected . '\)\@>' . s:plain)
+  let s:hidden = '\%>' . &l:synmaxcol . 'c'
+  " A fresh offset cannot continue the previous assignment. Check for
+  " a hidden operator before splitting the preceding row into statements.
+  let s:long = '~\%#=1^\%(\s*@\)\@!\%(^\%(.*' . s:hidden . '[={]\)\@='
+  let s:before = s:long . s:prior . s:left
+  let s:payload = s:values . '\%(//.*\)\=\n\)\@<=~'
+  let s:equal = s:before . s:hidden . '=' . s:payload
+  let s:assignmentStart = ' start=' . s:equal
+  " If a repeat, length or decimal expression wraps, the first token is
+  " still an operand. Skip complete pairs inside the outer parentheses.
+  let s:part = '\%([^";{}*/()]*\)\@>'
+  let s:term = s:part . s:RepeatBatches(s:token . s:part)
+  let s:formulaStart = s:before . s:hidden . '=' . s:padding . '\\\%([rl]\|d[A-Za-z0-9]*\)' . s:padding
+        \ . '(' . s:term . s:RepeatBatches('(' . s:term . ')' . s:term) . '\%(//.*\)\=\n\)\@<=~'
+  unlet s:part s:term s:token
+  " An offset can precede a single pair or open a block past the limit.
+  let s:offset = s:before . '@' . s:padding . '\d\+' . s:padding
+  let s:single = s:offset . s:left . s:hidden . '=' . s:payload
+  let s:open = s:hidden . '{\*\@!' . s:RepeatBatches(s:left . '=' . s:values . ';')
+        \ . '\%(' . s:left . '=\)\=' . s:payload
+  let s:timedOpen = s:offset . s:open
+  " The offset may already have selected stilTimed on an earlier line.
+  let s:splitOpen = s:long . s:padding . s:open
+  let s:blockStart = ' start=' . s:splitOpen
+  let s:timedEnd = ' end=' . s:single . ' end=' . s:timedOpen . ' end=' . s:equal . ' end=' . s:splitOpen
+  unlet s:prior s:plain s:left s:before s:hidden s:payload s:offset s:long s:values s:equal s:open s:splitOpen
   " A second open block can continue the same kind of data. A new pin
   " assignment instead releases the inner block, even with a split value.
-  let s:single = s:hiddenBrace . s:padding . '@\s*\d\+\s*' . s:rowName . '=[A-Za-z? \t]*\n\)\@<='
   let s:recover = ' end=~\%#=1^' . s:boundary . '\%(\%(@\s*\d\+\s*\)\=' . s:destination
         \ . '\%(\[[0-9. -]*]\s*\)\==[^{}]*\)\=\%(//.*\)\=\n\)\@<=~'
   " A hidden brace ends the inner data. A following pin still belongs to
@@ -1164,10 +1202,13 @@ execute 'syntax region stilMultiData contained transparent matchgroup=stilDelimi
 let s:restart = '\%(["''@]\|\h\%(\w*\)\@>' . s:boundedGap . '\%([.=[{"]\|:=\)\)~'
 let s:afterComment = &l:synmaxcol ? ' end=~\%#=1\*/\ze\s*' . s:restart . 'lc=2' : ''
 let s:assignmentEnd = ' end=~\%#=1^\ze' . s:padding . s:restart . s:afterComment
-execute 'syntax region stilAssignment contained transparent matchgroup=stilOperator'
-      \ . ' start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
-      \ . s:assignmentEnd . s:vectorEnd . ' contains=@stilPayload'
 unlet s:restart s:afterComment
+" Skip complete scan rows during replay. Keep operators, readbacks and
+" the terminating semicolon in the surrounding assignment.
+let s:bits = '\%([A-Za-z0-9#% \t]*\)\@>'
+let s:scan = '\%([A-Za-z0-9#%\\]\)\@=' . s:bits . s:RepeatBatches('\\[wmjrlhd]' . s:bits)
+call s:BatchRows('stilPayload', s:scan, '@stilPayload')
+unlet s:bits s:scan
 " Only the visible lines need individual data and substitution matches.
 syntax match stilData contained display /\%#=1[A-Za-z0-9]\+/
 syntax match stilFlag contained display /\\\%([wmj]\|[rl]\d\+\)/
@@ -1208,11 +1249,10 @@ execute 'syntax match stilStatement #\<ANN\>\ze' . s:gap . '{\*#'
 " In non-cyclized data, @ and its offset may be separated by comments or
 " whitespace. The next = or { selects a single event list or a timed block.
 execute 'syntax region stilTimed contained transparent matchgroup=stilOperator start=/@/ matchgroup=NONE end=/\ze[={};]/'
-      \ . s:recover . ' contains=@stilNames,stilExpression nextgroup=stilTimedBlock,stilTimedValue'
-execute 'syntax region stilTimedBlock contained transparent matchgroup=stilDelimiter start=/{/ end=/}/' . s:recover
-      \ . ' contains=@stilNames,stilExpression,stilTimedValue'
-execute 'syntax region stilTimedValue contained transparent matchgroup=stilOperator start=/=/ end=/;/ end=/\ze}/'
-      \ . s:recover . s:assignmentEnd . ' contains=stilEvent,stilEventSlash,@stilTrivia'
+      \ . s:recover . s:timedEnd . ' contains=@stilNames,stilExpression nextgroup=stilTimedBlock,stilTimedValue,stilTimedWrap'
+let s:blockEnd = ' end=/}/' . s:recover . ' contains=@stilNames,stilExpression,stilTimedValue,stilTimedTail'
+let s:valueEnd = ' end=/;/ end=/\ze}/' . s:assignmentEnd . ' contains=stilEvent,stilEventSlash,@stilTrivia'
+unlet s:timedEnd
 
 " Defer simple offset rows during replay. Expressions, comments and
 " incomplete event lists still use the regions above.
@@ -1220,7 +1260,7 @@ let s:pair = '\h\w*\s*=[A-Za-z? \t]\+;\s*'
 let s:offset = '@\s*\d\+\s*\%(' . s:pair . '\|{\s*\%(' . s:pair . '\)\{1,32}}\s*\)'
 call s:BatchRows('stilTimed', s:offset, 'stilTimed,stilLineComment')
 syntax cluster stilVectorTokens add=stilTimedRows
-unlet s:recover s:vectorEnd s:assignmentEnd s:pair s:offset
+unlet s:pair s:offset
 
 " Clause 10 allows Include at statement positions inside other blocks.
 " Require a filename so Include can still be literal waveform characters.
@@ -1248,6 +1288,21 @@ syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=s
 call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
 unlet s:definition
 " Define after comments so a continuation can begin with /* at column one.
+" Only the literal = gets an operator group. A recovered start must
+" leave the first byte for the payload, even without indentation.
+execute 'syntax region stilAssignment contained transparent' . s:assignmentStart
+      \ . ' matchgroup=stilOperator start=/=/ end=/;/ end=/\ze{/ end=/\ze}/'
+      \ . s:assignmentEnd . s:vectorEnd . ' contains=@stilPayload,stilPayloadRows,stilFormulaTail'
+if &l:synmaxcol
+  execute 'syntax region stilFormulaTail contained transparent start=' . s:formulaStart
+        \ . ' matchgroup=stilOperator end=/)/ end=/\ze[;{}]/ contains=@stilFormulaTokens'
+  unlet s:formulaStart
+endif
+execute 'syntax region stilTimedValue contained transparent' . s:assignmentStart
+      \ . ' matchgroup=stilOperator start=/=/' . s:recover . s:valueEnd
+" When both { and = were hidden, restore the block around its value.
+execute 'syntax region stilTimedBlock contained transparent' . s:blockStart . ' matchgroup=stilDelimiter start=/{/' . s:blockEnd
+unlet s:assignmentStart s:assignmentEnd s:vectorEnd s:recover s:blockStart
 " Match through the semicolon once, even when it starts the next line.
 let s:dataRun = '\%([ \tA-Za-z0-9\\%#]*\)\@>'
 execute 'syntax match stilTail contained transparent keepend ~\%#=1^'
@@ -1255,12 +1310,12 @@ execute 'syntax match stilTail contained transparent keepend ~\%#=1^'
 syntax region stilTailEnd contained display transparent matchgroup=stilOperator start=/;/ end=/\ze.\|$/
 " A timed continuation takes precedence over ordinary vector data.
 if &l:synmaxcol
-  execute 'syntax region stilTimedTail contained transparent start=~\%#=1^\%(\s*[A-Za-z?]\)\@=' . s:single
-        \ . '~ matchgroup=stilOperator end=/;/ end=/\ze}/ contains=stilEvent,stilEventSlash,@stilTrivia'
-  syntax cluster stilVectorTokens add=stilTimedTail
-  unlet s:single
+  execute 'syntax region stilTimedTail contained transparent start=' . s:single . ' matchgroup=stilOperator' . s:valueEnd
+  execute 'syntax region stilTimedWrap contained transparent start=' . s:timedOpen . ' matchgroup=stilDelimiter' . s:blockEnd
+  syntax cluster stilVectorTokens add=stilTimedTail,stilTimedWrap
+  unlet s:single s:timedOpen
 endif
-unlet s:dataRun s:separator
+unlet s:dataRun s:separator s:blockEnd s:valueEnd
 syntax region stilAnnotation start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/
       \ contains=stilPragma,stilPragmaOption,stilPragmaString
