@@ -12,7 +12,7 @@ ATPG behavior.
 | Rule | Evidence (printed pages) | Result |
 |---|---|---|
 | Signal references and comments | 1999 §§6.5, 6.8, 6.14, pp. 58–59, 63 and 2023 §§6.6, 6.9, 6.15, pp. 65–66, 70 | Skip punctuation in quoted pins and comments when looking for an offset or pair boundary. |
-| Ordinary data | 1999 §21.1, pp. 100–101 and 2023 §21.2, pp. 108–109 | A completed timed pair releases the next ordinary pin even if the offset alone was visible. |
+| Ordinary data | 1999 §21.1, pp. 100–101 and 2023 §21.2, pp. 108–109 | A completed timed pair releases the next ordinary pin even if the offset alone was visible. The next equals sign can wrap or precede a comment containing braces. |
 | Single timed pair | 1999 §21.3, p. 102 and 2023 §21.4, p. 110 | Recover a hidden @ before the time, pin or equals sign. An equals sign at column one still introduces events. |
 | Timed block | Same clauses | Keep the offset through multiple pairs. Release the inner block before the next offset or ordinary assignment. |
 | Annotations | 1999 §13, p. 74 and 2023 §13, p. 81, plus [Tessent examples](#tool-forms) | An intervening ANN can contain an apparent offset inside a pragma option. Only the offset outside the annotation starts events. |
@@ -23,6 +23,9 @@ and terminal-mode gVim. Additional sweeps per editor and edition compared
 the continuation and following statement in 2,754 offset placements,
 1,296 semicolon placements, 600 layouts starting on the vector header
 and 108 layouts with intervening Tessent annotations. No mismatches.
+Each editor also passed 100 jumps through 100 split vectors at column
+limits 48 and 3000 in both editions. The same vector opener and offset
+inside an annotation, block comment or quoted signal kept its text role.
 For complete timed vectors, visible groups matched b462594 on 2,560
 lines per edition at both 48 and unlimited columns. With
 `maxmempattern=256` KiB, checks included 3,000 repeated pairs, blocks,
@@ -36,18 +39,18 @@ complete braced offset containing 80 events at a column limit of 48.
 
 | Workload | b462594 | Updated |
 |---|---:|---:|
-| 1,000 timed calls | 183.84 | 75.97 |
-| 3,000 offset rows | 9.80 | 11.27 |
-| 20,000 vectors | 80.61 | 82.94 |
-| 20,000 wrapped vectors | 134.00 | 130.45 |
-| Hidden operator, 512 characters per row | 122.47 | 107.80 |
-| 3,000 waveform rows | 12.12 | 14.22 |
-| 100 vector jumps | 13.87 | 15.34 |
+| 1,000 timed calls | 147.94 | 58.26 |
+| 3,000 offset rows | 8.68 | 9.09 |
+| 20,000 vectors | 71.08 | 69.37 |
+| 20,000 wrapped vectors | 115.07 | 112.28 |
+| Hidden operator, 512 characters per row | 107.56 | 93.41 |
+| 3,000 waveform rows | 11.52 | 11.99 |
+| 100 vector jumps | 12.18 | 11.78 |
 
-Median wall time for the combined workloads fell from 0.83 to 0.71
-seconds and median peak RSS from 16,688 to 16,312 KiB. The complete
-timed call workload was 2.4× faster. Several short workloads took
-1–3 ms longer. Split or complex offsets still use the individual
+Median wall time for the combined workloads fell from 0.70 to 0.60
+seconds and median peak RSS from 16,604 to 16,496 KiB. The complete
+timed call workload was 2.5× faster. Offset and waveform rows took
+about 0.4–0.5 ms longer. Split or complex offsets still use the individual
 syntax regions. The editor's column and synchronization limits still
 apply.
 

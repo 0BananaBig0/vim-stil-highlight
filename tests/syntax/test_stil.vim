@@ -871,6 +871,12 @@ for g:stil_version in [1999, 2023]
             \  [3, 'LH', 'Data'], [3, 'Stop', 'Statement']])
     endfor
     " A hidden semicolon or brace can separate two different kinds of data.
+    for [suffix, tail] in [['io', '=LH;'], ['io= /* @30 { */', 'LH;'],
+          \ ['"io;@"[0] /* } */', '=LH;'], ['io= // @30 {', 'LH;']]
+      call s:Example(['Pattern run {', 'V {', ' @10 { p=' . repeat('D', limit + 1)
+            \ . '; } ' . suffix, tail, ' clk=LH; } Stop;', '}'],
+            \ [[3, 'LH', 'Data'], [4, 'clk', 'Name'], [4, 'LH', 'Data'], [4, 'Stop', 'Statement']])
+    endfor
     call s:Example(['V {', ' @10 { p=' . repeat('D', limit + 1)
           \ . '; } ANN {* TESSENT_PRAGMA procedure -type "@50" *} @30',
           \ 'io=LH;', ' clk=LH; } Stop;'], [[2, 'io', 'Name'], [2, 'LH', 'Event'],
@@ -3066,12 +3072,26 @@ for g:stil_version in [1999, 2023]
     setlocal syntax=stil
     call s:Check(4, 'D;', 'Event')
   endif
+  " Repeated jumps across the sync window must find vectors whose first
+  " timed assignment starts on the next line.
+  enew!
+  let rows = [' V {', ' @10 { pin=' . repeat('DU', 40) . '; } @20 io=', '']
+        \ + repeat([' // gap'], 10) + ['LH;', ' clk=LH; } Stop;']
+  call setline(1, ['Pattern run {'] + repeat(rows, 100) + ['}'])
+  setlocal synmaxcol=48 syntax=stil
+  for n in range(100)
+    let nr = len(rows) * (1 + (n * 73) % 100)
+    call s:Check(nr, 'LH', 'Event')
+    call s:Check(nr + 1, 'LH', 'Data')
+    call s:Check(nr + 1, 'Stop', 'Statement')
+  endfor
   " A first lookup in multiline text must not restart at sample STIL code.
   for [open, close, role] in [['Ann {*', '*}', 'Annotation'],
         \ ['ANN {* TESSENT_PRAGMA variable x', '*}', 'Annotation'],
         \ ['/*', '*/', 'BlockComment'], ['Signals { "', '" In; }', 'String']]
     let samples = [[' sample', 'V { x=1; }'], [' sample', 'ScanLength 10;'],
           \ [' sample', 'SignalGroups { a=pin; }'], ['W init;', 'V { x=1; }'],
+          \ ['W init;', 'V {', ' @10 { x=D; } }'],
           \ ['W init;', 'V { x=1; }', ' * example/test'],
           \ ['ScanChain example {', 'ScanLength 10;', '}']]
     " Quoted declaration and scan examples cannot occur inside a quoted name.

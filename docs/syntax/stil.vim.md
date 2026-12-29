@@ -111,7 +111,9 @@ inner pairs. More deeply nested parentheses crossing the column limit
 can remain ambiguous.
 
 After a hidden brace, `s:recover` releases timed and multi-bit data
-when a new assignment follows. A second block can continue on the next
+when a new assignment follows. It accepts a pin alone before a wrapped
+equals sign and ignores braces inside comments on either side.
+A second block can continue on the next
 line. The enclosing vector uses `s:closed` to skip text terminated by a
 semicolon, closing brace or annotation end. The `s:inner` check keeps
 the vector open when a line starts and ends just one nested block.
@@ -321,6 +323,11 @@ or an entry sharing a line with PatList or an annotation. `s:patEnd` checks for
 the list's own closing brace. Commit leading comments before testing
 the first word. Otherwise a comment before Termination can hide its
 role and two closing braces can end the list one level too early.
+
+When a vector opener is alone on its line, a timed assignment or
+timed block immediately below can confirm a restart. Check for a
+closing comment, annotation or quoted signal after the timed row so
+an embedded example does not change the enclosing highlight.
 
 For a suspected synchronization bug, compare a jump in a fresh buffer
 with `:syntax sync fromstart`. For a column-limit bug, compare

@@ -1065,7 +1065,6 @@ if &l:synmaxcol
   let s:pin = s:plain . s:RepeatBatches('\%("[^"]*"\|' . s:comment . '\)' . s:plain)
   let s:timedStart = s:Resume('\%(^\%(.*@' . s:hidden . '\)\@=' . s:prior
         \ . s:left . s:hidden . '@' . s:pin . '\%(//.*\)\=\n\)\@<=')
-  unlet s:pin
   let s:offset = s:long . s:priorOffset . s:left . '@' . s:padding . '\d\+' . s:padding
   let s:single = s:offset . s:left . s:hidden . '=' . s:payload
   let s:open = s:hidden . '{\*\@!' . s:body . '\%(//.*\)\=\n\)\@<='
@@ -1078,11 +1077,13 @@ if &l:synmaxcol
     let s:timedEnd .= ' end=~\%#=1^' . s:end . '~'
   endfor
   unlet s:end
-  unlet s:plain s:left s:before s:hidden s:payload s:offset s:long s:values s:equal s:open s:splitOpen
+  unlet s:plain s:left s:before s:hidden s:payload s:offset s:long s:equal s:open s:splitOpen
   " Leave the inner block before a new pin or offset, even if an
-  " annotation intervenes and the new value starts on the next line.
-  let s:recover = ' end=~\%#=1^' . s:hiddenBrace . s:priorOffset . '\%(@.*\|' . s:destination
-        \ . '\%(\[[0-9. -]*]\s*\)\==[^{}]*\)\=\%(//.*\)\=\n\)\@<=~'
+  " annotation intervenes or the equals sign wraps. Braces in a quoted
+  " pin or a comment on either side of the equals sign are inert.
+  let s:recover = ' end=~\%#=1^' . s:hiddenBrace . s:priorOffset . '\%(@.*\|' . s:pin
+        \ . '\%(=' . s:values . '\)\=\)\%(//.*\)\=\n\)\@<=~'
+  unlet s:pin s:values
   " A hidden brace ends the inner data. A following pin still belongs to
   " the vector. Check the whole name so lib.pin: can start a statement.
   let s:statement = '\%([VCF]\|Vector\|Condition\|Fixed\|Cap\|ObserveValue\|Shift\|ShiftMultiple\|BreakPoint\|LoopData\)\>'
@@ -1394,15 +1395,18 @@ let s:recordEnd = '\%(\%(' . s:moreRows . '\)\@>\%(\n\%(' . s:line . '\{0,1008}\
 unlet s:text s:line s:closer s:moreRows
 " A Spec variable can look like a Fixed vector. A time expression or
 " Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
+" An offset on the next line can corroborate a bare vector opener.
+" Check for an enclosing comment or annotation after the offset row.
 let s:restart = '\%([;{}]\s*\)\@64<=\n\s*\%('
       \ . '\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]'
+      \ . '\|\%([VC]\|Vector\|Condition\)\s*{\s*\n\s*@\s*\d\+\s*\%({\|\h\w*\s*=\)'
       \ . '\|\%(F\|Fixed\|ObserveValue\)\>[^{};]*{[^{};=]*[={]'
       \ . '\%(' . s:gap . '\%(''\|\%(Min\|Typ\|Max\|Meas\)\>\)\)\@!\)'
 " ScanLength is the first field of a ScanChain. Requiring its opening
 " brace also avoids repeatedly scanning consecutive sample length lines.
 let s:restart .= '\|\%({\s*\)\@64<=\n\s*ScanLength\s\+\d\+\s*;\s*$'
-execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%('
-      \ . s:restart . '\)\@=\%(\n' . s:textEnd . '\)\@=~'
+execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\%('
+      \ . s:restart . '\)' . s:textEnd . '\)\@=~'
 unlet s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
