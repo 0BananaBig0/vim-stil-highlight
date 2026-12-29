@@ -49,16 +49,9 @@ syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilCount skipwhite skipnl s
 
 " IEEE 1450-2023 Annex F.1. The vimrc selection also applies to included files.
 if get(g:, 'stil_version', 2023) !=# '1999'
-  syntax keyword stilProperty ScanClock
   " Signal attributes contain clock fields directly. Timing adds one level
   " for signal references, including names shared with vendor statements.
   syntax keyword stilProperty FreeRunningClock nextgroup=@stilClockList skipwhite skipnl skipempty
-  syntax keyword stilProperty Gated containedin=stilClockList
-  syntax keyword stilProperty LeadingEdge TrailingEdge containedin=stilClockList
-        \ nextgroup=stilExpression skipwhite skipnl skipempty
-  syntax keyword stilProperty OffState containedin=stilClockList nextgroup=@stilEvent skipwhite skipnl skipempty
-  syntax keyword stilStatement FreeRunningClockStart FreeRunningClockStop
-        \ nextgroup=@stilReference skipwhite skipnl skipempty
   syntax keyword stilStatement ShiftMultiple
 else
   syntax keyword stilEvent CompareZ CompareZWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
@@ -296,7 +289,7 @@ if get(g:, 'stil_version', 2023) !=# '1999'
         \ . '\|ScanIn\|ScanOut\|ScanClock\|DataBitCount\|WaveformTable\)\>~' : ''
   execute 'syntax region stilClockList contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
         \ . s:declarationEnd . s:nextDeclaration . s:clockEnd
-        \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList,stilClockRow'
+        \ . ' contains=@stilNames,stilExpression,stilUnit,stilOperator,stilClockList,stilClockRow,stilClockField'
   unlet s:clockEnd
 endif
 unlet s:nextDeclaration s:semiEnd
@@ -747,10 +740,30 @@ endif
 
 " A V after a time expression is CompareValid. Elsewhere it can start a vector.
 syntax keyword stilEvent ForceDown ForceUp ForceOff ForcePrior ForceUnknown
-      \ CompareHigh CompareLow CompareOff CompareValid CompareUnknown
-      \ CompareHighWindow CompareLowWindow CompareOffWindow CompareValidWindow
+      \ CompareHigh CompareLow CompareValid CompareUnknown
+      \ CompareHighWindow CompareLowWindow CompareValidWindow
       \ ExpectLow ExpectHigh ExpectOff Marker LogicLow LogicHigh LogicZ Unknown
       \ nextgroup=@stilEventSlash skipwhite skipnl skipempty
+" A keyword always beats a label in Vim. Use matches for spellings absent
+" from the selected reserved-word table so an explicit colon takes priority.
+if get(g:, 'stil_version', 2023) ==# '1999'
+  syntax match stilStatement /\<C\>/ nextgroup=@stilVector skipwhite skipnl skipempty
+  syntax match stilEvent /\<CompareOff\%(Window\)\=\>/ nextgroup=@stilEventSlash skipwhite skipnl skipempty
+else
+  syntax keyword stilStatement C nextgroup=@stilVector skipwhite skipnl skipempty
+  syntax keyword stilEvent CompareOff CompareOffWindow nextgroup=@stilEventSlash skipwhite skipnl skipempty
+  syntax match stilProperty /\<\%(ScanClock\|Gated\|LeadingEdge\|TrailingEdge\)\>/
+  syntax match stilProperty /\<OffState\>/ nextgroup=@stilEvent skipwhite skipnl skipempty
+  " In Timing the operand before a brace, index or dot is a clock name.
+  " Keep these searches local to the clock list during off-screen replay.
+  let s:clockField = '\>\%(' . s:boundedGap . '[{[.]\)\@!~ contains=stilProperty'
+  execute 'syntax match stilClockField contained transparent ~\<\%(Gated\|LeadingEdge\|TrailingEdge\)' . s:clockField
+  execute 'syntax match stilClockField contained transparent ~\<OffState' . s:clockField
+        \ . ' nextgroup=@stilEvent skipwhite skipnl skipempty'
+  unlet s:clockField
+  syntax match stilStatement /\<FreeRunningClock\%(Start\|Stop\)\>/
+        \ nextgroup=@stilReference skipwhite skipnl skipempty
+endif
 " Use a match so a following colon can identify a label instead.
 syntax match stilEvent contained /\<CompareSubstitute\%(Window\)\=\>/
       \ nextgroup=@stilEventSlash skipwhite skipnl skipempty
@@ -773,7 +786,7 @@ execute 'syntax match stilSubwaveRef contained transparent ~\%#=1' . s:substitut
 " Only 1999 allows these unquoted names. Unlike a numeric event index,
 " [#] identifies a subwaveform even when the repeat is out of view.
 if get(g:, 'stil_version', 2023) ==# '1999'
-  let s:legacy = '\<[Dhltvx]\>'
+  let s:legacy = '\<\%([Dhltvx]\|CompareOff\%(Window\)\=\)\>'
   execute 'syntax match stilSubwaveRef contained transparent ~\%#=1' . s:legacy . '\ze'
         \ . s:boundedGap . '\%(\.\|\[' . s:boundedGap . '#\)~ contains=stilName'
   let s:substitute = '\%(' . s:substitute . '\|' . s:legacy . '\)'
@@ -919,7 +932,7 @@ unlet s:blocks s:time s:plain s:token s:body
 unlet s:waveEnd s:mapEnd s:subwaveEnd s:eventEnd s:mapping s:chars s:times s:entry
 
 " Vector data can be assigned directly or supplied as a multi-bit block.
-syntax keyword stilStatement V Vector C Condition nextgroup=@stilVector skipwhite skipnl skipempty
+syntax keyword stilStatement V Vector Condition nextgroup=@stilVector skipwhite skipnl skipempty
 execute 'syntax match stilStatement ~\%#=1\<\%(F\|Fixed\|ObserveValue\)\>\ze' . s:extension
       \ . '~ nextgroup=@stilVector skipwhite skipnl skipempty'
 unlet s:extension
@@ -1199,19 +1212,33 @@ syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_v
 syntax match stilPragmaOption contained display /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.
-" Consume the preceding line atomically so a failed lookahead never retries
-" at every character of a long vector.
+" A standalone code example can occur inside Ann, /* ... */ or a quoted
+" signal. Require a preceding statement or block boundary as corroboration.
+" Consume the line once, then check its tail without retrying every suffix.
 syntax sync minlines=2 maxlines=1024
+" A sample may itself follow a semicolon. If the next run of plain
+" lines ends at a comment, annotation or quoted pin, keep looking back.
+" Stop at another block, assignment, quote or comment opener.
+let s:text = '\%([^"{=*/]*\)\@>'
+let s:text .= s:RepeatBatches('\%(/[*/]\@!\|\*[}/]\@!\)' . s:text)
+" Commit whole lines so punctuation on earlier lines releases its stack.
+let s:lines = '\%(\%(' . s:text . '\n\)\@>\)\{0,1023}'
+let s:textEnd = '\%(\%(.*\)\@>\n\%(' . s:lines . '\)\@>'
+      \ . s:text . '\%(\*[}/]\|"' . s:padding . '\%(\%(//.*\)\=\n\s*\)\='
+      \ . '\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\)\)\@!'
+unlet s:text s:lines
 " A Spec variable can look like a Fixed vector. A time expression or
 " Min/Typ/Max/Meas field identifies the Spec and requires earlier context.
-execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%(\n\s*\%('
+let s:restart = '\%([;{}]\s*\)\@64<=\n\s*\%('
       \ . '\%([VC]\|Vector\|Condition\|Macro\|Call\|SignalGroups\|Waveforms\|SubWaveforms\)\>[^{};]*{[^{};=]*[={]'
       \ . '\|\%(F\|Fixed\|ObserveValue\)\>[^{};]*{[^{};=]*[={]'
-      \ . '\%(' . s:gap . '\%(''\|\%(Min\|Typ\|Max\|Meas\)\>\)\)\@!'
-      \ . '\)\)\@=~'
-unlet s:gap
-" Each ScanChain declares its length before the optional cell list.
-syntax sync match stilRestart grouphere NONE /^\s*ScanLength\s\+\d\+\s*;\s*$/
+      \ . '\%(' . s:gap . '\%(''\|\%(Min\|Typ\|Max\|Meas\)\>\)\)\@!\)'
+" ScanLength is the first field of a ScanChain. Requiring its opening
+" brace also avoids repeatedly scanning consecutive sample length lines.
+let s:restart .= '\|\%({\s*\)\@64<=\n\s*ScanLength\s\+\d\+\s*;\s*$'
+execute 'syntax sync match stilRestart grouphere NONE ~\%#=1^\%(.*\)\@>\%('
+      \ . s:restart . '\)\@=\%(\n' . s:textEnd . '\)\@=~'
+unlet s:gap s:restart s:textEnd
 " A direction identifies a signal row. Plain quoted names alone could
 " instead be pattern entries or subwaveform references.
 syntax sync match stilRestart grouphere stilDeclarations /^\s*"[^"]*"\s\+\%(In\|Out\|InOut\|Supply\|Pseudo\)\s*;[^{}]*;\s*$/
