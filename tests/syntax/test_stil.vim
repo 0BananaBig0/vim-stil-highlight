@@ -1010,6 +1010,18 @@ for g:stil_version in [1999, 2023]
           \  [33, 'Duration:', 'Label'], [33, "Duration '", 'Property'], [33, '{', 'Delimiter'],
           \  [33, 'L;', 'Event'], [33, 'end', 'LineComment'], [34, '{', 'Delimiter'],
           \  [35, 'inside', 'BlockComment'], [35, 'H;', 'Event'], [37, '}', 'Delimiter'], [38, 'Pattern', 'Block']])
+    for [header, tail] in [["pulse: Duration /*x*/ '1ns'", ''],
+          \ ["/*a*/ p /*b*/ : /*c*/ Duration '1ns' /*d*/", ' /* } */']]
+      call s:Example(['SubWaveforms {', header . " { '0ns' D/U;" . repeat(' ', 48) . '}' . tail,
+            \ "Duration: Duration '2ns' { '0ns' L; }", '}'],
+            \ [[1, '/*', 'BlockComment'], [2, 'Duration:', 'Label'], [2, "Duration '", 'Property'],
+            \  [2, '{', 'Delimiter'], [2, 'L;', 'Event'], [3, '}', 'Delimiter']])
+    endfor
+    if !limit
+      call s:Example(['SubWaveforms {', "pulse: Duration '1ns'" . repeat(' ', 16000) . '{',
+            \ " '0ns' D; }", '}'], [[1, 'Duration', 'Property'], [1, '{', 'Delimiter'],
+            \ [2, 'D;', 'Event'], [3, '}', 'Delimiter']])
+    endif
     " A complete nested block has its own closing brace in either edition.
     call s:Example(['Signals {', ' clk In {', " FreeRunningClock { Period '10ns'; OffState U; Gated; }",
           \ ' }', '}', 'Pattern run { Stop; }'],

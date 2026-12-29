@@ -14,7 +14,7 @@ ATPG behavior.
 | Reserved words and events | 1999 Tables 1, 9–12, pp. 56, 87–89 and 2023 Tables 19, 28–31, pp. 63, 96–98 | Both editors matched the expected roles at all 115 and 125 table entries respectively. Event tests also cover the spellings in the timing clauses. |
 | Units | 1999 Tables 3–4, pp. 62–63 and 2023 Tables 21–22, p. 69 | Check each of ten unit spellings with twelve prefixes and without a prefix in both editions. These checks exercise token recognition only. |
 | Labels and timing | 1999 §§6.3, 6.8, 18.1, 21.5, pp. 55–56, 59, 84–85, 103 and 2023 §§6.4, 6.9, 18.2, 21.6, pp. 62–63, 65–66, 92, 94, 111 | Both grammars use Duration but omit it from the reserved tables. In `Duration: Duration '1ns'` the colon selects a label and the second word remains a property. Also check a qualified label and a colon after a comment and newline. |
-| Subwaveform boundaries | Same timing clauses | Group up to 32 complete definitions during replay. A closing brace beyond column 48 no longer hides the next definition's property or brace. An open comment stays in the multiline rules. |
+| Subwaveform boundaries | Same timing clauses and 1999 §6.5, p. 58 and 2023 §6.6, p. 65 | Group up to 32 complete single-line definitions during replay. Handle inline block comments before the label, in the header and after the brace. A closing brace beyond column 48 no longer hides the next definition's property or brace in these cases. An open comment stays in the multiline rules. |
 | Signal attributes | 2023 §§14.2, 18.2, pp. 82, 92 | Check ScanClock followed by a comment and a semicolon on the next line after a hidden FreeRunningClock closer. |
 
 Separate probes passed 360 contextual checks in 1999 mode and 324 in
@@ -31,17 +31,17 @@ start and checked the property and event on the last definition.
 
 | Workload | acd5c65 | Updated |
 |---|---:|---:|
-| 3,000 subwaveform definitions | 188.84 | 16.06 |
-| 20,000 vectors | 69.42 | 70.60 |
-| 20,000 wrapped vectors | 111.52 | 110.49 |
-| 3,000 waveform rows | 11.72 | 11.30 |
-| 100 vector jumps | 10.87 | 11.25 |
-| 100 signal jumps | 10.58 | 10.64 |
-| 100 typed cell jumps | 9.11 | 8.50 |
-| 100 indexed cell jumps | 11.87 | 12.42 |
+| 3,000 subwaveform definitions | 180.51 | 17.55 |
+| 20,000 vectors | 64.91 | 66.74 |
+| 20,000 wrapped vectors | 107.40 | 106.26 |
+| 3,000 waveform rows | 11.05 | 11.00 |
+| 100 vector jumps | 10.48 | 10.61 |
+| 100 signal jumps | 10.19 | 9.96 |
+| 100 typed cell jumps | 8.56 | 8.75 |
+| 100 indexed cell jumps | 11.67 | 11.51 |
 
-Median wall time for all eight workloads fell from 0.49 to 0.31 seconds.
-Median peak RSS rose from 16,352 to 16,412 KiB. The large gain applies
+Median wall time for all eight workloads fell from 0.47 to 0.30 seconds.
+Median peak RSS fell from 16,392 to 16,068 KiB. The large gain applies
 to repeated complete definitions. Other timings varied in both directions.
 
 ## Quoted records and clock references against 7c25fe7

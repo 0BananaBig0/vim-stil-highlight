@@ -848,7 +848,7 @@ endif
 let s:line = '\%(\%(' . s:entry . '\|' . s:expression . '\)' . s:comments
       \ . '\<Terminate\%(High\|Low\|Off\|Unknown\)\s*;\s*\)\{1,32}'
 call s:BatchRows('stilTermination', s:line, '@stilTerminationTokens')
-unlet s:comments s:line s:braceEnd
+unlet s:line s:braceEnd
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
@@ -921,10 +921,11 @@ call s:BatchRows('stilWave', '\%(.*/[*/]\)\@!' . s:times, '@stilWaveItems')
 let s:plain = '\%([^{}"''/]*\)\@>'
 let s:token = '\%(' . s:expression . '\|"[^"]*"\|' . s:inlineNote . '\|' . s:comment . '\|/[*/]\@!\)'
 let s:body = s:plain . s:RepeatBatches(s:token . s:plain)
-" Keep a complete definition local even if its closing brace is off screen.
-let s:definition = s:rowName . ':\s*Duration\s*' . s:expression . '{\*\@!' . s:body . '}\s*'
-call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
-unlet s:definition
+" BatchRows and the expression already consume trailing space. Only look
+" for comments there to avoid rescanning a long gap on incomplete rows.
+let s:definition = s:comments . s:destination . ':' . s:padding . 'Duration' . s:padding
+      \ . s:expression . s:comments . '{\*\@!' . s:body . '}' . s:padding
+unlet s:comments
 let s:chars = '[a-zA-Z0-9]\+\s*{\*\@!\%(\%([^}]*/[*/]\)\@!' . s:times . '}\|' . s:body . '}\)\@>\s*'
 let s:blocks = '\%(' . s:chars . '\)\{1,32}'
 call s:BatchRows('stilChar', s:blocks, '@stilCharItems')
@@ -1194,6 +1195,9 @@ syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 " Adjacent block comments create false // candidates at each boundary.
 " Commit the first terminator of each comment and cap the regex stack.
 syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=stilTodo,@Spell
+" A complete subwaveform can also begin with a comment at column one.
+call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
+unlet s:definition
 " Define after comments so a continuation can begin with /* at column one.
 " Match through the semicolon once, even when it starts the next line.
 let s:dataRun = '\%([ \tA-Za-z0-9\\%#]*\)\@>'
