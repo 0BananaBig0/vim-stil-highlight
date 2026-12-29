@@ -3203,6 +3203,22 @@ for g:stil_version in [1999, 2023]
     endfor
     " A quote on the last visible column and several more beyond the
     " limit can either end an option value or leave it open.
+    for prefix in ['', 'Ann {* TESSENT_PRAGMA procedure *} ', 'V { "TESSENT_PRAGMA"=LH; } ']
+      call s:Example([prefix . 'Ann {* TESSENT_PRAGMA variable -pin ' . gap
+            \ . '"foo TESSENT_PRAGMA bar"', ' -type read *} Stop;',
+            \ prefix . 'ANN {* TESSENT_PRAGMA variable "first',
+            \ ' a TESSENT_PRAGMA' . gap . '"', ' -pin io *} Stop;'],
+            \ [[1, '-type', 'PragmaOption'], [1, 'Stop', 'Statement'],
+            \  [3, 'TESSENT_PRAGMA', 'Annotation'], [4, '-pin', 'PragmaOption'],
+            \  [4, 'Stop', 'Statement']])
+    endfor
+    for pad in [30, 48, 60]
+      call s:Example(['Ann {*', repeat(' ', pad) . 'TESSENT_PRAGMA variable "first',
+            \ ' -pin text" -type read *} Stop;', 'Ann {* TESSENT_PRAGMA variable "first',
+            \ repeat(' ', pad) . 'TESSENT_PRAGMA text' . gap . '"', ' -pin io *} Stop;'],
+            \ [[2, '-pin', 'Annotation'], [2, '-type', 'PragmaOption'],
+            \  [5, '-pin', 'PragmaOption']])
+    endfor
     for pad in [39, 40, 60]
       let part = ' -type "' . repeat('x', pad)
       call s:Example(['ANN {* TESSENT_PRAGMA variable', part . '" "more',

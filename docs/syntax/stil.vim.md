@@ -272,6 +272,8 @@ For a quoted option, `stilPragmaString` counts quotes from the last
 visible column. An even count leaves the quote state unchanged. An odd
 count starts or ends a value. If the marker or kind crosses the column
 limit, the next line can recover an open value from the marker line.
+Require the unfinished `{*` on that line or immediately above it so
+marker text inside a quoted value cannot restart the quote count.
 `stilOptionRows` batches up to 32 option lines that have at most 16
 complete quoted values each. Asterisks and open quotes leave the row
 to the regular rules.

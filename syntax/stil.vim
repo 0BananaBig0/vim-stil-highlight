@@ -108,16 +108,16 @@ let s:padding = '\%(\s*\)\@>' . s:comments
 " A list or vector terminator may be hidden beyond synmaxcol. Inspect
 " the preceding line, skipping quoted names, annotations and comments.
 let s:protected = '"[^"]*"\|{\*.\{-}\*}\|{\*\@!\|/\*.\{-}\*/'
-function! s:HiddenTerminator(separator, context = '') abort
+function! s:HiddenTerminator(separator, context = '', limit = &l:synmaxcol) abort
   let chunk = '\%([^{"/' . a:separator . ']*\)\@>'
   " s:protected already consumes a plain { and a complete annotation.
   " Do not step past an unclosed {* in search of a second opener.
-  let visible = a:separator ==# '{' ? '' : '\|\%<' . &l:synmaxcol . 'c' . a:separator
+  let visible = a:separator ==# '{' ? '' : '\|\%<' . a:limit . 'c' . a:separator
   let part = '\%(' . s:protected . '\|/[*/]\@!' . visible . '\)'
   let prefix = '\%(\s*\*/\)\=' . chunk . s:RepeatBatches(part . chunk)
   " A multiline annotation can end on this line without its opening {*.
   let terminator = a:separator ==# '}' ? '\*\@<!}' : a:separator
-  return '\%(^' . a:context . prefix . '\%>' . &l:synmaxcol . 'c' . terminator
+  return '\%(^' . a:context . prefix . '\%>' . a:limit . 'c' . terminator
 endfunction
 let s:direction = '\<\%(In\|Out\|InOut\|Supply\|Pseudo\)\>\s*'
 let s:semiEnd = ''
@@ -1356,13 +1356,13 @@ let s:quote = '/"/'
 if &l:synmaxcol
   " Vim can find a hidden literal {* but miss the marker lookahead.
   " Recover only in ordinary annotation text, after an unclosed opener.
-  let s:open = ' start=~\%#=1^\%(' . s:HiddenTerminator('{', '\%(.*{\*\)\@=') . '\*\s*'
+  let s:open = '~\%#=1^\%(' . s:HiddenTerminator('{', '\%(.*{\*\)\@=') . '\*\s*'
   execute 'syntax region stilPragmaTail contained transparent keepend'
-        \ . s:open . 'TESSENT_PRAGMA\>.*\n\)\@<=\)\@=~'
-        \ . s:open . '\n\)\@<=\)\@=\ze\_s*TESSENT_PRAGMA\>~'
+        \ . ' start=' . s:open . 'TESSENT_PRAGMA\>.*\n\)\@<=\)\@=~'
+        \ . ' start=' . s:open . '\n\)\@<=\)\@=\ze\_s*TESSENT_PRAGMA\>~'
         \ . ' end=/\*}/ contains=@stilPragmaFields,stilPragmaHead'
-  syntax match stilPragmaHead contained transparent ~\%#=1^\%(^.*\<TESSENT_PRAGMA\s*\n\)\@<=~
-        \ nextgroup=stilPragmaKind skipwhite skipnl skipempty
+  execute 'syntax match stilPragmaHead contained transparent ' . s:open . 'TESSENT_PRAGMA\s*\n\)\@<=\)\@=~'
+        \ . ' nextgroup=stilPragmaKind skipwhite skipnl skipempty'
   unlet s:open
   let s:edge = '\%#=1\%' . &l:synmaxcol . 'c'
   " Count the last column with the hidden suffix. Complete pairs leave
@@ -1371,11 +1371,16 @@ if &l:synmaxcol
   let s:pairs = s:run . s:RepeatBatches('"' . s:run . '"' . s:run)
   let s:quote = '~\%#=1\%<' . &l:synmaxcol . 'c"~'
   let s:toggle = '~' . s:edge . s:pairs . '\zs"' . s:run . '$~'
-  " The pragma marker or kind may itself cross the column limit.
+  " Count from the marker after the unfinished opener. A second marker
+  " inside the quoted value cannot start the count again.
+  let s:marker = s:HiddenTerminator('{', '\%(.*{\*\)\@=', 0) . '\*\s*TESSENT_PRAGMA\>'
+  " On a separate marker line the normal quote rule suffices unless
+  " the marker or kind itself reaches the column limit.
+  let s:marker .= '\|^\%({\*\s*\n\)\@<=\s*TESSENT_PRAGMA\>\%(\s\+\h\w*\)\=\%>' . &l:synmaxcol . 'c\)'
   let s:quoteStart = ' start=' . s:toggle . ' end=' . s:toggle
-        \ . ' start=~\%#=1^\%(^\%(.*\<TESSENT_PRAGMA\>\)\@>' . s:pairs
+        \ . ' start=~\%#=1^\%(' . s:marker . s:pairs
         \ . '\%>' . (&l:synmaxcol - 1) . 'c"' . s:run . '\n\)\@<=~'
-  unlet s:edge s:pairs s:run s:toggle
+  unlet s:edge s:pairs s:run s:toggle s:marker
 endif
 " Keep ordinary annotation regions active across two-line records so
 " a quoted option on the first line still protects the second.
