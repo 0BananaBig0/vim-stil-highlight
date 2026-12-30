@@ -1273,6 +1273,10 @@ let s:first = '\%(\%(\.\s*\%(' . s:comment . '\)*'
       \ . '\|\%(\.\s*\)\@<=\s\{64}\)\@64<!\%(\<\h\|"\)\)\@='
 execute 'syntax match stilCallTarget contained transparent ~\%#=1' . s:targetGap . s:target . '~'
       \ . ' contains=stilName,stilString,stilInheritQuote,@stilTrivia nextgroup=@stilVector skipwhite skipnl skipempty'
+" A complete unquoted target after a hidden closing quote and dot
+" cannot be a continuation of the preceding quoted segment.
+syntax match stilCallTarget contained transparent /\%#=1\<\h\w*\>\ze\s*[;{]/
+      \ contains=stilName nextgroup=@stilVector skipwhite skipnl skipempty
 " A missed closing brace leaves a region open at the next line. Inspect
 " only the preceding line, ignoring braces in names, comments and notes.
 let s:vectorEnd = ''
@@ -1753,9 +1757,15 @@ syntax match stilLineComment +\%#=1//.*+ contains=stilTodo,@Spell
 if &l:synmaxcol
   " Hand a hidden reference comment to the matching continuation below.
   " A literal opener can survive synmaxcol even when its keyword did not.
-  execute 'syntax region stilBlockComment start=+/\*+ end=+\*/+ end=~\%#=1^' . s:hasComment
-        \ . '\%(^' . s:refHead . '\%(' . s:verbs . '\|Call\|Macro\)' . s:refTail
-        \ . s:refComment . '~ contains=stilTodo,@Spell'
+  " After that first line, protect pasted examples until the real closer.
+  syntax region stilCommentTail contained transparent start=+^\%(\*/\)\@!\_.+ end=+\*/+me=s-1 contains=stilTodo,@Spell
+  let s:refStart = '\%(^' . s:refHead . '\%(' . s:verbs . '\|Call\|Macro\)' . s:refTail
+  " The opener can itself be text in a quoted name missed by Vim.
+  execute 'syntax region stilBlockComment matchgroup=stilBlockComment start=+/\*+ end=+\*/+'
+        \ . ' end=~\%#=1^' . s:hasComment . s:refStart . s:refComment . '~'
+        \ . ' end=~\%#=1^' . s:hasQuote . s:refStart . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=~'
+        \ . ' contains=stilTodo,@Spell,stilCommentTail'
+  unlet s:refStart
 else
   syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 endif
@@ -1925,8 +1935,10 @@ if &l:synmaxcol
     let s:keyword = empty(s:guard) ? '' : '\%>' . &l:synmaxcol . 'c'
     let s:prefix = '\%(^' . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
     " Test the opener before searching up to one quoted segment ahead.
+    " Include a hidden trailing dot so nextgroup can reach its suffix.
     execute 'syntax match stilString ~\%#=1^' . s:hasQuote . '\%(' . s:prefix
-          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=\)\@=\_[^"]\{0,1023}"~' . s:next
+          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=\)\@=\_[^"]\{0,1023}'
+          \ . '\%(\%>' . &l:synmaxcol . 'c"\s*\.\s*\n\|"\)~' . s:next
     " Carry the pending group to the first closer, however many rows away.
     " A closer in column one overlaps the region start and needs a match.
     let s:open = s:hasComment . s:prefix . s:refComment

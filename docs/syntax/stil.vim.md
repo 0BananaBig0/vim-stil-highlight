@@ -140,7 +140,10 @@ Bound that search by the size of one quoted segment, including line
 breaks. A visible keyword already started its header. Only a hidden
 keyword needs to restore that header after the quote.
 
-A dot on the visible line keeps the same expected group. A brace after
+A dot on the visible line keeps the same expected group. If the
+closing quote and dot are both hidden, consume the dot and line
+break with the string. Match a plain call target directly so the
+closing quote cannot be taken for another opening quote. A brace after
 a complete hidden call name uses the vector rules.
 
 Vim can retain a literal `/*` beyond the column limit while losing the
@@ -150,6 +153,11 @@ call or header to the first `*/`. This keeps the amount of state
 independent of the comment length. A closer at the very start of the
 continuation would overlap the region opener, so a separate match
 consumes both characters and restores the same group.
+
+Only the first line can trigger that handoff. `stilCommentTail`
+protects later lines of an ordinary comment, including examples
+with a second `/*`. A hidden opening quote before the apparent
+comment can also return control to the wrapped string rule.
 
 `s:Resume` uses the same one-byte lookbehind at the previous line break
 to skip expensive recovery on short rows. Two callers pass an empty
