@@ -34,6 +34,25 @@ brace in the recovered text requires a closing quote on the same line
 and a complete extension suffix. More distant or ambiguous delimiters
 can still defeat this local check.
 
+## Header strings
+
+If a gap crosses `synmaxcol`, start the search at the last visible
+column and match a complete quoted segment. This protects literal
+comment openers and words such as `V` that would otherwise win at
+column one. Leave the surrounding whitespace and the separating dot
+outside `stilString`.
+
+For a direct jump, `s:metadata` checks the preceding row and, when
+needed, the row before it for Title or Source. Skip complete statements
+and runs of quoted segments in batches. A field can precede the opening
+quote on a separate row, or the previous row can continue an open
+segment. Test the prefix before searching for the closing quote.
+`s:metaTail` requires the next dot or semicolon after any intervening
+whitespace and comments. Use the same condition to end a spurious
+block comment or annotation. Register the string after the expression
+rules so a contraction stays inside the string. A more distant opener or several hidden boundaries can
+still leave too little context for recovery.
+
 ## Follow a token
 
 ```stil

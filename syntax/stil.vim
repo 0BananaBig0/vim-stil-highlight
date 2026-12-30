@@ -1858,8 +1858,34 @@ if &l:synmaxcol
   " After that first line, protect pasted examples until the real closer.
   syntax region stilCommentTail contained transparent start=+^\%(\*/\)\@!\_.+ end=+\*/+me=s-1 contains=stilTodo,@Spell
   let s:refStart = '\%(^' . s:refHead . '\%(' . s:verbs . '\|Call\|Macro\)' . s:refTail
+  " If whitespace crosses the limit, match a complete segment from
+  " the last visible column. This also protects literal /* and {*.
+  " Clause 6 includes both quotes in the 1024 character limit.
+  let s:field = '\%(Title\|Source\)'
+  let s:metaTail = '\_[^"]\{0,1022}"\%(' . s:boundedGap . '[.;]\)\@='
+  execute 'syntax match stilString ~\%#=1\%' . &l:synmaxcol . 'c\s\+\%(\%(Header\s*{\s*\)\='
+        \ . s:field . '\s*\)\=\zs"' . s:metaTail . '~'
+  " Otherwise check for the field before parsing earlier statements.
+  " Date has no embedded newline in either edition.
+  let s:head = '\%(\%(\<' . s:field . '\>.*\n\)\@<=\)\@=\%(^' . s:refHead
+        \ . s:field . '\>' . s:padding . s:RepeatBatches('"[^"]*"\s*\.\s*')
+  let s:quote = '\%>' . &l:synmaxcol . 'c"[^"]*'
+  " The field and hidden quote can share a row. On separate rows,
+  " distinguish a pending segment from an already open string.
+  let s:segments = [s:head . s:quote . '\n\)\@<=',
+        \ '\%(^' . s:head . '\%("[^"]*"\s*\)\=\n\)\@<=\s*\%(\.\s*\)\=' . s:quote . '\n\)\@<=',
+        \ '\%(^' . s:head . '"[^"]*\n\)\@<=[^"]*\%("\s*\.\s*' . s:quote . '\)\=\n\)\@<=']
+  unlet s:field s:head s:quote
   " A hidden quote can also turn a literal comment marker into name text.
-  let s:ends = ''
+  let s:metaEnds = ''
+  let s:metadata = []
+  for s:metaPart in s:segments
+    let s:prefix = '~\%#=1^' . s:longRow . '\%(' . s:metaPart . '\)\@='
+    let s:metaEnds .= ' end=' . s:prefix . '\%(' . s:metaTail . '\)\@=~'
+    call add(s:metadata, s:prefix . s:metaTail . '~')
+  endfor
+  unlet s:segments s:metaPart s:metaTail
+  let s:ends = s:metaEnds
   for s:prefix in [s:refStart] + map(copy(s:commentTargets), 'v:val[0]')
     let s:ends .= ' end=~\%#=1^' . s:hasComment . s:prefix . s:refComment . '~'
   endfor
@@ -2093,7 +2119,8 @@ if &l:synmaxcol
   " A literal opener past the limit can outlive its scan header. Hand
   " off once on the next row. Shield examples in an existing annotation.
   syntax region stilNoteTail contained transparent extend start=+^\%(\*}\)\@!\_.+ end=+\*}+me=s-1 contains=stilTodo,@Spell
-  let s:ends = ''
+  let s:ends = s:metaEnds
+  unlet s:metaEnds
   let s:fields = ' contains=stilTodo,@Spell,stilPragmaTail'
   for [s:open, s:pending] in s:noteTargets
     let s:ends .= ' end=~\%#=1^' . s:open . '~'
@@ -2248,6 +2275,11 @@ if &l:synmaxcol
   " A closing apostrophe in column one is the entire visible region.
   execute 'syntax region stilExpression' . s:exprClose . ' nextgroup=@stilEvent skipwhite skipnl skipempty'
   execute 'syntax region stilWaveTime contained' . s:exprClose
+  " A contraction inside the string must outrank expression recovery.
+  for s:pattern in s:metadata
+    execute 'syntax match stilString ' . s:pattern
+  endfor
+  unlet s:metadata s:pattern
   unlet s:exprClose s:exprResume s:exprStart s:exprComment s:exprQuote
 endif
 unlet s:exprEnd
