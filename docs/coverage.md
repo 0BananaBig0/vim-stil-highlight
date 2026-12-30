@@ -7,6 +7,98 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Wrapped cell pins against a25efb0
+
+| Rule | Evidence | Result |
+|---|---|---|
+| CellIn and CellOut | [Tessent scan fixtures](#tool-forms) and STARC SSTAG 6.20 PDF p. 143 | If the type is visible and the field is hidden, keep its operand a name through the semicolon. Recognize the next field and the following measurement and vector. |
+| Comments and quoted names | IEEE 1450-1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Distinguish a comment before the pin from a literal `/*` in its wrapped name. Protect a leading `}` inside that name. |
+| Include and Ann | 1999 §§10, 13 pp. 71–72, 74 and 2023 pp. 78–79, 81 | Preserve the block type after IfNeed and a leading comment. Ignore apparent field names in annotation text. |
+
+The cell syntax comes from extension examples. The IEEE references
+cover the surrounding language. The [clause matrix](#ieee-1450)
+records the checks and limits for both editions.
+
+On a25efb0 the new tests produced 488 failed assertions per editor.
+A single runaway comment can affect many later assertions. Vim and
+gVim now pass with both editions at column limits 0, 48 and 3,000.
+The tests cover direct jumps and visiting each column of a long
+header. Additional comparisons against unlimited highlighting cover
+63 layouts of pin fields per edition. Both editors also passed
+the [keyword checks](#ieee-1450) and the 12 documented Tessent
+pragma kinds with both Ann and ANN. With a 256 KiB regex budget,
+the probes included 50,000 spaces, 10,000 comments and 4,000 fields.
+
+The review cases failed 104 assertions per editor on 0f80630.
+A field can follow a standalone header on the row above. A pasted
+example can also end with an unfinished field just before a comment
+or annotation closer. The new checks preserve the following vector
+in both cases. For a pasted example, this depends on seeing the new
+block on the same row as the closer. If that evidence and the
+surrounding syntax state are both missing, the pin role is ambiguous.
+
+The old prefix check could retry the same indentation one space at
+a time when a comment rule failed. A greedy atomic match consumes
+that run once. Recovery uses the preceding field row and, for a split
+header, the row just above it. It adds no file access.
+
+The comparison used nine alternating pairs on CPU 4 in Vim 9.2.
+The table gives median replay times in ms. In the first two workloads,
+56 spaces separate the opening brace from CellIn at a 48-column limit.
+The next row starts with a pin named CellOut followed by a real
+CellOut field. The comment variant adds a TODO and a closing marker
+before the pin. The third workload places a header and an open
+comment after 3,010 spaces at a limit of 3,000. The remaining inputs
+repeat the [previous comparison](#scan-cell-definitions-against-e40d941).
+
+| Workload | a25efb0 | Updated |
+|---|---:|---:|
+| 400 wrapped pins | 77.79 | 102.42 |
+| 400 wrapped pins after comments | 89.80 | 192.67 |
+| 20 indented headers with comments | 833.44 | 131.90 |
+| 1,000 visible cell definitions | 134.04 | 147.11 |
+| 400 hidden cell definitions | 116.89 | 120.14 |
+| 400 definitions with a comment | 206.41 | 153.80 |
+| 400 definitions with a pragma | 237.63 | 194.11 |
+| 40 hidden definitions at limit 3,000 | 243.07 | 252.28 |
+| 400 annotations before the brace | 166.24 | 166.19 |
+| 400 annotations inside the brace | 198.73 | 208.46 |
+| 1,000 ordinary annotations | 41.36 | 44.93 |
+| 400 inherited tables | 117.26 | 113.78 |
+| 400 master clock lists | 202.54 | 202.24 |
+| 400 braced cell lists | 174.33 | 176.30 |
+| 1,000 ordinary scan chains | 192.93 | 189.01 |
+| 400 comments after a qualifier | 113.71 | 112.90 |
+| 400 wrapped quoted names | 90.36 | 84.79 |
+| 400 split Selector references | 82.74 | 81.75 |
+| 400 split Category references | 84.35 | 87.61 |
+| 400 split Procedures references | 101.65 | 89.95 |
+| 400 split SignalGroups references | 91.14 | 97.07 |
+| 400 split MacroDefs references in entries | 140.37 | 137.32 |
+| 40 long Selector references | 184.42 | 189.54 |
+| 20 dense reference lines | 90.44 | 92.38 |
+| 1,500 short PatternExec blocks | 123.73 | 124.45 |
+| 1,500 Procedures blocks | 137.30 | 136.74 |
+| 40 scan calls | 31.71 | 29.94 |
+| 20,000 vectors | 111.36 | 112.40 |
+| 20,000 wrapped vectors | 196.61 | 186.13 |
+| 3,000 waveform rows | 21.18 | 22.68 |
+| 100 vector jumps | 23.77 | 21.29 |
+| 100 typed cell jumps | 31.18 | 29.55 |
+| 100 quoted pin jumps | 39.79 | 37.44 |
+| 100 indexed cell jumps | 51.13 | 50.10 |
+
+
+For 20 deeply indented headers with comments, median replay time
+fell by about 84%. The hidden-header comment and pragma cases also
+improved. Recovering a wrapped pin added about 0.06 ms per field
+and about 0.26 ms with an intervening comment. The baseline missed
+the pin role in both cases. Simple vectors took about 1% longer and
+wrapped vectors about 5% less time. Median process time fell from
+5.36 to 4.61 s and median peak RSS fell from 17,936 to 17,640 KiB.
+These workloads deliberately include long indentation. Their combined
+time depends on the mix of inputs.
+
 ## Scan cell definitions against e40d941
 
 | Rule | Evidence | Result |

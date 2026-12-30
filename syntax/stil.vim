@@ -128,7 +128,8 @@ if &l:synmaxcol
   let s:plain = '\%([^*/"{]*\)\@>'
   let s:lineEnd = s:plain . s:RepeatBatches('\%(' . s:protected . '\)' . s:plain)
         \ . '\%(//.*\)\=\n\)\@<=~'
-  let s:listEnd = ' end=~\%#=1^' . s:HiddenTerminator(';') . s:lineEnd
+  let s:listClose = s:HiddenTerminator(';') . s:lineEnd
+  let s:listEnd = ' end=~\%#=1^' . s:listClose
   " A filename split inside quotes can end on a line without its opening
   " quote. Require the Include suffix so a semicolon in the path stays text.
   " A comment after a segment separator or keyword can contain a false end.
@@ -901,7 +902,7 @@ let s:cellInclude = 'Include\>' . s:gap . '"\_[^"]*"' . s:gap
       \ . '\%(\.' . s:gap . '"\_[^"]*"' . s:gap . '\)*'
       \ . '\%(IfNeed\>' . s:gap . '\h\w*' . s:gap . '\)\=;'
 let s:cellEnd = ' end=#}#' . s:braceEnd
-      \ . ' contains=stilName,stilNumber,stilString,stilOperator,stilCellPins,@stilTrivia'
+      \ . ' contains=stilName,stilNumber,stilString,stilOperator,stilCellPins,stilCellComment,@stilTrivia'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
       \ . '\%(' . s:cellInclude . s:gap . s:notes . '\)*'
@@ -912,17 +913,13 @@ execute 'syntax match stilStatement contained containedin=stilCell #\<[Ii]f\>\ze
       \ . ' nextgroup=@stilFormula skipwhite skipnl skipempty'
 " A field introduces pin names through the semicolon (STARC PDF 143).
 " A type named CellOut instead precedes the opening brace.
-let s:pinEnd = s:listEnd . s:braceEnd
+let s:pinEnd = s:braceEnd
 if &l:synmaxcol
   " A continued quoted pin can end beyond the limit without an opening
   " quote on this line. Ignore apparent quotes in trailing comments.
   let s:pinEnd .= ' end=~\%#=1^\%(^[^"/]*"' . s:padding . '\%>' . &l:synmaxcol
         \ . 'c;' . s:padding . '\%(//.*\)\=\n\)\@<=~'
 endif
-execute 'syntax region stilCellPins contained transparent matchgroup=stilProperty'
-      \ . ' start=#\<Cell\%(In\|Out\)\>\ze' . s:gap . '[!"A-Za-z_]#'
-      \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:pinEnd
-      \ . ' contains=@stilNames,stilOperator'
 unlet s:listEnd
 execute 'syntax region stilEquivalent transparent matchgroup=stilStatement start=#\<E\%(quivalent\)\?\>\ze'
       \ . s:gap . '\%([A-Za-z_"'']\|\\m\)# matchgroup=NONE end=#;# end=#\ze}#'
@@ -1486,20 +1483,39 @@ if &l:synmaxcol
   let s:cellType = 'ScanCellType\>'
   let s:cellPrior = s:RepeatBatches('\%(' . s:cellType . s:cellBody . '}\s*'
         \ . '\|\%(' . s:cellType . '\)\@!' . s:boundary . '\)')
-  let s:cellPrefix = '\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@=\%(^' . s:wrappedEnd . '\s*' . s:cellPrior
-        \ . '\%>' . &l:synmaxcol . 'c' . s:cellType
+  " Visiting synmaxcol can discard even a visible header. On long
+  " rows, check both forms and commit the indentation only once.
+  let s:hasCell = '\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@='
+  let s:cellPrefix = '\%(^' . s:wrappedEnd
+        \ . '\%(\s*\)\@>' . s:cellPrior
   " A field still needs its pin if no unquoted semicolon followed it.
   " Leave an immediate } to the outer block unless it is in a string.
-  let s:pinPrefix = '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@=' . s:cellPrefix
-        \ . '\%(' . s:cellOpen . '\)\@=' . s:cellBody
+  " If Vim discarded the cell while drawing the long field, also
+  " accept a header immediately above it. Keep this check local so
+  " ordinary identifiers named CellIn do not activate a cell.
+  let s:pinPrefix = '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@=\%('
+        \ . s:cellPrefix . s:cellType . '\%(' . s:cellOpen . '\)\@='
+        \ . '\|^\%(^\%(\s*\)\@>' . s:cellType . s:cellOpen . '\n\)\@<=\)' . s:cellBody
         \ . '\%(\<Cell\%(In\|Out\)\>\%(' . s:boundedGap . '[.:]\)\@!' . s:values . '\)\@<='
-  let s:cellPrefix .= '\%(' . s:cellHead . '\)\@=' . s:cellBody
+  let s:cellPrefix = s:hasCell . s:cellPrefix . '\%>' . &l:synmaxcol . 'c' . s:cellType
+        \ . '\%(' . s:cellHead . '\)\@=' . s:cellBody
   let s:cellTail = '\%(\%(//.*\)\=\n}\@!\|"[^"]*\n\)\)\@<=\_.~rs=s'
   let s:cellStart = ' start=~\%#=1^' . s:longRow . s:cellPrefix . s:cellTail
   let s:pinStart = ' start=~\%#=1^' . s:longRow . s:pinPrefix . s:cellTail
   call add(s:commentTargets, [s:cellPrefix, 'stilCell'])
   call add(s:commentTargets, [s:pinPrefix, 'stilPinResume'])
-  unlet s:pinPrefix s:cellTail s:cellOpen
+  " A visible cell can lose just the field keyword or its opening quote.
+  " Skip earlier definitions and ignore examples in strings and comments.
+  " A hidden semicolon before this field belongs to the previous pin.
+  let s:insidePin = s:longRow . '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@='
+        \ . '\%(^' . s:wrappedEnd . s:RepeatBatches(s:cellBody . '}') . s:cellBody
+        \ . '\%(\<Cell\%(In\|Out\)\>' . s:values . '\)\@<='
+  let s:pinEnd .= ' end=~\%#=1^\%(' . s:insidePin . '\%(//.*\)\=\n\)\@<=\)\@!' . s:listClose
+  unlet s:listClose
+  let s:innerPin = ' start=~\%#=1^' . s:insidePin . s:cellTail
+  let s:pinComment = s:insidePin . s:refComment
+  let s:pinQuote = s:insidePin . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<='
+  unlet s:cellTail s:cellOpen s:insidePin
   call add(s:noteTargets, [s:hasNote . s:cellPrefix . s:openNote, 'stilCell'])
   unlet s:hasNote s:openNote
   unlet s:cellType s:cellPrior s:cellBody s:cellPlain s:cellName s:cellNote s:cellHead s:file
@@ -1814,12 +1830,19 @@ if &l:synmaxcol
   for s:prefix in [s:refStart] + map(copy(s:commentTargets), 'v:val[0]')
     let s:ends .= ' end=~\%#=1^' . s:hasComment . s:prefix . s:refComment . '~'
   endfor
-  for s:prefix in [s:refStart, s:scanQuote, s:cellPrefix]
+  for s:prefix in [s:refStart, s:scanQuote, s:cellPrefix, s:pinPrefix]
     let s:ends .= ' end=~\%#=1^' . s:hasQuote . s:prefix . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=~'
   endfor
   execute 'syntax region stilBlockComment matchgroup=stilBlockComment start=+/\*+ end=+\*/+'
         \ . s:ends . ' contains=stilTodo,@Spell,stilCommentTail'
-  unlet s:refStart s:prefix s:ends s:scanQuote s:cellPrefix
+  unlet s:refStart s:prefix s:ends s:scanQuote s:cellPrefix s:pinPrefix
+  " Inside a cell, a hidden field may own the comment or a quoted /*.
+  " Hand off on the first newline. Define this before stilNestedInclude
+  " so a leading comment after IfNeed still belongs to the Include.
+  execute 'syntax region stilCellComment contained transparent keepend start=+/\*+ end=+\*/+'
+        \ . ' end=~\%#=1^' . s:pinComment . '~ end=~\%#=1^' . s:pinQuote . '~ contains=stilBlockComment'
+  " For visible openers let the ordinary comment span all pasted text.
+  execute 'syntax match stilCellComment contained transparent +\%<' . (&l:synmaxcol+1) . 'c/\*+ contains=stilBlockComment'
 else
   syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 endif
@@ -2128,6 +2151,10 @@ execute 'syntax match stilAnnotationRun contained transparent keepend ~\%#=1' . 
       \ . s:nextNote . s:inlineNote . '\)\{1,63}~ contains=stilAnnotationLine'
 syntax match stilAnnotationLine contained display transparent keepend /.\+$/ contains=stilStatement,stilAnnotation
 unlet s:wrapped s:nextNote
+execute 'syntax region stilCellPins contained transparent matchgroup=stilProperty'
+      \ . ' start=#\<Cell\%(In\|Out\)\>\ze' . s:gap . '[!"A-Za-z_]#'
+      \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:pinEnd
+      \ . ' contains=@stilNames,stilOperator,stilCellComment,stilInheritQuote'
 " A comment or annotation in column one can be the first visible part
 " of a second vector. Establish its parent before matching that text.
 if &l:synmaxcol
@@ -2138,6 +2165,15 @@ if &l:synmaxcol
   " multiline comment or annotation. Both use the normal pin rules.
   execute 'syntax region stilCell transparent' . s:cellStart . s:cellEnd . ',stilInheritQuote'
   execute 'syntax region stilCell contained transparent start=/[^}]/rs=s' . s:cellEnd
+  " Resume the pin before its comment and count a column-one */
+  " as the entire remaining comment.
+  execute 'syntax region stilBlockComment contained start=~\%#=1^' . s:pinComment
+        \ . '\%(\*/\)\@!\_.~ end=+\*/+ contains=stilTodo,@Spell'
+  execute 'syntax match stilBlockComment contained ~\%#=1^\%(\*/\)\@=' . s:pinComment . '\*/~'
+  execute 'syntax region stilCellPins contained transparent' . s:innerPin
+        \ . ' start=~\%#=1^' . s:pinComment . '\_.~rs=s'
+        \ . ' end=/;/ end=/\ze}/' . s:pinEnd . ' contains=@stilNames,stilOperator,stilInheritQuote'
+  unlet s:innerPin s:pinComment s:pinQuote
   let s:pinEnd = ' end=/;/ end=/\ze}/' . s:pinEnd
         \ . ' contains=@stilNames,stilOperator,stilInheritQuote nextgroup=stilCell skipwhite skipnl skipempty'
   execute 'syntax region stilPinResume transparent' . s:pinStart . s:pinEnd
@@ -2145,13 +2181,18 @@ if &l:synmaxcol
   " Displaying a line up to synmaxcol can discard an outer comment,
   " annotation or quote. A bare closer after sample pin rows identifies it.
   let s:part = '\%([^*"{}/;]*\)\@>'
-  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*Cell[IO]\)\@=\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@='
+  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*Cell[IO]\)\@=' . s:hasCell
         \ . '\%(\%(\s*Cell\%(In\|Out\)\>' . s:part . s:RepeatBatches('"[^"]*"' . s:part)
         \ . ';\s*\n\)\@>\)\{1,1024}\s*'
   execute 'syntax match stilBlockComment ' . s:sample . '\*/~ contains=stilTodo,@Spell'
   execute 'syntax match stilAnnotation ' . s:sample . '\*}~ contains=stilTodo,@Spell'
   execute 'syntax match stilString ' . s:sample . '"\ze\s*;~'
-  unlet s:part s:sample s:longRow s:cellStart s:pinStart
+  " A standalone block after the closer cannot belong to a pin
+  " definition. Prefer the end of a pasted example to a pending pin.
+  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*\*\)\@=' . s:hasCell . '\s*\zs'
+  execute 'syntax match stilBlockComment ' . s:sample . '\*/\ze[^{}"]*{\*\@!~'
+  execute 'syntax match stilAnnotation ' . s:sample . '\*}\ze[^{}"]*{\*\@!~'
+  unlet s:hasCell s:part s:sample s:longRow s:cellStart s:pinStart
 endif
 unlet s:cellEnd s:pinEnd
 " A cell at column one can look like IddqTestPoint or ScanEnable.
