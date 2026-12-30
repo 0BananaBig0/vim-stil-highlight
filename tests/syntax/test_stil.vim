@@ -1341,6 +1341,53 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Scan annotations past the column limit keep the braced cell list active.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let rows = []
+    for prefix in [repeat(' ', limit + 8), repeat('/*a*/', limit / 5 + 3),
+          \ repeat('ScanLength 1; ', limit / 14 + 2)]
+      for word in ['Ann', 'ANN']
+        for [tail, brace] in [[' ', '{'], [' { ', ''], [' { "x" CT1; ', '']]
+          call extend(rows, [prefix . 'ScanCells' . tail . word . ' {* TESSENT_PRAGMA variable',
+                \ ' -pin "foo"', 'IddqTestPoint;', 'end *} ' . brace,
+                \ '"w" IddqTestPoint;', '"z" IddqTestPoint;', '} ScanOut IddqTestPoint;',
+                \ 'IddqTestPoint; V { x=LH; }'])
+        endfor
+      endfor
+    endfor
+    let prefix = repeat('ScanLength 1; ', limit / 14 + 2)
+    call extend(rows, [prefix . 'ScanCells Ann {* first', 'TODO', 'text', '*} ANN {* second *} /* ok */',
+          \ '{ "w" IddqTestPoint;', '"z" IddqTestPoint;', '} ScanOut IddqTestPoint;',
+          \ 'IddqTestPoint; V { x=LH; }'])
+    let example = len(rows) + 1
+    call extend(rows, ['Ann {* example', prefix . 'ScanCells { ANN {* sample', 'text *}', 'IddqTestPoint;'])
+    call setline(1, rows)
+    for n in range(1, example - 1, 8)
+      if n == example - 8
+        call s:Check(n+1, 'TODO', 'Todo')
+        call s:Check(n+2, 'text', 'Annotation')
+      else
+        call s:Check(n+1, '-pin', 'PragmaOption')
+        call s:Check(n+2, 'IddqTestPoint', 'Annotation')
+      endif
+      call s:Check(n+4, 'IddqTestPoint', 'Name')
+      call s:Check(n+5, 'IddqTestPoint', 'Name')
+      call s:Check(n+6, 'ScanOut', 'Property')
+      call s:Check(n+6, 'IddqTestPoint', 'Name')
+      call s:Check(n+7, 'IddqTestPoint', 'Statement')
+      call s:Check(n+7, 'LH', 'Data')
+    endfor
+    call s:Check(example+2, 'text', 'Annotation')
+    call s:Check(example+3, 'IddqTestPoint', 'Statement')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Clause 18 table inheritance, Design 2005 scan inheritance and clause 20 lists.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

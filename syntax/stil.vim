@@ -549,7 +549,9 @@ if &l:synmaxcol
   let s:chunk = '\%([^"{/S]*\)\@>'
   let s:fieldStart = '\%(\<Scan\%(Cells\|MasterClock\|SlaveClock\)\>'
         \ . '\|\<Scan\%(In\|Out\)\>' . s:padding . '\%>' . &l:synmaxcol . 'c\)'
-  let s:operands = '\%(In\|Out\|Cells\|MasterClock\|SlaveClock\)\>' . s:RepeatBatches(s:items)
+  let s:lists = '\%(Cells\|MasterClock\|SlaveClock\)'
+  let s:names = '\>' . s:RepeatBatches(s:items)
+  let s:operands = '\%(In\|Out\|' . s:lists . '\)' . s:names
   let s:records = s:RepeatBatches('\%(' . s:items . '\|' . s:inlineNote . '\);\=')
   " Pass earlier complete fields. Only the unfinished one selects the list.
   let s:part = '\%(' . s:protected . '\|/[*/]\@!\|' . s:fieldStart . '\@!S'
@@ -576,25 +578,22 @@ if &l:synmaxcol
   let s:scanQuote .= '\%(' . s:braced . '\|' . s:operands . '\)'
   let s:commentTargets = [[s:scanPrefix . s:operands, 'stilScanResume,stilScanBrace'],
         \ [s:scanPrefix . s:braced, 'stilRecordResume']]
-  unlet s:scanPrefix
   let s:recordStart = s:lead . '\%(' . s:braced . '\|' . s:cells
         \ . '\%(\%(\%(//.*\)\=\n' . s:between . '\)\{1,16}{\*\@!\)\@=\)' . s:tail
-  " A split annotation can still start in the visible gap before Scan.
-  " Limit the search for the opening brace after it to 16 lines.
-  let s:hidden = ' start=~\%#=1\s\%' . (&l:synmaxcol + 1) . 'c\s*Scan'
   let s:commentLine = '\%(.*\*/\)\@!'
-  let s:noteLine = '\%(.*\*}\)\@!'
-  let s:openNote = '{\*' . s:noteLine
-  let s:scanStart .= s:hidden . s:operands . '\ze' . s:openNote . '~'
-  let s:recordStart .= s:hidden . '\%(' . s:braced . '\ze' . s:openNote . '\|' . s:cells
-        \ . '\ze\%(A\%(nn\|NN\)\s*{\*\%(' . s:noteLine . '.*\n\)\{1,16}.\{-}\*}\)\@>'
-        \ . s:between . '\%(\%(//.*\)\=\n' . s:between . '\)\{0,16}{\*\@!\)~'
+  " Remember whether an annotation interrupted a list or a braced
+  " record. ScanIn and ScanOut take a single pin, not a list.
+  let s:hasNote = s:longRow . '\%(\%({\*.*\n\)\@<=\)\@=' . s:scanPrefix
+  let s:openNote = '{\*\%(.*\*}\)\@!.*\n\)\@<='
+  let s:noteTargets = [[s:hasNote . s:lists . s:names . s:openNote, 'stilScanResume,stilScanBrace'],
+        \ [s:hasNote . s:braced . s:openNote, 'stilRecordResume']]
+  unlet s:hasNote s:openNote s:scanPrefix s:lists s:names
   " A wrapped comment can outlive the preceding-line check. Start
   " in the visible gap and let the comment region span the rest.
   let s:userGap = ' start=~\%#=1\%' . &l:synmaxcol . 'c\s\+' . s:user
         \ . s:RepeatBatches(s:items) . '\ze/\*' . s:commentLine . '~'
   unlet s:fieldStart s:chunk s:part s:lead s:tail s:records s:operands
-  unlet s:cells s:braced s:hidden s:openNote s:commentLine s:noteLine
+  unlet s:cells s:braced s:commentLine
 endif
 let s:listEnds = ' matchgroup=NONE end=/;/ end=/\ze}/' . s:scanEnd
 if &l:synmaxcol
@@ -1941,15 +1940,17 @@ if &l:synmaxcol
     let s:next = ' nextgroup=' . s:pending . ' skipwhite skipnl skipempty'
     " A complete name followed by a semicolon needs only @stilReference.
     let s:guard = s:pending[0] ==# '@' ? '' : '\%(\s*\h\w*\s*;\)\@!'
+    " Reject rows without this keyword before replaying earlier statements.
+    let s:hint = '\%(\%(\<\%(' . s:verb . '\)\>.*\n\)\@<=\)\@='
     let s:ref = s:refHead . '\%(' . s:verb . '\)' . s:refTail
     let s:match = 'syntax match stilPending transparent ~\%#=1'
-    execute s:match . '^' . s:longRow . s:guard . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
+    execute s:match . '^' . s:longRow . s:guard . s:hint . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
     " A hidden opening quote can leave an apparent statement or a
     " semicolon on the next line. Resume after its closing quote.
     " Only restore the enclosing domain if the keyword was hidden too.
     " A visible header already owns the closing brace or semicolon.
     let s:keyword = empty(s:guard) ? '' : '\%>' . &l:synmaxcol . 'c'
-    let s:prefix = '\%(^' . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
+    let s:prefix = s:hint . '\%(^' . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
     " Test the opener before searching up to one quoted segment ahead.
     " Include a hidden trailing dot so nextgroup can reach its suffix.
     execute 'syntax match stilString ~\%#=1^' . s:hasQuote . '\%(' . s:prefix
@@ -1966,7 +1967,7 @@ if &l:synmaxcol
           \ . '\%(\*/\)\@!\_.~ end=+\*/+ contains=stilTodo,@Spell' . s:next
     execute 'syntax match stilBlockComment ~\%#=1^\%(\*/\)\@=' . s:open . '\*/~' . s:next
   endfor
-  unlet s:commentTargets s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
+  unlet s:commentTargets s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword s:hint
   unlet s:next s:match s:prefix s:open s:hasComment s:hasQuote
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
@@ -1992,7 +1993,26 @@ if &l:synmaxcol
   unlet s:single s:timedOpen
 endif
 unlet s:separator s:blockEnd s:valueEnd s:groupsTail s:specTail s:routinesTail
-syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
+if &l:synmaxcol
+  " A literal opener past the limit can outlive its scan header. Hand
+  " off once on the next row. Shield examples in an existing annotation.
+  syntax region stilNoteTail contained transparent extend start=+^\%(\*}\)\@!\_.+ end=+\*}+me=s-1 contains=stilTodo,@Spell
+  let s:ends = ''
+  let s:fields = ' contains=stilTodo,@Spell,stilPragmaTail'
+  for [s:open, s:pending] in s:noteTargets
+    let s:ends .= ' end=~\%#=1^' . s:open . '~'
+  endfor
+  execute 'syntax region stilAnnotation keepend start=/{\*/ end=/\*}/' . s:ends . s:fields . ',stilNoteTail'
+  for [s:open, s:pending] in s:noteTargets
+    let s:next = ' nextgroup=' . s:pending . ' skipwhite skipnl skipempty'
+    execute 'syntax region stilAnnotation keepend start=~\%#=1^' . s:open
+          \ . '\%(\*}\)\@!\_.~ end=/\*}/' . s:fields . s:next
+    execute 'syntax match stilAnnotation ~\%#=1^\%(\*}\)\@=' . s:open . '\*}~' . s:next
+  endfor
+  unlet s:open s:pending s:next s:noteTargets s:ends s:fields
+else
+  syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell
+endif
 syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields
 syntax cluster stilAfterPragma contains=stilPragmaKind
@@ -2095,7 +2115,8 @@ if &l:synmaxcol
   syntax cluster stilStatementBodies add=stilScanBrace,stilRecordResume
   " Keep long annotation text off the regex stack and stop at the first *}.
   let s:scanNotes = s:RepeatBatches('A\%(nn\|NN\)\>' . s:boundedGap . '\%({\*\_.\{-}\*}\)\@>' . s:boundedGap)
-  for [s:group, s:start] in [['stilScanBrace', s:boundedGap . s:scanNotes . '{\*\@!'], ['stilRecordResume', '[^}]']]
+  " Look ahead to the brace but start on this row, even if the gap wraps.
+  for [s:group, s:start] in [['stilScanBrace', '\%(' . s:boundedGap . s:scanNotes . '{\*\@!\)\@=.'], ['stilRecordResume', '[^}]']]
     execute 'syntax region ' . s:group . ' contained transparent start=~\%#=1' . s:start . '~rs=s end=/}/'
           \ . s:recordEnd . ' contains=stilScanRecordRows,stilInheritQuote,stilOperator,@stilNames'
   endfor

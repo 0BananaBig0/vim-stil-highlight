@@ -120,8 +120,11 @@ open a quoted name just after another wrapped reference closes.
 When Vim skips the keyword or a qualifier, `stilPending` restores the
 expected reference or call target. This includes the table or domain
 after `InheritWaveformTable` and `InheritScanStructures`.
-Check the previous line only when
-its end reaches the column limit. Consume complete statements, comments
+Check the previous line only when its end reaches the column limit.
+Skip each family of references unless its keyword appears on that line.
+This quick check can see a keyword in a string or comment, so always
+verify the full prefix before restoring a reference.
+Consume complete statements, comments
 and annotation text in batches, then an optional label, the keyword
 and any name prefix. A comment or annotation from the preceding row
 can end after a path, semicolon or quoted text. Check for its closer
@@ -572,10 +575,15 @@ If the opening brace was already hidden,
 `stilRecordResume` keeps the remaining records together. Each rule
 uses the corresponding scan field boundaries to release the list.
 
-When a split annotation follows a hidden scan keyword, the old
-whitespace rule can still start the list at the column limit. Look
-for the first annotation terminator within 16 lines and allow up to
-16 more lines of separators before the brace.
+When a split annotation follows a hidden scan list header, use
+`s:noteTargets` to remember whether the opening brace has appeared.
+The next row continues the annotation until the first `*}`, even
+when it takes more than 16 lines. A closer in column one can overlap
+the start, so it has a separate match. In an ordinary annotation,
+`stilNoteTail` prevents a pasted scan example from starting a list.
+After the closer, look ahead through comments and annotations to
+decide whether a brace follows. Start the region on the current row
+so Vim retains it when the brace sits on a later line.
 
 In braced records, a cell and its type can occupy different lines.
 Batch complete lines even if the semicolon comes with the type. A cold
