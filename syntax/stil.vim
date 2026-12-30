@@ -284,9 +284,9 @@ if &l:synmaxcol
         \ . '\%(InheritWaveformTable\|SubWaveforms\|Waveforms\)\>' . s:commonEnd
   unlet s:commonEnd
 endif
-execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:declarationEnd . s:semiEnd
+let s:groupsTail = ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:declarationEnd . s:semiEnd
       \ . ' contains=stilName,stilString,stilDelimiter,stilGroupBody,@stilTrivia'
+execute 'syntax region stilGroups transparent matchgroup=stilBlock start=/\<SignalGroups\>/' . s:groupsTail
 syntax cluster stilGroupTokens contains=@stilNames,stilOperator,stilExpression,stilAttributes
 let s:groupBodyEnd = ' end=/\ze}/' . s:declarationEnd . s:semiEnd
       \ . ' contains=@stilGroupTokens,stilGroupValue,stilGroupRows'
@@ -445,9 +445,9 @@ if &l:synmaxcol
         \ . ' end=~\%#=1\*[/}]\zs' . s:notOperand . s:next . 'lc=2'
   unlet s:next s:notOperand
 endif
-execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/'
-      \ . ' matchgroup=NONE end=/;/ end=/\ze{/' . s:specHead . s:execEnd . s:declarationEnd
+let s:specTail = ' matchgroup=NONE end=/;/ end=/\ze{/' . s:specHead . s:execEnd . s:declarationEnd
       \ . ' contains=@stilNames nextgroup=stilSpecBody'
+execute 'syntax region stilSpec transparent matchgroup=stilBlock start=/\<\%(Spec\|Selector\)\>/' . s:specTail
 syntax cluster stilSpecTokens contains=@stilNames,stilOperator,stilExpression
 syntax keyword stilBlock Category containedin=@stilSpecContexts nextgroup=@stilReference skipwhite skipnl skipempty
 syntax keyword stilProperty Variable containedin=@stilSpecContexts
@@ -477,8 +477,16 @@ endif
 unlet s:body s:end
 unlet s:execEnd s:specHead s:specStart s:specEnd
 " A procedure or macro name may be spelled like any vendor statement.
-execute 'syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/'
-      \ . ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:declarationEnd . ' contains=@stilNames,stilRoutineList'
+let s:routinesEnd = s:declarationEnd
+if &l:synmaxcol
+  " A routine name requires a body. A bare statement after a hidden
+  " closing brace belongs outside the list and its domain header.
+  let s:routinesEnd .= ' end=~\%#=1^\%(\s*\h\w*\s*;\)\@=' . s:hiddenBrace
+        \ . s:padding . '\%(//.*\)\=\n\)\@<=~'
+endif
+let s:routinesTail = ' matchgroup=NONE end=/[;}]/' . s:burstEnd . s:routinesEnd
+      \ . ' contains=@stilNames,stilRoutineList'
+execute 'syntax region stilRoutines transparent matchgroup=stilBlock start=/\<Procedures\>/ start=/\<MacroDefs\>/' . s:routinesTail
 " A long domain or routine name can hide the brace. Start at the next
 " line so the header keeps its name, string and comment groups.
 let s:listStart = ''
@@ -511,14 +519,14 @@ if &l:synmaxcol
   unlet s:opening s:close s:prior s:scanHead s:outerHead s:inlineShift
 endif
 execute 'syntax region stilRoutineList contained transparent' . s:listStart
-      \ . ' matchgroup=stilDelimiter start=/{/ end=/\ze}/' . s:declarationEnd
+      \ . ' matchgroup=stilDelimiter start=/{/ end=/\ze}/' . s:routinesEnd
       \ . ' contains=@stilNames,stilRoutineHead,stilRoutineBody,stilRoutineRows,stilRoutineSpan'
 syntax cluster stilRoutineScopes contains=stilRoutineBody,stilRoutineTail,stilRoutineNested
 execute 'syntax region stilRoutineBody contained transparent matchgroup=stilDelimiter start=/{/'
       \ . s:bodyEnd . ' contains=TOP'
 execute 'syntax region stilRoutineNested contained transparent matchgroup=stilDelimiter start=/{/'
       \ . s:nestedEnd . ' contains=TOP containedin=@stilRoutineScopes,stilScanFields'
-unlet s:burstEnd s:declarationEnd s:listStart s:bodyEnd s:nestedEnd
+unlet s:burstEnd s:routinesEnd s:declarationEnd s:listStart s:bodyEnd s:nestedEnd
 " A name or comment can span lines and hide the terminator. Clause 20
 " fields and the next top-level declaration are reserved in both editions.
 " Ann and Include are legal inside braced cell lists.
@@ -977,6 +985,9 @@ let s:targetGap = &l:synmaxcol ? '\%(\s\@1<!\s\@=' . s:padding . '\%>' . &l:synm
 " STARC PDF 146 also puts Pseudo after a ScanOut pin.
 execute 'syntax match stilReference contained transparent ~\%#=1' . s:targetGap . s:target . '\ze' . s:boundedGap . '\%([[;{]\|Pseudo\>\)~'
       \ . ' contains=stilName,stilString,stilInheritQuote,stilDelimiter,@stilTrivia'
+" A complete unquoted name cannot resume a hidden string. Avoid
+" scanning the previous line for quotes on this common path.
+syntax match stilReference contained transparent /\%#=1\<\h\w*\>\ze\s*;/ contains=stilName
 " Keep quoted segments inside the matched name even when the closing
 " quote is hidden. A leading space run can expose a call past synmaxcol.
 syntax region stilQuotedSegment contained transparent start=/"/ end=/"/ contains=NONE
@@ -1419,11 +1430,12 @@ if &l:synmaxcol
   unlet s:flat s:beforeTerm s:termList s:termEntry s:termHead s:termOpen s:termRows s:termEndLine s:scope
   unlet s:afterComment s:unfinished
   unlet s:beforeList s:burst s:blockHead s:blockOpen
-  " Clauses 17 and 22. A statement or its last dot can be hidden.
+  " Clauses 16, 17 and 22. A statement or its last dot can be hidden.
   " Reuse the pending group so a call still hands its arguments to V.
   " After a complete hidden target only the argument block may remain.
   syntax cluster stilCallTarget add=stilVector,stilFlatVector
   let s:verbs = 'W\|WaveformTable\|ScanChain\|Goto\|Start\|Stop'
+        \ . '\|Category\|Selector\|Spec\|Timing\|Pattern\%(Exec\|Burst\)\=\|ScanStructures\|SignalGroups\|Procedures\|MacroDefs'
   if get(g:, 'stil_version', 2023) !=# '1999'
     let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
   endif
@@ -1877,13 +1889,32 @@ if &l:synmaxcol
   execute 'syntax region stilGroupBody transparent' . s:groupBodyStart
         \ . ' matchgroup=stilDelimiter' . s:groupBodyEnd
   " Restore pending names before a comment starting at column one.
-  for [s:verb, s:pending] in [[s:verbs, 'stilReference'], ['Call\|Macro', 'stilCallTarget']]
+  for s:pending in ['stilReference', 'stilCallTarget']
     execute 'syntax match ' . s:pending . ' contained transparent /\./ contains=stilDelimiter'
           \ . ' nextgroup=@' . s:pending . ' skipwhite skipnl skipempty'
+  endfor
+  " A split domain can introduce a definition. Reuse its normal header
+  " and leave a leading terminator or Selector body to the correct rule.
+  execute 'syntax region stilSpecResume contained transparent start=/[^;{]/rs=s' . s:specTail
+  execute 'syntax region stilGroupsResume contained transparent start=/[^;]/rs=s' . s:groupsTail
+  execute 'syntax region stilRoutinesResume contained transparent start=/[^;]/rs=s' . s:routinesTail
+  for [s:verb, s:pending] in [[s:verbs, '@stilReference'], ['Call\|Macro', '@stilCallTarget'],
+        \ ['Selector\|Spec', 'stilSpecResume,stilSpecBody'], ['SignalGroups', 'stilGroupsResume'],
+        \ ['Procedures\|MacroDefs', 'stilRoutinesResume']]
+    let s:next = ' nextgroup=' . s:pending . ' skipwhite skipnl skipempty'
+    " A complete name followed by a semicolon needs only @stilReference.
+    let s:guard = s:pending[0] ==# '@' ? '' : '\%(\s*\h\w*\s*;\)\@!'
     let s:ref = s:refHead . '\%(' . s:verb . '\)' . s:refTail
-    let s:next = ' nextgroup=@' . s:pending . ' skipwhite skipnl skipempty'
     let s:match = 'syntax match stilPending transparent ~\%#=1'
-    execute s:match . '^' . s:longRow . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
+    execute s:match . '^' . s:longRow . s:guard . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
+    " A hidden opening quote can leave an apparent statement or a
+    " semicolon on the next line. Resume after its closing quote.
+    " Only restore the enclosing domain if the keyword was hidden too.
+    " A visible header already owns the closing brace or semicolon.
+    let s:keyword = empty(s:guard) ? '' : '\%>' . &l:synmaxcol . 'c'
+    execute 'syntax match stilString ~\%#=1^' . s:longRow . '\%([^"]*"\)\@=\%(^'
+          \ . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
+          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=[^"]*"~' . s:next
     " A hidden comment may close beside the operand or end its own row.
     let s:prior = s:refComment . s:ref . '/\*\%(.*\*/\)\@!.*\n\)\@<='
     for s:depth in range(2)
@@ -1893,7 +1924,7 @@ if &l:synmaxcol
       let s:prior = '\%(^\%(.*\*/\)\@!' . s:prior . '.*\n\)\@<='
     endfor
   endfor
-  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending
+  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
   unlet s:next s:match s:prior s:closed s:depth
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
@@ -1918,7 +1949,7 @@ if &l:synmaxcol
   syntax cluster stilVectorTokens add=stilTimedTail,stilTimedWrap
   unlet s:single s:timedOpen
 endif
-unlet s:separator s:blockEnd s:valueEnd
+unlet s:separator s:blockEnd s:valueEnd s:groupsTail s:specTail s:routinesTail
 syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
 syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields

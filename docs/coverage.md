@@ -7,6 +7,84 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Split domain references against 0ecf2b8
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Names and quoted segments | 1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Recover the next segment after a hidden qualifier, dot or comment. Protect punctuation inside a quoted segment that closes on the next line. |
+| PatternExec | 1999 §16.1 p. 81 and 2023 §§16.2–16.3 pp. 88–89 | Keep Category, Selector, Timing and PatternBurst operands as names. |
+| PatternBurst and PatList | 1999 §§17.1–17.2 pp. 82–83 and 2023 §§17.2–17.3 pp. 89–91 | Recover SignalGroups, MacroDefs, Procedures and ScanStructures references at burst and entry level. |
+| Named blocks | 1999 §§16.1, 23.1 pp. 81, 108 and 2023 §§16.2, 23.2 pp. 88, 117 | Preserve quoted PatternExec and Pattern headers when the opening quote is hidden. |
+| SignalGroups | 1999 §15.1 p. 77 and 2023 §15.2 p. 85 | A brace after a split domain name opens a group definition. Keep the assignment and expression inside the block. |
+| Spec and Selector | 1999 §19 pp. 94–96 and 2023 §§19.2–19.3 pp. 103–104 | Preserve the definition after a hidden keyword. In `ScanEnable Typ;` the first word is the variable and the second is the selection. |
+| Procedures and MacroDefs | 1999 §§24.1–24.3 pp. 110–111 and 2023 §§24.2–24.4 pp. 119–120 | Recover a definition and distinguish a routine name from a subsequent standalone statement after a hidden closing brace. |
+| Tessent collisions | [Tool forms](#tool-forms) and Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Use IddqTestPoint as a name, quoted content and standalone measurement. Check ANN and TESSENT_PRAGMA before references. These combined layouts are editor tests. |
+
+The new assertions run in both editions with column limits 0, 48 and
+3,000. A separate comparison sampled token starts at limit 48 against
+unlimited replay. Each row counts layouts with at least one difference
+per edition and editor. A lost quote can affect subsequent lines.
+
+| Layouts | Cases | Baseline differences | Updated |
+|---|---:|---:|---:|
+| Eight reference keywords in three contexts | 132 | 83 | 0 |
+| Comments, qualifiers and annotations | 192 | 162 | 0 |
+| Leading punctuation and comments | 132 | 103 | 0 |
+| Definitions and following statements | 120 | 52 | 0 |
+| Opening brace in column one | 60 | 6 | 0 |
+| Protected text and completed references | 96 | 0 | 0 |
+| Quoted text containing a semicolon | 60 | 60 | 0 |
+| Qualifier after a closing quote | 60 | 60 | 0 |
+| Closing quote in column one | 60 | 60 | 0 |
+| Definitions after a hidden opening quote | 40 | 40 | 0 |
+
+The last row covers an independent review finding. When the keyword
+is hidden too, the closing quote needs to restore the block type.
+When Vim has seen the keyword, its header already handles the body.
+
+Stress tests used 50,000 spaces, 10,000 adjacent comments, 10,000
+qualified segments or 10,000 preceding references at a 256 KiB
+pattern memory limit. Recovery uses local evidence. A quote hidden
+more than one line before its closer, a comment spanning more than
+two following lines or a jump beyond the synchronization window can
+still lose context. Syntax groups do not resolve domain names.
+
+Vim 9.2 medians in milliseconds used nine alternating pairs on CPU 4.
+Other checks ran concurrently. Each split reference used 56 spaces
+before the keyword and a dotted prefix at a 48-column limit. The long
+case used 3,010 spaces at 3,000 columns. The dense case used 250
+Category statements before each split Selector. Each checked the
+target role on its revision and the data in a following vector.
+
+| Workload | 0ecf2b8 | Updated |
+|---|---:|---:|
+| 400 split Selector references | 119.71 | 144.57 |
+| 400 split Category references | 125.99 | 142.86 |
+| 400 split Procedures references | 129.60 | 149.40 |
+| 400 split SignalGroups references | 133.31 | 160.09 |
+| 400 split MacroDefs references in entries | 208.58 | 229.76 |
+| 40 long Selector references | 269.89 | 275.94 |
+| 20 dense reference lines | 113.08 | 113.45 |
+| 1,500 short PatternExec blocks | 237.64 | 234.30 |
+| 1,500 Procedures blocks | 233.46 | 226.33 |
+| 40 scan calls | 48.08 | 51.60 |
+| 20,000 vectors | 214.04 | 217.57 |
+| 20,000 wrapped vectors | 346.90 | 362.51 |
+| 3,000 waveform rows | 39.56 | 39.07 |
+| 100 vector jumps | 35.78 | 37.26 |
+| 100 typed cell jumps | 51.10 | 51.54 |
+| 100 quoted pin jumps | 64.68 | 71.16 |
+| 100 indexed cell jumps | 87.26 | 94.41 |
+
+The extra recovery increased median wall time from 2.83 to 3.09
+seconds. Median peak RSS rose from 16,680 to 16,868 KiB. Most split
+references took longer. A separate three-pair trial during development
+compared two versions of the fix under a different load. Matching
+simple names directly and skipping definition checks for those
+references reduced median wall time from 2.22 to 1.94 seconds.
+A trial with redundant string registration nearly doubled wrapped
+vector replay time and was discarded.
+
 ## Split Tessent pragmas against 966ba93
 
 | Rule | Evidence | Result |
