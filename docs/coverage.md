@@ -17,7 +17,7 @@ ATPG behavior.
 | Call and Macro | 1999 §§22.4–22.5 p. 105 and 2023 p. 113 | Restore a named target or the argument block after a hidden name. Confirm vector data and the statement after the call. |
 | ScanChain | 1999 §22.12 p. 108 and 2023 p. 116 | Restore a wrapped chain name. Check both a semicolon reference and a braced definition. |
 | Clock start and stop | 2023 §§22.13–22.14 pp. 116–117 | Restore split clock references in 2023 mode only. |
-| Tessent | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Keep IddqTestPoint as a target name and highlight it as a standalone measurement statement. Check ANN and TESSENT_PRAGMA alongside references. |
+| Tessent | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Keep IddqTestPoint as a target name and highlight it as a standalone measurement statement. Check ANN and TESSENT_PRAGMA alongside references, including a path or quoted value before the closing marker. |
 
 The syntax tests cover limits of 0, 48 and 3,000. Additional checks
 compared sampled token starts in the two lines after a header with
@@ -34,7 +34,7 @@ comments or a name split across several invisible lines can still lose
 the target context. Names and labels are highlighted without resolving
 their definitions.
 
-In each editor the new assertions found 244 name and 16 argument
+In each editor the new assertions found 256 name and 16 argument
 color errors on the baseline. The revised rules passed these checks.
 The table gives Vim 9.2 medians in milliseconds from nine alternating
 pairs on CPU 4 using `vim -Nu NONE -i NONE -n -es -S /dev/stdin`
@@ -44,27 +44,27 @@ except for the 3,000-column test with 3,010 spaces.
 
 | Workload | 1d8a3e6 | Updated |
 |---|---:|---:|
-| 500 hidden ScanChain statements | 98.40 | 134.88 |
-| 500 hidden Goto statements with a qualifier | 107.36 | 144.27 |
-| 500 hidden Macro statements with arguments | 126.08 | 191.62 |
-| 500 calls with a hidden target before the argument block | 97.10 | 182.78 |
-| 40 hidden WaveformTable statements at 3,000 columns | 245.08 | 289.02 |
-| 3,000 ordinary W references | 103.32 | 109.07 |
-| 3,000 labeled Goto statements | 264.41 | 245.19 |
-| 3,000 standalone IddqTestPoint statements | 174.05 | 153.41 |
-| 20,000 vectors | 211.05 | 213.63 |
-| 20,000 wrapped vectors | 329.25 | 338.52 |
-| 3,000 waveform rows | 35.45 | 36.63 |
-| 100 jumps in 20,000 vectors | 34.53 | 34.21 |
+| 500 hidden ScanChain statements | 75.42 | 103.18 |
+| 500 hidden Goto statements with a qualifier | 73.64 | 110.25 |
+| 500 hidden Macro statements with arguments | 96.11 | 152.47 |
+| 500 calls with a hidden target before the argument block | 75.08 | 132.43 |
+| 40 hidden WaveformTable statements at 3,000 columns | 188.96 | 231.80 |
+| 3,000 ordinary W references | 74.71 | 83.92 |
+| 3,000 labeled Goto statements | 203.03 | 180.80 |
+| 3,000 standalone IddqTestPoint statements | 122.54 | 109.98 |
+| 20,000 vectors | 152.22 | 157.80 |
+| 20,000 wrapped vectors | 241.64 | 239.07 |
+| 3,000 waveform rows | 26.54 | 30.39 |
+| 100 jumps in 20,000 vectors | 27.49 | 26.86 |
 
 The combined run, including 40 scans and jumps in scan and pin lists,
-took 2.48 and 2.68 seconds with median peak memory of 17,364 and
-16,612 KiB. Recovering hidden names and arguments costs extra work.
+took 1.85 and 2.03 seconds with median peak memory of 17,252 and
+16,936 KiB. Recovering hidden names and arguments costs extra work.
 In a separate nine-pair comparison with the corrected matcher, checking
 the previous line break before scanning the header reduced the median
-for standalone IddqTestPoint from 230.45 to 172.11 ms and for labeled
-Goto from 335.50 to 304.24 ms. The combined median changed from 3.39
-to 3.37 seconds. The measurements show no clear overall speedup.
+for standalone IddqTestPoint from 154.35 to 126.51 ms and for labeled
+Goto from 260.14 to 211.93 ms. The combined median changed from 2.36
+to 2.31 seconds. The measurements show no clear overall speedup.
 
 ## Termination overrides against 1d9b3b4
 

@@ -1428,11 +1428,16 @@ if &l:synmaxcol
     let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
   endif
   let s:boundary = '\%(' . s:comment . '\|' . s:values . '\%([;}]\|' . s:inlineNote . '\|{\*\@!\)\s*\)\@>'
-  let s:refHead = s:wrappedEnd . '\%(\s*\)\@>' . s:RepeatBatches(s:boundary)
+  " A wrapped pragma or comment can end after a path, quoted option or
+  " semicolon. Skip paired quotes and stop before a fresh comment or Ann.
+  let s:chunk = '\%([^"{*/]*\)\@>'
+  let s:refEnd = '\%(\%(.*\*[}/]\)\@=' . s:chunk . s:RepeatBatches(s:token . s:chunk)
+        \ . '\*[}/]\|' . s:wrappedEnd . '\)\@>'
+  let s:refHead = s:refEnd . '\%(\s*\)\@>' . s:RepeatBatches(s:boundary)
         \ . '\%(' . s:destination . ':' . s:padding . '\)\='
   let s:refTail = '\>' . s:padding . '\%(' . s:destination . '\%(\.' . s:padding . '\)\=\)\='
   let s:refComment = '\%(^\%(.*' . s:hidden . '\)\@='
-  unlet s:boundary
+  unlet s:boundary s:chunk s:refEnd
   unlet s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
   let s:assignmentStart = s:Resume(s:equal)

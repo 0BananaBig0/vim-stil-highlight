@@ -121,8 +121,12 @@ When Vim skips the keyword or a qualifier, `stilPending` restores the
 expected reference or call target. Check the previous line only when
 its end reaches the column limit. Consume complete statements, comments
 and annotation text in batches, then an optional label, the keyword
-and any name prefix. A dot on the visible line keeps the same expected
-group. A brace after a complete hidden call name uses the vector rules.
+and any name prefix. A comment or annotation from the preceding row
+can end after a path, semicolon or quoted text. Check for its closer
+outside paired quotes before skipping that prefix.
+
+A dot on the visible line keeps the same expected group. A brace after
+a complete hidden call name uses the vector rules.
 
 Define the pending matches after comments so an initial comment can
 continue a target. For a block comment opened out of view, check the

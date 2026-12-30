@@ -1389,7 +1389,12 @@ for g:stil_version in [1999, 2023]
         call extend(checks, [[len(lines), 'LH', 'Data'], [len(lines), 'IddqTestPoint', 'Statement']])
       endfor
     endfor
-    for text in ['// Goto', '/* ScanChain */', 'Ann {* W *}', 'ANN {* Macro lib. *}',
+    for [start, finish] in [['ANN {*', 'TESSENT_PRAGMA procedure -x /foo *}'],
+          \ ['Ann {*', 'TESSENT_PRAGMA procedure -msg "hello" *}'], ['/*', 'end ; */']]
+      call extend(lines, [start, finish . gap . 'Goto lib.', 'IddqTestPoint;', 'IddqTestPoint;'])
+      call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Name'], [len(lines), 'IddqTestPoint', 'Statement']])
+    endfor
+    for text in ['// Goto', '// fake */ Goto', 'Header { Title "*/ Goto"; }', '/* ScanChain */', 'Ann {* W *}', 'ANN {* Macro lib. *}',
           \ 'Header { Title "Call lib."; }', 'Stop;', 'W tbl; // Goto', 'V { pin=HL; }']
       call extend(lines, [gap . text, 'IddqTestPoint;'])
       call add(checks, [len(lines), 'IddqTestPoint', 'Statement'])
