@@ -1448,7 +1448,10 @@ if &l:synmaxcol
   let s:refHead = s:refEnd . '\%(\s*\)\@>' . s:RepeatBatches(s:boundary)
         \ . '\%(' . s:destination . ':' . s:padding . '\)\='
   let s:refTail = '\>' . s:padding . '\%(' . s:destination . '\%(\.' . s:padding . '\)\=\)\='
-  let s:refComment = '\%(^\%(.*' . s:hidden . '\)\@='
+  " Reject ordinary long rows before parsing their statement prefixes.
+  let s:hasComment = s:longRow . '\%(\%(/\*.*\n\)\@<=\)\@='
+  let s:hasQuote = s:longRow . '\%(\%("[^"]*\n\)\@<=\)\@='
+  let s:refComment = '\%>' . &l:synmaxcol . 'c/\*\%(.*\*/\)\@!.*\n\)\@<='
   unlet s:boundary s:chunk s:refEnd
   unlet s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
@@ -1747,7 +1750,15 @@ if &l:synmaxcol
   syntax region stilLineComment start=+//+ end=+$+ end=+^+ contains=stilTodo,@Spell
 endif
 syntax match stilLineComment +\%#=1//.*+ contains=stilTodo,@Spell
-syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
+if &l:synmaxcol
+  " Hand a hidden reference comment to the matching continuation below.
+  " A literal opener can survive synmaxcol even when its keyword did not.
+  execute 'syntax region stilBlockComment start=+/\*+ end=+\*/+ end=~\%#=1^' . s:hasComment
+        \ . '\%(^' . s:refHead . '\%(' . s:verbs . '\|Call\|Macro\)' . s:refTail
+        \ . s:refComment . '~ contains=stilTodo,@Spell'
+else
+  syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
+endif
 " Adjacent block comments create false // candidates at each boundary.
 " Commit the first terminator of each comment and cap the regex stack.
 syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=stilTodo,@Spell
@@ -1912,20 +1923,19 @@ if &l:synmaxcol
     " Only restore the enclosing domain if the keyword was hidden too.
     " A visible header already owns the closing brace or semicolon.
     let s:keyword = empty(s:guard) ? '' : '\%>' . &l:synmaxcol . 'c'
-    execute 'syntax match stilString ~\%#=1^' . s:longRow . '\%([^"]*"\)\@=\%(^'
-          \ . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
-          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=[^"]*"~' . s:next
-    " A hidden comment may close beside the operand or end its own row.
-    let s:prior = s:refComment . s:ref . '/\*\%(.*\*/\)\@!.*\n\)\@<='
-    for s:depth in range(2)
-      let s:closed = '\%(^' . s:prior . '\%(.\{-}\*/\)\@>'
-      execute s:match . '\*/' . s:firstClose . s:closed . '\)\@<=~lc=2' . s:next
-      execute s:match . '^\%(\%(\*/\n\)\@3<=\)\@=' . s:closed . '\n\)\@<=~' . s:next
-      let s:prior = '\%(^\%(.*\*/\)\@!' . s:prior . '.*\n\)\@<='
-    endfor
+    let s:prefix = '\%(^' . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
+    " Test the opener before searching up to one quoted segment ahead.
+    execute 'syntax match stilString ~\%#=1^' . s:hasQuote . '\%(' . s:prefix
+          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=\)\@=\_[^"]\{0,1023}"~' . s:next
+    " Carry the pending group to the first closer, however many rows away.
+    " A closer in column one overlaps the region start and needs a match.
+    let s:open = s:hasComment . s:prefix . s:refComment
+    execute 'syntax region stilBlockComment start=~\%#=1^' . s:open
+          \ . '\%(\*/\)\@!\_.~ end=+\*/+ contains=stilTodo,@Spell' . s:next
+    execute 'syntax match stilBlockComment ~\%#=1^\%(\*/\)\@=' . s:open . '\*/~' . s:next
   endfor
   unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
-  unlet s:next s:match s:prior s:closed s:depth
+  unlet s:next s:match s:prefix s:open s:hasComment s:hasQuote
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
   execute 'syntax region stilAttributes contained transparent' . s:lostEntry . s:attributeEnd

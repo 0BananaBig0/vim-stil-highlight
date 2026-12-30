@@ -7,6 +7,69 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Multiline references against 76848de
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Block comments | 1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Keep the pending name through blank lines and the first `*/`, including a closer in column one. |
+| Quoted names | Same lexical clauses | Protect a semicolon or statement inside a wrapped segment when the opening quote is hidden. Resume a dotted name after its closing quote. The forward search is bounded by the 1,024-character string limit. |
+| References and definitions | [Clause and page matrix below](#split-domain-references-against-0ecf2b8) | Check the continuing reference or header, a subsequent standalone statement and the next vector. Call and Macro can also take an argument block. |
+| Tessent | [Tool forms](#tool-forms) and [pragma examples](#split-tessent-pragmas-against-966ba93) | Preserve the role of `IddqTestPoint` as a name, comment, string or measurement after `ANN`. These combinations test the editor. |
+
+The focused regression produced 248 failed assertions per editor on
+the baseline and zero after the fix across both editions and column
+limits 0, 48 and 3,000. One missed quote can affect several checks.
+Separate comparisons of sampled tokens at limits 48 and 0 agreed in
+both editors and editions for 192 multiline reference layouts, 192
+dense or split layouts, 192 immediate closers and 120 definitions.
+Stress cases used a 256 KiB regex budget, 50,000 leading spaces, an
+800-line comment and 490 short lines in a quoted name. These checks
+replayed from the start. The normal 1,024-line sync window still
+limits recovery when jumping into long blocks.
+
+Vim 9.2 medians in milliseconds used nine alternating pairs on CPU 4.
+Other checks ran concurrently. Each split reference used 56 spaces
+before the keyword and a dotted prefix at a 48-column limit. The long
+case used 3,010 spaces at 3,000 columns. The dense case used 250
+Category statements before each split Selector. Each checked the
+target and the following vector. Two new cases put `IddqTestPoint;`
+inside a four-line comment after `W lib.` or quoted text after
+`Selector`. The baseline lost the following vector in the quoted case.
+Both runs checked each expected result for their revision.
+
+| Workload | 76848de | Updated |
+|---|---:|---:|
+| 400 comments after a qualifier | 105.67 | 204.44 |
+| 400 wrapped quoted names | 111.14 | 174.78 |
+| 400 split Selector references | 141.83 | 157.68 |
+| 400 split Category references | 145.72 | 153.72 |
+| 400 split Procedures references | 149.00 | 160.98 |
+| 400 split SignalGroups references | 156.24 | 170.25 |
+| 400 split MacroDefs references in entries | 242.72 | 246.25 |
+| 40 long Selector references | 287.53 | 338.13 |
+| 20 dense reference lines | 125.44 | 144.23 |
+| 1,500 short PatternExec blocks | 236.59 | 235.48 |
+| 1,500 Procedures blocks | 236.63 | 240.85 |
+| 40 scan calls | 56.50 | 55.19 |
+| 20,000 vectors | 239.42 | 240.84 |
+| 20,000 wrapped vectors | 372.23 | 390.36 |
+| 3,000 waveform rows | 40.97 | 39.97 |
+| 100 vector jumps | 40.44 | 36.45 |
+| 100 typed cell jumps | 51.64 | 55.15 |
+| 100 quoted pin jumps | 68.65 | 68.49 |
+| 100 indexed cell jumps | 94.17 | 92.81 |
+
+Median wall time for the 19 workloads rose from 3.43 to 3.67 seconds
+(7.0%). Median peak RSS fell from 17,252 to 16,848 KiB. Replacing 20
+fixed-depth comment checks with five regions and five immediate
+closer matches supports longer comments. The extra checks for hidden
+openers cost time, especially in the two new workloads. A separate
+three-pair trial added a backward keyword search before parsing a
+prefix. Its mixed median was 2.04 versus 2.10 seconds without it, but
+it slowed some cases including vectors. We kept the simpler guards
+that check for a quote or comment marker before parsing a prefix.
+Timings include editor startup in wall time only.
+
 ## Split domain references against 0ecf2b8
 
 | Rule | Evidence (printed pages) | Result |
