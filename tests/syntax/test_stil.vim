@@ -3836,6 +3836,94 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" A hidden Header quote must not hide History or the following pattern.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    let gap = repeat(' ', limit + 8)
+    for [head, tail] in [
+          \ ['Header { Title ' . gap . '"first', 'last";'],
+          \ [gap . 'Header { Source "/* literal', '*/ last";'],
+          \ ['Header { Title "part" . ' . gap . '"// literal', 'last" . "suffix";'],
+          \ ['Header { Title /*' . gap . '*/ "a', 'last";'],
+          \ ['Header { Source ' . gap . '"sample', 'V { pin=LH; } last";'],
+          \ ['Header { Title ' . gap . '"first', 'Title last" /* note */ ;'],
+          \ ['Header { Title "first" . ' . gap . '/* c */ "hi', 'last";'],
+          \ ['Header { Source "first" /*' . gap . '*/ . "hi', 'V { pin=LH; } last";'],
+          \ ['Header { Title "first" . /*' . gap . '*/ "hi', '/* last";'],
+          \ ['Header { Source ' . gap . '/* c */ "hi', 'Title last";'],
+          \ ['Header { Title "short"; Source ' . gap . '"ANN {* text *}', 'last";']]
+      for visit in [0, 1]
+        enew!
+        let &l:synmaxcol = limit
+        setlocal syntax=stil
+        syntax sync fromstart
+        call setline(1, [head, tail . ' History { Ann {* rev *} } }',
+              \ 'Pattern p { ANN {* TESSENT_PRAGMA variable *}', 'IddqTestPoint; V { pin=LH; } }'])
+        if visit
+          call synID(1, limit + 1, 1)
+        endif
+        call s:Check(2, tail[:0], 'String')
+        call s:Check(2, 'last', 'String')
+        call s:Check(2, 'History', 'Block')
+        call s:Check(2, 'rev', 'Annotation')
+        call s:Check(3, 'Pattern', 'Block')
+        call s:Check(3, 'variable', 'PragmaKind')
+        call s:Check(4, 'IddqTestPoint', 'Statement')
+        call s:Check(4, 'LH', 'Data')
+      endfor
+    endfor
+    call s:Example(['Header { Title "first" .', gap . '"next', 'last";',
+          \ 'Source "start', 'end" . ' . gap . '"next', 'last"; }', 'Stop;'],
+          \ [[2, 'last', 'String'], [3, 'Source', 'Property'], [5, 'last', 'String'], [6, 'Stop', 'Statement']])
+    call s:Example(['Header { Title "first" . /* gap', gap . '*/ "hi', 'last"; }', 'Stop;'],
+          \ [[0, 'gap', 'BlockComment'], [2, 'last', 'String'], [3, 'Stop', 'Statement']])
+    call s:Example(['Header { Title "a" /* before */ . /*' . gap . '*/ "hi', 'last"; }', 'Stop;'],
+          \ [[0, 'before', 'BlockComment'], [0, '.', 'Delimiter'], [1, 'last', 'String'], [2, 'Stop', 'Statement']])
+    for comment in [gap . '/* c */ ', '/*' . gap . '*/ ']
+      call s:Example(['Header { Title ' . comment . '"/* hi";',
+            \ 'Source "generated"; History { Ann {* rev *} } }', 'Stop;'],
+            \ [[1, 'Source', 'Property'], [1, 'History', 'Block'], [2, 'Stop', 'Statement']])
+    endfor
+    for literal in ['/* text', 'ANN {* text']
+      call s:Example(['Header { Title ' . gap . '"' . literal . '";',
+            \ 'History { Ann {* rev *} } }', 'Stop;'],
+            \ [[1, 'History', 'Block'], [1, 'rev', 'Annotation'], [2, 'Stop', 'Statement']])
+    endfor
+    for sample in ['Title "first', 'Header { Source "a']
+      call s:Example(['/* example', gap . sample, '*/ Header { Title "real"; }', 'Stop;'],
+            \ [[2, 'Header', 'Block'], [2, 'real', 'String'], [3, 'Stop', 'Statement']])
+    endfor
+    if limit == 48
+      for path in ['../tool', ';tool']
+        enew!
+        setlocal synmaxcol=48 syntax=stil
+        syntax sync fromstart
+        call setline(1, ['Header { Title "first', gap . '";',
+              \ 'Source "' . path . '"; History { Ann {* rev *} } }', 'Stop;'])
+        call synID(2, 49, 1)
+        call s:Check(3, 'Source', 'Property')
+        call s:Check(3, 'History', 'Block')
+        call s:Check(3, 'rev', 'Annotation')
+        call s:Check(4, 'Stop', 'Statement')
+      endfor
+      for literal in ["don't", '/* literal', 'ANN {* TESSENT_PRAGMA variable']
+        enew!
+        setlocal synmaxcol=48 syntax=stil
+        syntax sync fromstart
+        call setline(1, ['Header { Title "first', gap . literal, '"; }', 'IddqTestPoint; V { pin=LH; }'])
+        call synID(2, 49, 1)
+        call s:Check(3, '"', 'String')
+        call s:Check(4, 'IddqTestPoint', 'Statement')
+        call s:Check(4, 'LH', 'Data')
+      endfor
+    endif
+    call s:Example(['Header { Date ' . gap . '"Tue Apr 28 12:23:48 EST 1996";',
+          \ 'Source "generated"; History { Ann {* rev *} } }', 'Stop;'],
+          \ [[1, 'Source', 'Property'], [1, 'History', 'Block'], [2, 'Stop', 'Statement']])
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A hidden opening apostrophe must not turn the closing one into an opener.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
