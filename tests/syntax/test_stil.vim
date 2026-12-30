@@ -1341,6 +1341,76 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Split domain references in PatternExec, PatternBurst and PatList entries.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    let domains = ['SignalGroups', 'MacroDefs', 'Procedures', 'ScanStructures']
+    for [owner, words, tail] in [
+          \ ['PatternExec main {', ['Category', 'Selector', 'Timing', 'PatternBurst'], '}'],
+          \ ['PatternBurst b {', domains, 'PatList { run; } }'],
+          \ ['PatternBurst b { PatList { run {', domains, '} } }']]
+      for word in words
+        for header in [gap . word . ' lib."start', word . gap . '"start']
+          call extend(lines, [owner, header, 'IddqTestPoint;";', tail, 'IddqTestPoint; V { pin=HL; }'])
+          call extend(checks, [[len(lines)-2, 'IddqTestPoint', 'String'],
+                \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+        endfor
+        call extend(lines, [owner, gap . word . ' "lib', 'end".IddqTestPoint;', tail])
+        call extend(checks, [[len(lines)-1, 'end', 'String'], [len(lines)-1, 'IddqTestPoint', 'Name']])
+        for header in [gap . word, gap . word . ' lib.', word . gap . 'lib.',
+              \ gap . word . ' /* name', 'ANN {* TESSENT_PRAGMA variable *} ' . gap . word . ' lib.']
+          let target = header =~# 'name$' ? '*/ IddqTestPoint;' : 'IddqTestPoint;'
+          call extend(lines, [owner, header, target, tail, 'IddqTestPoint; V { pin=HL; }'])
+          call extend(checks, [[len(lines)-2, 'IddqTestPoint', 'Name'],
+                \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+        endfor
+      endfor
+    endfor
+    for head in [gap . 'Selector', gap . 'Selector lib.', gap . 'Selector /* name']
+      let name = head =~# 'name$' ? '*/ IddqTestPoint' : 'IddqTestPoint'
+      call extend(lines, [head, name . ' {', 'ScanEnable Typ;', '} IddqTestPoint;'])
+      call extend(checks, [[len(lines)-2, 'IddqTestPoint', 'Name'],
+            \ [len(lines)-1, 'ScanEnable', 'Name'], [len(lines)-1, 'Typ', 'Property'],
+            \ [len(lines), 'IddqTestPoint', 'Statement']])
+    endfor
+    for [word, body, token] in [['SignalGroups', "ScanEnable = 'pin';", 'ScanEnable'],
+          \ ['Procedures', 'IddqTestPoint { V { pin=LH; } }', 'IddqTestPoint'],
+          \ ['MacroDefs', 'IddqTestPoint { V { pin=LH; } }', 'IddqTestPoint'],
+          \ ['Spec', "Category slow { ScanEnable = '1ns'; }", 'ScanEnable']]
+      call extend(lines, [gap . word . ' lib.', 'Fixed {', body, '} IddqTestPoint;'])
+      call extend(checks, [[len(lines)-2, 'Fixed', 'Name'], [len(lines)-2, '{', 'Delimiter'],
+            \ [len(lines)-1, token, 'Name'], [len(lines), 'IddqTestPoint', 'Statement']])
+    endfor
+    for word in ['Procedures', 'MacroDefs']
+      for prefix in [gap . word, word . gap . 'lib.']
+        call extend(lines, [prefix, 'IddqTestPoint { IddqTestPoint { V { pin=LH; } }' . gap . '}',
+              \ 'IddqTestPoint; V { pin=HL; }'])
+        call extend(checks, [[len(lines)-1, 'LH', 'Data'], [len(lines), 'IddqTestPoint', 'Statement'],
+              \ [len(lines), 'HL', 'Data']])
+      endfor
+    endfor
+    for word in ['Selector', 'SignalGroups', 'MacroDefs', 'Procedures']
+      call extend(lines, [gap . word . ' lib', '; IddqTestPoint; V { pin=HL; }'])
+      call extend(checks, [[len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    endfor
+    call extend(lines, [gap . 'Selector mode', '{ ScanEnable Typ; } IddqTestPoint;'])
+    call extend(checks, [[len(lines), 'ScanEnable', 'Name'], [len(lines), 'Typ', 'Property'],
+          \ [len(lines), 'IddqTestPoint', 'Statement']])
+    call setline(1, lines)
+    for check in checks
+      call call(function('s:Check'), check)
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Split pragma markers and kinds can cross synmaxcol before a quoted value.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

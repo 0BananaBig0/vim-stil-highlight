@@ -125,6 +125,19 @@ and any name prefix. A comment or annotation from the preceding row
 can end after a path, semicolon or quoted text. Check for its closer
 outside paired quotes before skipping that prefix.
 
+An unquoted name followed immediately by optional spaces and a
+semicolon uses a simple reference match. A domain followed by a
+brace can introduce a definition. In this case `stilSpecResume`,
+`stilGroupsResume` and `stilRoutinesResume` reuse the header rules
+from the corresponding visible blocks. Leave a semicolon in column
+one outside the resumed header. An immediate Selector brace starts
+`stilSpecBody` directly.
+
+A hidden opening quote can leave a semicolon inside a name. Require
+a closing quote on the next line before recovering the string.
+Use the existing string membership in each header. Adding a second
+`containedin` registration here also slows ordinary vector replay.
+
 A dot on the visible line keeps the same expected group. A brace after
 a complete hidden call name uses the vector rules.
 
@@ -230,6 +243,8 @@ offset skips the preceding assignment check.
 Keep nested blocks separate from the outer body. The same three braces
 can end a vector and two loops or a vector, a shift and a routine. The
 outer end checks the previous opener before leaving the routine.
+A bare name followed by a semicolon cannot define a routine. If it
+follows a hidden closing brace, release both the list and its header.
 
 For a complete multiline body, `stilRoutineSpan` starts at the routine
 brace and uses `keepend` to stop at the matched close. It accepts up to
