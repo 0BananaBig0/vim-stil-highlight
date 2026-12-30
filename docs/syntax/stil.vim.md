@@ -465,22 +465,30 @@ records on successive lines. `stilAnnotationLine` applies the existing
 statement and pragma rules on display. The enclosing match stops at
 the last closing delimiter so a vector on the same line remains visible.
 An atomic match stops at the first `*}` in each record, including those
-with other asterisks. For up to 32 consecutive two-line records without
-embedded asterisks, `stilWrappedRun` groups the headers and leaves each
+with other asterisks. For up to 32 consecutive records of two to four
+lines without embedded asterisks, `stilWrappedRun` groups the headers and leaves each
 annotation region active. Avoid `keepend` on that outer match because
 it can keep a quoted value open through later records.
 
 If Vim sees a hidden `{*` without the marker that follows it,
 `stilPragmaTail` checks the preceding line for an unfinished opener.
-`stilPragmaHead` restores the kind when the marker ended that line.
-Ordinary annotations retain their own TODO and spelling rules.
+Inside a pragma, `stilPragmaHead` recovers a hidden marker at the
+end of a line. Visible and recovered markers both use
+`@stilAfterPragma` to find the kind across blank lines. Ordinary
+annotations retain their own TODO and spelling rules.
 
-For a quoted option, `stilPragmaString` counts quotes from the last
-visible column. An even count leaves the quote state unchanged. An odd
-count starts or ends a value. If the marker or kind crosses the column
-limit, the next line can recover an open value from the marker line.
-Require the unfinished `{*` on that line or immediately above it so
-marker text inside a quoted value cannot restart the quote count.
+`stilPragmaString` counts quotes from the last visible column. An even
+count leaves the state unchanged. An odd count starts or ends a value.
+When the opener itself is hidden, `stilPragmaHidden` counts from its
+marker on the preceding line. A second marker inside a value stays text.
+
+A marker, kind or option can span the column where Vim would normally
+check for hidden quotes. In that case `stilPragmaWrap` or
+`stilPragmaKindWrap` colors the field with its usual group and checks
+the suffix for an odd quote count. Define these regions after
+`stilPragmaString` so the field wins if it starts in the last column.
+Keep kind matching confined to the position after a marker.
+
 `stilOptionRows` batches up to 32 option lines that have at most 16
 complete quoted values each. Asterisks and open quotes leave the row
 to the regular rules.

@@ -1341,6 +1341,58 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Split pragma markers and kinds can cross synmaxcol before a quoted value.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    for head in [['Ann {*', '', gap . 'TESSENT_PRAGMA variable -path "a'],
+          \ ['ANN {*', ' TESSENT_PRAGMA', gap . 'variable -path "a" -pin "b'],
+          \ [gap . 'ANN {*', ' ', gap . 'TESSENT_PRAGMA variable -path "a']]
+      call extend(lines, head + [' -pin text" -type read *} Stop;'])
+    endfor
+    call setline(1, lines + ['Ann {*', gap . 'TESSENT_PRAGMA', '', ' variable -pin io *}',
+          \ 'ANN {* TESSENT_PRAGMA variable "a', gap . 'TESSENT_PRAGMA text"',
+          \ ' -pin io *}', 'Ann {* plain', gap . 'TESSENT_PRAGMA', ' variable -pin io *} V { x=HL; }'])
+    let edge = repeat(' ', max([0, limit - 4]))
+    call append(22, ['ANN {*', '', edge . 'TESSENT_PRAGMA variable -pin "a', ' -pin text" -type read *} Stop;',
+          \ 'ANN {*', ' TESSENT_PRAGMA', edge . 'procedure -pin "a', ' -pin text" -type read *} Stop;',
+          \ 'ANN {* TESSENT_PRAGMA variable', edge . '-path "a" -pin "b', ' -pin text" -type read *} Stop;',
+          \ 'Ann {*' . gap . 'TESSENT_PRAGMA', ' procedure -type read *}'])
+    for row in [4, 8, 12, 26, 30, 33]
+      call s:Check(row, '-pin', 'Annotation')
+      call s:Check(row, '-type', 'PragmaOption')
+      call s:Check(row, 'Stop', 'Statement')
+    endfor
+    call s:Check(16, 'variable', 'PragmaKind')
+    call s:Check(16, '-pin', 'PragmaOption')
+    call s:Check(19, '-pin', 'PragmaOption')
+    call s:Check(22, 'variable', 'Annotation')
+    call s:Check(22, '-pin', 'Annotation')
+    call s:Check(22, 'HL', 'Data')
+    call s:Check(25, 'TESSENT_PRAGMA', 'Pragma')
+    call s:Check(29, 'procedure', 'PragmaKind')
+    call s:Check(32, '-path', 'PragmaOption')
+    call s:Check(35, 'procedure', 'PragmaKind')
+    " Cross the 32-record batch boundary with alternating lengths.
+    let rows = ['ANN {*', edge . 'TESSENT_PRAGMA variable "a', ' -pin text" -type read *}',
+          \ 'Ann {*', ' TESSENT_PRAGMA', gap . 'variable "b', ' -pin text" -type read *}']
+    call append(35, repeat(rows, 17) + ['Ann {* plain *} V { x=HL; }'])
+    for row in [35 + 15 * 7, 35 + 16 * 7]
+      call s:Check(row + 3, '-pin', 'Annotation')
+      call s:Check(row + 3, '-type', 'PragmaOption')
+      call s:Check(row + 7, '-pin', 'Annotation')
+      call s:Check(row + 7, '-type', 'PragmaOption')
+    endfor
+    call s:Check(35 + 17 * 7 + 1, 'HL', 'Data')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Split statement targets keep the reference role of extension names.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
