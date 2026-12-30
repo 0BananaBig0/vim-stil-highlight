@@ -1352,7 +1352,8 @@ for g:stil_version in [1999, 2023]
     for prefix in [repeat(' ', limit + 8), repeat('/*a*/', limit / 5 + 3),
           \ repeat('ScanLength 1; ', limit / 14 + 2)]
       for word in ['Ann', 'ANN']
-        for [tail, brace] in [[' ', '{'], [' { ', ''], [' { "x" CT1; ', '']]
+        for [tail, brace] in [[' ', '{'], [' Ann {* note *} ', '{'],
+              \ [' { ', ''], [' { "x" CT1; ', '']]
           call extend(rows, [prefix . 'ScanCells' . tail . word . ' {* TESSENT_PRAGMA variable',
                 \ ' -pin "foo"', 'IddqTestPoint;', 'end *} ' . brace,
                 \ '"w" IddqTestPoint;', '"z" IddqTestPoint;', '} ScanOut IddqTestPoint;',

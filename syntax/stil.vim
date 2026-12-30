@@ -550,9 +550,9 @@ if &l:synmaxcol
   let s:fieldStart = '\%(\<Scan\%(Cells\|MasterClock\|SlaveClock\)\>'
         \ . '\|\<Scan\%(In\|Out\)\>' . s:padding . '\%>' . &l:synmaxcol . 'c\)'
   let s:lists = '\%(Cells\|MasterClock\|SlaveClock\)'
-  let s:names = '\>' . s:RepeatBatches(s:items)
-  let s:operands = '\%(In\|Out\|' . s:lists . '\)' . s:names
-  let s:records = s:RepeatBatches('\%(' . s:items . '\|' . s:inlineNote . '\);\=')
+  let s:operands = '\%(In\|Out\|' . s:lists . '\)\>' . s:RepeatBatches(s:items)
+  let s:recordItem = '\%(' . s:items . '\|' . s:inlineNote . '\)'
+  let s:records = s:RepeatBatches(s:recordItem . ';\=')
   " Pass earlier complete fields. Only the unfinished one selects the list.
   let s:part = '\%(' . s:protected . '\|/[*/]\@!\|' . s:fieldStart . '\@!S'
         \ . '\|ScanCells\>' . s:between . '{\*\@!' . s:records . '}'
@@ -585,9 +585,11 @@ if &l:synmaxcol
   " record. ScanIn and ScanOut take a single pin, not a list.
   let s:hasNote = s:longRow . '\%(\%({\*.*\n\)\@<=\)\@=' . s:scanPrefix
   let s:openNote = '{\*\%(.*\*}\)\@!.*\n\)\@<='
-  let s:noteTargets = [[s:hasNote . s:lists . s:names . s:openNote, 'stilScanResume,stilScanBrace'],
+  " A complete annotation may precede the split one on the same row.
+  let s:lists .= '\>' . s:RepeatBatches(s:recordItem)
+  let s:noteTargets = [[s:hasNote . s:lists . s:openNote, 'stilScanResume,stilScanBrace'],
         \ [s:hasNote . s:braced . s:openNote, 'stilRecordResume']]
-  unlet s:hasNote s:openNote s:scanPrefix s:lists s:names
+  unlet s:hasNote s:openNote s:scanPrefix s:lists s:recordItem
   " A wrapped comment can outlive the preceding-line check. Start
   " in the visible gap and let the comment region span the rest.
   let s:userGap = ' start=~\%#=1\%' . &l:synmaxcol . 'c\s\+' . s:user
