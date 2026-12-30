@@ -362,6 +362,33 @@ or `*/` and check the suffix for unmatched terminators. Avoid a lookbehind
 at every slash in a long division chain. A new declaration header can
 also end a stale header or body if Vim missed a closing brace.
 
+If Vim skipped the opening apostrophe, `s:exprPrefix` checks the
+previous row for an unmatched one beyond the column limit. Test the
+row length and the presence of an apostrophe before walking complete
+expressions, quoted names, annotations and comments in greedy batches.
+A single assignment sign can follow a completed signal expression.
+Keep comparison operators inside the expression.
+
+`s:exprResume` restores the expression before leading comments get
+priority. A statement terminator or brace before the next apostrophe
+can signal that the hidden delimiter closed an earlier expression.
+Ignore that evidence inside a continued name or block comment. If
+whitespace or a run of comments spans the column limit and the next line
+could close the parent first, `s:gapStart` starts the region from the gap.
+A closing apostrophe at column one uses `s:exprClose` so the start match cannot
+consume the end. Keep `stilWaveTime` separate so its parent can choose
+a character list or waveform event.
+
+A visible closing apostrophe from an earlier row can precede an
+assignment or a semicolon. In that case `s:past` can cross the
+boundary before looking for another opener. After a hidden delimiter,
+`s:stop` skips intervening whitespace and comments and checks up to
+two more plain lines for evidence such as a stray `*/`. This keeps
+a contraction in a comment from opening an expression. When Vim has
+lost the enclosing block, `stilExprTail` can still select a following
+event or assignment. A continued expression takes priority so a
+division inside it keeps its operator color.
+
 In timing definitions, `s:eventStart` can open the event list at the
 waveform characters when the opening brace lies past the column limit.
 Skip complete blocks on that line first. If the whole list is hidden,

@@ -3836,6 +3836,91 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" A hidden opening apostrophe must not turn the closing one into an opener.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    let gap = repeat(' ', limit+8)
+    let cases = [
+          \ ["SignalGroups { g = ", "'a+", "IddqTestPoint'; }", 'IddqTestPoint', 'Name'],
+          \ ["V { ", "'a+", "IddqTestPoint'=HL; }", 'HL', 'Data'],
+          \ ["V { @1 ", "'a+", "IddqTestPoint'=DU; }", 'DU', 'Event'],
+          \ ["PatternBurst b { Termination { ", "'a+", "pin' TerminateHigh; } }", 'TerminateHigh', 'Constant'],
+          \ ["Waveforms { ", "'a+", "pin' { 01 { D/U; } } }", '01', 'WaveformChar'],
+          \ ["Waveforms { pin { 01 { ", "'t+", "1ns' D/U; } } }", 'D/U', 'Event'],
+          \ ["Spec { Category cat { var = ", "'t>=", "1ns'; } }", '1ns', 'Unit'],
+          \ ["Spec { Category cat { var = ", "'t+", "1ns'; } }", '1ns', 'Unit'],
+          \ ["Timing { WaveformTable t { Period ", "'t+", "2ns'; Waveforms { } } }", 'Waveforms', 'Block']]
+    if g:stil_version == 2023
+      call extend(cases, [
+            \ ["FreeRunningClockStart ", "'a+", "IddqTestPoint';", 'IddqTestPoint', 'Name'],
+            \ ["FreeRunningClockStop ", "'a+", "IddqTestPoint';", 'IddqTestPoint', 'Name'],
+            \ ["Signals { clk In { FreeRunningClock { Period ", "'t+", "1ns'; Gated; } } }", 'Gated', 'Property']])
+    endif
+    for [prefix, opening, tail, token, role] in cases
+      enew!
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      syntax sync fromstart
+      call setline(1, [prefix . gap . opening, tail, 'IddqTestPoint; V { pin=LH; }'])
+      call s:Check(2, "'", 'Delimiter')
+      call s:Check(2, token, role)
+      call s:Check(3, 'IddqTestPoint', 'Statement')
+      call s:Check(3, 'LH', 'Data')
+    endfor
+    call s:Example(["Period " . gap . "'a", "';", 'Stop;'],
+          \ [[1, "'", 'Delimiter'], [2, 'Stop', 'Statement']])
+    call s:Example(["Period " . gap . "'a+", '', '// delay', "1ns';", 'Stop;'],
+          \ [[2, '//', 'LineComment'], [3, '1ns', 'Unit'], [4, 'Stop', 'Statement']])
+    for [opening, tail, token, role] in [
+          \ ["'a+", "/* note */ b' D/U;", 'note', 'BlockComment'],
+          \ ["'a+ /* note", "*/ b' D/U;", '*/', 'BlockComment'],
+          \ ["'a+ /* note", "} */ b' D/U;", '}', 'BlockComment'],
+          \ ["'a+ /* note", "; */ b' D/U;", ';', 'BlockComment'],
+          \ ["'a+ /* note", "more */ b' D/U;", 'more', 'BlockComment'],
+          \ ["'a+\"x/*", "y\"' D/U;", 'y', 'String'],
+          \ ["'a+\"a'b\"+ /* ' */", "b' D/U;", 'b', 'Name']]
+      call s:Example(['Waveforms { pin { 01 { ' . gap . opening, tail, '} } }', 'Stop;'],
+            \ [[1, token, role], [1, 'D/U', 'Event'], [3, 'Stop', 'Statement']])
+    endfor
+    let comments = repeat('/*x*/', limit/5 + 2)
+    call s:Example(["Waveforms { pin { 01 { " . comments . "'a+/* note", "} */ b' D/U;", '} } }', 'Stop;'],
+          \ [[0, '/*x', 'BlockComment'], [1, '}', 'BlockComment'], [1, 'D/U', 'Event'], [3, 'Stop', 'Statement']])
+    for tail in ["';", "' // end"]
+      call s:Example(["Period 'a+", 'b' . gap . tail, tail ==# "';" ? '' : ';', 'Stop;'],
+            \ [[3, 'Stop', 'Statement']])
+    endfor
+    " Visiting the hidden column can discard the enclosing syntax region.
+    " Compare a direct jump with replay after displaying that column.
+    for [head, middle, rest, token, role] in [
+          \ ["Period ", gap . "'t+", ["D/U';"], 'D/U', 'Name'],
+          \ ["Period 'a+", 'b' . gap . "'", ['// delay', ';'], '//', 'LineComment'],
+          \ ["Waveforms { pin { 01 { 'a+", 'b' . gap . "'", ['', '/* delay */', 'D/U; } } }'], 'D/U', 'Event'],
+          \ ["V { 'a+", 'b' . gap . "'", ['=HL; }'], 'HL', 'Data'],
+          \ ['/* test', 'foo ' . gap . "don't", ['*/'], '*/', 'BlockComment'],
+          \ ['Waveforms { pin { 01 { /* test', 'foo ' . gap . "'a+", ["*/ '2ns' D/U; } } }"], 'D/U', 'Event'],
+          \ ["Spec { Category x { a = 'b+", "c'; d = " . gap . "'t+", ["2ns'; } }"], '2ns', 'Unit'],
+          \ ["V { 'a+", "b'=AB; " . gap . "'c+", ["d'=CD; }"], 'CD', 'Data']]
+      for visit in [0, 1]
+        enew!
+        let &l:synmaxcol = limit
+        setlocal syntax=stil
+        syntax sync fromstart
+        call setline(1, [head, middle] + rest + ['IddqTestPoint; V { pin=LH; }'])
+        if visit
+          call synID(2, limit + 1, 1)
+        endif
+        call s:Check(3 + len(rest), 'IddqTestPoint', 'Statement')
+        call s:Check(3 + len(rest), 'LH', 'Data')
+        call s:Check(token ==# '//' ? 3 : 2 + len(rest), token, role)
+      endfor
+    endfor
+    for text in ["// 'a+", "/* 'a+ */", "Ann {* 'a+ *}", "Period 'a+1ns';", "Header { Title \"a'b\"; }"]
+      call s:Example([gap . text, 'IddqTestPoint;'], [[1, 'IddqTestPoint', 'Statement']])
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " A hidden quote must end the expression before the next statement.
 for g:stil_version in [1999, 2023]
   for limit in [48, 0]

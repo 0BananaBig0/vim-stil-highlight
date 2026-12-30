@@ -7,6 +7,84 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Wrapped expressions against 4968184
+
+When an opening apostrophe fell beyond `synmaxcol`, Vim could interpret
+the closing apostrophe as a new opener. A later measurement, vector or
+waveform event then took the color of a name. The new tests produced
+258 failed assertions on the baseline. They check both editions at
+column limits 48 and 3000 and with the limit disabled.
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Quoted names, comments and annotations | 1999 §§6.5, 6.8, 13 pp. 58–59, 74 and 2023 §§6.6, 6.9, 13 pp. 65–66, 81 | Skip literal apostrophes. Preserve a quoted comment opener and punctuation inside a continued block comment. |
+| Signal and timing expressions | 1999 §§6.13–6.14 pp. 61–63 and 2023 §§6.14–6.15 pp. 68–70 | Recover a skipped opener and color the closing delimiter even in column one. Keep comparisons separate from assignments. |
+| SignalGroups and Termination | 1999 §§15.1, 17.1 pp. 77, 82 and 2023 §§15.2, 17.2 pp. 85, 90 | Recognize signal names within the expression and the termination value after it. |
+| Timing and Spec | 1999 §§18.1, 19.1 pp. 84–86, 94 and 2023 §§18.2, 19.2 pp. 92–95, 103–104 | Restore time units and return to the waveform character list, event list or next table field. |
+| Vectors and timed data | 1999 §§21.1, 21.3 pp. 100, 102 and 2023 §§21.2, 21.4 pp. 108, 110 | Return to data or event coloring after the signal expression. |
+| Free-running clocks | 2023 §§14.2, 22.13–22.14 pp. 82, 116–117 | Check Gated after Period and signal names in the start and stop statements in 2023 mode. |
+| Tessent measurement | [Tool forms](#tool-forms) | Keep `IddqTestPoint` as a name inside an expression and a statement after the expression. |
+
+Each editor compared visible tokens after the first line with unlimited
+width in both editions. Per edition, the cases included 80 continuations,
+65 punctuation and literal cases, 21 operator cases and 35 cases where
+comments pushed the opener beyond column 48. With `maxmempattern=256`,
+stress checks included 50,000 spaces, 10,000 comments, 10,000 names and
+4,000 completed expressions before the opener.
+
+Independent review of 187457e found that a lookup past the column
+limit could discard the enclosing syntax. A delayed semicolon or a
+contraction inside a block comment could then hide the next statement.
+An earlier expression could also close on the same row as a new
+opener. The tests now cover each case on a direct jump and after
+visiting the long line. They check the local role and the following
+Tessent measurement and vector.
+
+The [recovery rules](syntax/stil.vim.md) inspect the preceding row.
+Several unfinished constructs beyond the limit can still be ambiguous.
+Highlighting cannot establish whether names resolve, expressions
+evaluate correctly or a tester accepts a pattern.
+The [clause matrix](#ieee-1450) and [tool forms](#tool-forms) describe
+the scope of the audit.
+
+Replay times below are medians in milliseconds from nine alternating
+pairs in Vim 9.2 on CPU 4. After filling each buffer and loading syntax,
+I timed the final syntax lookup with synchronization from the start.
+Jumps used the normal synchronization window. Each expression example
+ended with a Tessent measurement and a vector. The updated version had
+to return the data group for the final vector. The baseline could
+miscolor that vector, so those times include incorrect work.
+
+| Input | 4968184 | Updated |
+|---|---:|---:|
+| 20,000 vectors | 210.34 | 220.63 |
+| 20,000 wrapped vectors | 346.49 | 363.54 |
+| 3,000 waveform rows | 42.68 | 42.42 |
+| 100 jumps into 20,000 vectors | 40.60 | 40.50 |
+| 40 scan calls with 96 data rows each | 55.25 | 57.47 |
+| 20 indented ScanCellType blocks | 235.65 | 257.74 |
+| 1,000 complete Spec blocks | 524.20 | 541.17 |
+| 1,000 wrapped Period expressions with visible openers | 224.03 | 243.93 |
+| 400 complete Period expressions past column 48 | 117.21 | 134.78 |
+| 400 wrapped Period expressions past column 48 | 162.85 | 173.04 |
+| 400 wrapped Period expressions with a split comment | 137.98 | 284.41 |
+| 40 wrapped Period expressions past column 3000 | 1307.71 | 314.09 |
+| 1,000 adjacent comments before one opener | 36.19 | 40.96 |
+| 10,000 adjacent comments before one opener | 258.10 | 286.25 |
+
+The complete workload took 4.96 s before and 4.28 s after.
+Median peak memory was 17116 and 17432 KiB respectively.
+Other tests ran concurrently on the same host. Small differences
+can reflect scheduling noise. No file reads or external processes
+were added to syntax recovery.
+
+A trial that checked behind every space took 8.94 s on the 40 wide
+expressions. The retained matcher checks the column limit or the
+beginning of a comment run. The main remaining cost is restoring
+expressions containing split comments. Replaying 400 of those took
+about 146 ms longer. The existing column and synchronization limits
+are unchanged.
+
 ## Header detection against 59917bc
 
 | Rule | Evidence | Result |
