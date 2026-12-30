@@ -7,6 +7,78 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Multiline references against 76848de
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Block comments | 1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Keep the pending name through blank lines and the first `*/`, including a closer in column one. |
+| Quoted names | Same lexical clauses | Protect a semicolon or statement inside a wrapped segment when the opening quote is hidden. Resume a dotted name after its closing quote. The forward search is bounded by the 1,024-character string limit. |
+| References and definitions | [Clause and page matrix below](#split-domain-references-against-0ecf2b8) | Check the continuing reference or header, a subsequent standalone statement and the next vector. Call and Macro can also take an argument block. |
+| Tessent | [Tool forms](#tool-forms) and [pragma examples](#split-tessent-pragmas-against-966ba93) | Preserve the role of `IddqTestPoint` as a name, comment, string or measurement after `ANN`. These combinations test the editor. |
+
+The focused regression produced 392 failed assertions per editor on
+the baseline and zero after the fix across both editions and column
+limits 0, 48 and 3,000. One missed quote can affect several checks.
+Separate comparisons of sampled tokens at limits 48 and 0 agreed in
+both editors and editions for 192 multiline reference layouts, 192
+dense or split layouts, 192 immediate closers and 120 definitions.
+Independent review added cases with an example inside an existing
+comment, a literal `/*` inside a name and a closing quote and dot
+past the limit. These exposed 56 failures per editor on `4bcd207`.
+The fix keeps the outer comment active and resumes the next name.
+
+Stress cases used a 256 KiB regex budget, 50,000 leading spaces, an
+800-line comment and 490 short lines in a quoted name. These checks
+replayed from the start. Separate jumps spanning 20, 160 and 800
+lines passed with the normal 1,024-line synchronization window.
+Jumping farther than that window can still lose context.
+
+Vim 9.2 medians in milliseconds used nine alternating pairs on CPU 4.
+The editor suites were idle. Each split reference used 56 spaces
+before the keyword and a dotted prefix at a 48-column limit. The long
+case used 3,010 spaces at 3,000 columns. The dense case used 250
+Category statements before each split Selector. Each checked the
+target and the following vector. Two new cases put `IddqTestPoint;`
+inside a four-line comment after `W lib.` or quoted text after
+`Selector`. The baseline lost the following vector in the quoted case.
+Both runs checked each expected result for their revision.
+
+| Workload | 76848de | Updated |
+|---|---:|---:|
+| 400 comments after a qualifier | 46.50 | 101.95 |
+| 400 wrapped quoted names | 55.87 | 95.93 |
+| 400 split Selector references | 74.81 | 72.29 |
+| 400 split Category references | 71.29 | 75.95 |
+| 400 split Procedures references | 78.61 | 78.42 |
+| 400 split SignalGroups references | 80.46 | 82.35 |
+| 400 split MacroDefs references in entries | 115.85 | 123.98 |
+| 40 long Selector references | 151.28 | 171.75 |
+| 20 dense reference lines | 58.84 | 77.14 |
+| 1,500 short PatternExec blocks | 114.49 | 112.32 |
+| 1,500 Procedures blocks | 119.58 | 110.36 |
+| 40 scan calls | 27.65 | 26.92 |
+| 20,000 vectors | 118.70 | 114.78 |
+| 20,000 wrapped vectors | 183.89 | 186.74 |
+| 3,000 waveform rows | 19.50 | 19.64 |
+| 100 vector jumps | 20.65 | 17.75 |
+| 100 typed cell jumps | 26.24 | 27.21 |
+| 100 quoted pin jumps | 38.43 | 34.24 |
+| 100 indexed cell jumps | 49.72 | 46.69 |
+
+Median wall time for the 19 workloads rose from 1.75 to 1.84 seconds
+(5.1%). Median peak RSS fell from 17,236 to 17,088 KiB. Replacing 20
+fixed-depth comment checks with five regions and five immediate
+closer matches supports longer comments. The extra checks for hidden
+openers cost time, especially in the two new workloads. With both
+suites running, a separate nine-pair comparison took 2.95 versus
+3.24 seconds (9.8% longer for the updated rules).
+
+We also tried searching backward for the keyword before parsing the
+prefix. With the suites idle, this took 2.68 seconds versus 2.46 for
+the simpler marker checks across seven alternating pairs. We kept
+the marker checks. Compare times within each trial because machine
+load varied. Wall times include editor startup.
+
 ## Split domain references against 0ecf2b8
 
 | Rule | Evidence (printed pages) | Result |

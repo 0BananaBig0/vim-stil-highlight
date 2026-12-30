@@ -133,20 +133,31 @@ from the corresponding visible blocks. Leave a semicolon in column
 one outside the resumed header. An immediate Selector brace starts
 `stilSpecBody` directly.
 
-A hidden opening quote can leave a semicolon inside a name. Require
-a closing quote on the next line before recovering the string.
-If the keyword was also hidden, restore the appropriate header after
-the quote. A visible keyword already started that header.
-Use the existing string membership in each header. Adding a second
-`containedin` registration here also slows ordinary vector replay.
+When a hidden opening quote leaves a semicolon on the next line,
+first check for a quote on the previous long row. Confirm the keyword
+and opening quote before scanning forward for the closing quote.
+Bound that search by the size of one quoted segment, including line
+breaks. A visible keyword already started its header. Only a hidden
+keyword needs to restore that header after the quote.
 
-A dot on the visible line keeps the same expected group. A brace after
+A dot on the visible line keeps the same expected group. If the
+closing quote and dot are both hidden, consume the dot and line
+break with the string. Match a plain call target directly so the
+closing quote cannot be taken for another opening quote. A brace after
 a complete hidden call name uses the vector rules.
 
-Define the pending matches after comments so an initial comment can
-continue a target. For a block comment opened out of view, check the
-first closer on the next row or one row later. A closer at end of line
-needs a separate check at the beginning of the operand line.
+Vim can retain a literal `/*` beyond the column limit while losing the
+keyword before it. When that happens the ordinary comment hands off
+at the next line break. The new region carries the pending reference,
+call or header to the first `*/`. This keeps the amount of state
+independent of the comment length. A closer at the very start of the
+continuation would overlap the region opener, so a separate match
+consumes both characters and restores the same group.
+
+Only the first line can trigger that handoff. `stilCommentTail`
+protects later lines of an ordinary comment, including examples
+with a second `/*`. A hidden opening quote before the apparent
+comment can also return control to the wrapped string rule.
 
 `s:Resume` uses the same one-byte lookbehind at the previous line break
 to skip expensive recovery on short rows. Two callers pass an empty

@@ -1341,6 +1341,63 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Multiline reference gaps must preserve both quoted text and the next name.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    for word in ['Selector', 'SignalGroups', 'Procedures', 'MacroDefs', 'PatternBurst',
+          \ 'Timing', 'ScanStructures', 'Category', 'W', 'Call', 'ScanChain']
+      for head in [gap . word, word . gap, gap . word . ' lib.',
+            \ 'ANN {* TESSENT_PRAGMA procedure *} ' . gap . word . ' lib.']
+        call extend(lines, [head . ' /* open', 'IddqTestPoint;', '', 'end */ IddqTestPoint;',
+              \ 'IddqTestPoint; V { pin=HL; }'])
+        call extend(checks, [[len(lines)-3, 'IddqTestPoint', 'BlockComment'],
+              \ [len(lines)-1, 'IddqTestPoint', 'Name'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+      endfor
+    endfor
+    for word in ['Selector', 'SignalGroups', 'MacroDefs', 'Timing', 'Call', 'W']
+      call extend(lines, [gap . word . ' "first', 'IddqTestPoint;', '',
+            \ 'last".Fixed;', 'IddqTestPoint; V { pin=HL; }'])
+      call extend(checks, [[len(lines)-3, 'IddqTestPoint', 'String'],
+            \ [len(lines)-1, 'last', 'String'], [len(lines)-1, 'Fixed', 'Name'],
+            \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    endfor
+    call extend(lines, [repeat('/*a*/', limit / 5 + 3) . 'Call lib. /* open',
+          \ '', 'TODO', '*/', 'Fixed { pin=LH; } IddqTestPoint;'])
+    call extend(checks, [[len(lines)-2, 'TODO', 'Todo'], [len(lines)-1, '*/', 'BlockComment'],
+          \ [len(lines), 'Fixed', 'Name'], [len(lines), 'LH', 'Data'],
+          \ [len(lines), 'IddqTestPoint', 'Statement']])
+    for word in ['W', 'Call', 'Selector', 'Procedures']
+      for opener in ['/*', gap . '/*']
+        call extend(lines, [opener, gap . word . ' /* example', 'TODO', 'x', 'y',
+              \ '*/ IddqTestPoint;', 'V { pin=LH; }'])
+        call extend(checks, [[len(lines)-4, 'TODO', 'Todo'], [len(lines)-2, 'y', 'BlockComment'],
+              \ [len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+      endfor
+      call extend(lines, [gap . word . ' "open', 'TODO;', repeat(' ', min([limit + 8, 56])) . 'end".',
+            \ 'IddqTestPoint;', 'IddqTestPoint; V { pin=LH; }'])
+      call extend(checks, [[len(lines)-3, 'TODO', 'String'], [len(lines)-1, 'IddqTestPoint', 'Name'],
+            \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+    endfor
+    call extend(lines, [gap . 'W "open /*', 'TODO', 'x', 'y',
+          \ 'last".IddqTestPoint;', 'V { pin=LH; }'])
+    call extend(checks, [[len(lines)-4, 'TODO', 'String'], [len(lines)-2, 'y', 'String'],
+          \ [len(lines)-1, 'IddqTestPoint', 'Name'], [len(lines), 'LH', 'Data']])
+    call setline(1, lines)
+    for check in checks
+      call call(function('s:Check'), check)
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Split domain references in PatternExec, PatternBurst and PatList entries.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
