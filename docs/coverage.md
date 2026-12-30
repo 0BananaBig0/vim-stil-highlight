@@ -7,6 +7,77 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Split Tessent pragmas against 966ba93
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Annotation boundaries | IEEE 1450-1999 §13, printed p. 74 and IEEE 1450-2023 §13, printed p. 81 | Attached and separated markers keep their surrounding annotation. The first `*}` ends it. Check Stop and vector data immediately afterward. |
+| Include and IfNeed | 1999 §10 pp. 71–72 and 2023 §10 pp. 78–79 | Checked the filename, conditional block name and following vector in the same surrounding contexts as Ann. |
+| Marker and kind | [Tessent examples](#tool-forms) and [IJTAG variable annotations](#nested-includes-and-consecutive-annotations) | Restore a kind after a marker on a separate line with intervening blank lines. Keep a marker in ordinary text or a quoted value inside that text. |
+| Wrapped values | Plugin compatibility fixtures for the 12 documented pragma kinds | If the marker, kind or option overlaps `synmaxcol`, count subsequent pairs of quotes greedily. An unmatched opening quote protects option names on the next line until the value ends. |
+| Consecutive records | 2023 §13.1 p. 81 and synthetic Ann and ANN sequences | Replay up to 32 simple records of two to four lines together. Longer records and embedded asterisks use ordinary syntax rules. Check records on both sides of the batch boundary. |
+
+The layout tests exercise editor behavior. The IEEE clauses describe
+the surrounding statements. The vendor manuals supply examples, without
+establishing acceptance of every synthetic line break or combination.
+
+Vim and terminal gVim each found 56 incorrect roles on the baseline
+with the new assertions. Both passed with the revised rules at column
+limits 0, 48 and 3,000 in both editions. In a separate comparison,
+each layout below counts once if any sampled visible token start at
+limit 48 disagrees with unlimited replay. Counts are per edition and editor.
+
+| Layout | Cases | Baseline mismatches | Updated |
+|---|---:|---:|---:|
+| Blank lines and hidden fields | 112 | 44 | 0 |
+| Indentation through each field, including option names | 396 | 117 | 0 |
+| Split or attached markers and repeated marker text | 396 | 69 | 0 |
+| Opener and quote positions on one line | 396 | 0 | 0 |
+
+Additional checks varied all 12 kinds in 432 layouts per edition.
+Independent review identified three collisions in the first revision.
+The final checks protect a multiline value before batching options,
+handle the last byte inside a UTF-8 character, and retain the color
+of an option at that byte even when the kind is absent. A further
+960 layouts per edition varied multibyte text, combining characters,
+repeated markers and omitted kinds. These are editor stress tests.
+With `maxmempattern=256` KiB, stress cases included 50,000 spaces,
+16,000 quote pairs and a sequence of 132 mixed records. The existing
+1,024-line synchronization limit still applies on a cold jump.
+
+Vim 9.2 replay medians in milliseconds used nine alternating pairs
+on CPU 4 with in-memory buffers. Other checks ran concurrently.
+The pragma workloads used a 48-column limit and either 44 spaces
+for an overlapping field or 56 for a hidden one. The long case
+used 3,010 spaces at a limit of 3,000. Each replay checked the final
+record and a following vector.
+
+| Workload | 966ba93 | Updated |
+|---|---:|---:|
+| 500 hidden markers after a blank line | 143.95 | 78.53 |
+| 500 hidden kinds on a separate line | 117.48 | 86.71 |
+| 500 kinds crossing the limit | 115.52 | 92.12 |
+| 500 option names crossing the limit | 175.62 | 99.60 |
+| 40 long hidden kinds | 39.37 | 60.90 |
+| 3,000 two-line pragmas | 474.78 | 512.03 |
+| 3,000 single-line pragmas | 49.73 | 49.68 |
+| 3,000 three-line pragmas | 905.10 | 502.91 |
+| 40 scan calls | 75.34 | 77.96 |
+| 20,000 vectors | 325.68 | 323.20 |
+| 20,000 wrapped vectors | 526.18 | 523.73 |
+| 3,000 waveform rows | 60.87 | 57.16 |
+| 100 vector jumps | 54.14 | 50.46 |
+| 100 typed cell jumps | 76.24 | 74.72 |
+| 100 quoted pin jumps | 97.62 | 93.26 |
+| 100 indexed cell jumps | 138.37 | 132.12 |
+
+Median wall time across the combined workloads fell from 3.89 to
+3.47 seconds. Median peak RSS rose from 16,864 to 17,072 KiB.
+Batching helped repeated three-line records. Two-line pragmas took
+longer. The UTF-8 boundary check adds work on long indented lines,
+particularly at a limit of 3,000. Small differences on unrelated
+workloads may reflect system load.
+
 ## Split statement targets against 1d8a3e6
 
 | Rule | Evidence (printed pages) | Result |

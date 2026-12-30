@@ -1922,8 +1922,20 @@ unlet s:separator s:blockEnd s:valueEnd
 syntax region stilAnnotation keepend start=/{\*/ end=/\*}/ contains=stilTodo,@Spell,stilPragmaTail
 syntax cluster stilPragmaFields contains=stilPragma,stilPragmaOption,stilPragmaString
 syntax region stilAnnotation keepend start=/{\*\ze\_s*TESSENT_PRAGMA\>/ end=/\*}/ contains=@stilPragmaFields
-let s:quoteStart = ''
-let s:quote = '/"/'
+syntax cluster stilAfterPragma contains=stilPragmaKind
+let s:kind = '\<\%(annotation\|bit_annotation\|variable\|bit_variable\|pattern_set\|vector_set'
+      \ . '\|icl_checksum\|boundary_scan\|boundary_scan_bit\|ssn_mapping\|procedure\|simulation_only\)\>'
+let s:option = '\%(^\|\s\@<=\)-\h\w*'
+syntax match stilPragma contained /\<TESSENT_PRAGMA\>/ nextgroup=@stilAfterPragma skipwhite skipnl skipempty
+execute 'syntax match stilPragmaKind contained ~' . s:kind . '~'
+execute 'syntax match stilPragmaOption contained display ~' . s:option . '~'
+" Replay only complete option rows. An asterisk may end the annotation
+" and an unmatched quote changes the meaning of the following line.
+let s:run = '\%([^"*]*\)\@>'
+let s:optionRow = '-\h' . s:run . '\%("[^"*]*"' . s:run . '\)\{0,16}\%($\)\@='
+call s:BatchRows('stilOption', s:optionRow, 'stilPragma,stilPragmaOption,stilPragmaString')
+syntax cluster stilPragmaFields add=stilOptionRows
+unlet s:run s:optionRow
 if &l:synmaxcol
   " Vim can find a hidden literal {* but miss the marker lookahead.
   " Recover only in ordinary annotation text, after an unclosed opener.
@@ -1931,32 +1943,49 @@ if &l:synmaxcol
   execute 'syntax region stilPragmaTail contained transparent keepend'
         \ . ' start=' . s:open . 'TESSENT_PRAGMA\>.*\n\)\@<=\)\@=~'
         \ . ' start=' . s:open . '\n\)\@<=\)\@=\ze\_s*TESSENT_PRAGMA\>~'
-        \ . ' end=/\*}/ contains=@stilPragmaFields,stilPragmaHead'
-  execute 'syntax match stilPragmaHead contained transparent ' . s:open . 'TESSENT_PRAGMA\s*\n\)\@<=\)\@=~'
-        \ . ' nextgroup=stilPragmaKind skipwhite skipnl skipempty'
-  unlet s:open
-  let s:edge = '\%#=1\%' . &l:synmaxcol . 'c'
+        \ . ' end=/\*}/ contains=@stilPragmaFields,stilPragmaHidden'
+  " A marker after long indentation can be invisible even when {* is
+  " visible. Pass the next line to the same rules as a visible marker.
+  " Option rows cannot start a kind. Skip the lookbehind there.
+  execute 'syntax match stilPragmaHead contained transparent ~\%#=1^\%(\s*-\)\@!\%(\%(^\|{\*\)\s*\%>'
+        \ . &l:synmaxcol . 'cTESSENT_PRAGMA\s*\n\)\@<=~'
+        \ . ' nextgroup=@stilAfterPragma skipwhite skipnl skipempty'
+  " synmaxcol counts bytes. The last byte may fall inside a character.
+  let s:edge = '\%#=1\%<' . (&l:synmaxcol + 1) . 'c\%(.\%>' . &l:synmaxcol . 'c\)\@='
   " Count the last column with the hidden suffix. Complete pairs leave
   " the current state unchanged. One extra quote starts or ends a value.
   let s:run = '\%([^"]*\)\@>'
-  let s:pairs = s:run . s:RepeatBatches('"' . s:run . '"' . s:run)
+  let s:odd = s:run . s:RepeatBatches('"' . s:run . '"' . s:run) . '"' . s:run
   let s:quote = '~\%#=1\%<' . &l:synmaxcol . 'c"~'
-  let s:toggle = '~' . s:edge . s:pairs . '\zs"' . s:run . '$~'
-  " Count from the marker after the unfinished opener. A second marker
-  " inside the quoted value cannot start the count again.
-  let s:marker = s:HiddenTerminator('{', '\%(.*{\*\)\@=', 0) . '\*\s*TESSENT_PRAGMA\>'
-  " On a separate marker line the normal quote rule suffices unless
-  " the marker or kind itself reaches the column limit.
-  let s:marker .= '\|^\%({\*\s*\n\)\@<=\s*TESSENT_PRAGMA\>\%(\s\+\h\w*\)\=\%>' . &l:synmaxcol . 'c\)'
-  let s:quoteStart = ' start=' . s:toggle . ' end=' . s:toggle
-        \ . ' start=~\%#=1^\%(' . s:marker . s:pairs
-        \ . '\%>' . (&l:synmaxcol - 1) . 'c"' . s:run . '\n\)\@<=~'
-  unlet s:edge s:pairs s:run s:toggle s:marker
+  let s:toggle = '~' . s:edge . s:odd . '$~'
+  execute 'syntax region stilPragmaString contained transparent start=' . s:quote
+        \ . ' end=' . s:quote . ' start=' . s:toggle . ' end=' . s:toggle . ' contains=NONE'
+  " Define this after stilOptionRows so an open value takes precedence
+  " over a batch of option-like text. Count from the original marker.
+  execute 'syntax region stilPragmaHidden contained transparent'
+        \ . ' start=' . s:open . 'TESSENT_PRAGMA\>' . s:odd . '\n\)\@<=\)\@=~'
+        \ . ' end=' . s:quote . ' end=' . s:toggle . ' contains=NONE'
+  " If a field spans the last column, Vim skips the toggle at that
+  " column. Keep the field's color and start the value immediately
+  " after it, but only for an odd number of quotes in the suffix.
+  syntax cluster stilPragmaFields add=stilPragmaHead,stilPragmaWrap
+  syntax cluster stilAfterPragma add=stilPragmaString,stilPragmaKindWrap,stilPragmaWrap
+  for [s:group, s:token] in [['stilPragma', '\<TESSENT_PRAGMA\>'], ['stilPragmaKind', s:kind],
+        \ ['stilPragmaOption', s:option]]
+    let s:wrap = s:group ==# 'stilPragmaKind' ? 'stilPragmaKindWrap' : 'stilPragmaWrap'
+    execute 'syntax region ' . s:wrap . ' contained transparent matchgroup=' . s:group
+          \ . ' start=~\%#=1' . s:token . '\%>' . &l:synmaxcol . 'c\ze' . s:odd . '$~'
+          \ . ' matchgroup=NONE end=' . s:quote . ' end=' . s:toggle . ' contains=NONE'
+  endfor
+  unlet s:edge s:quote s:run s:toggle s:open s:odd s:group s:token s:wrap
+else
+  syntax region stilPragmaString contained transparent start=/"/ end=/"/ contains=NONE
 endif
-" Keep ordinary annotation regions active across two-line records so
+unlet s:kind s:option
+" Keep ordinary annotation regions active across short records so
 " a quoted option on the first line still protects the second.
 syntax cluster stilAnnotations contains=stilAnnotation,stilAnnotationRun,stilWrappedRun
-let s:wrapped = '{\*[^*]*\n[^*]*\*}'
+let s:wrapped = '{\*[^*]*\%(\n[^*]*\)\{1,3}\*}'
 let s:nextNote = '\%(\s*\n\s*A\%(nn\|NN\)\s*'
 execute 'syntax match stilWrappedRun contained transparent ~\%#=1' . s:wrapped
       \ . s:nextNote . s:wrapped . '\)\{1,31}~ contains=stilAnnHead,stilAnnotation'
@@ -1967,21 +1996,6 @@ execute 'syntax match stilAnnotationRun contained transparent keepend ~\%#=1' . 
       \ . s:nextNote . s:inlineNote . '\)\{1,63}~ contains=stilAnnotationLine'
 syntax match stilAnnotationLine contained display transparent keepend /.\+$/ contains=stilStatement,stilAnnotation
 unlet s:wrapped s:nextNote
-" Replay only complete option rows. An asterisk may end the annotation
-" and an unmatched quote changes the meaning of the following line.
-let s:run = '\%([^"*]*\)\@>'
-let s:optionRow = '-\h' . s:run . '\%("[^"*]*"' . s:run . '\)\{0,16}\%($\)\@='
-call s:BatchRows('stilOption', s:optionRow, 'stilPragma,stilPragmaOption,stilPragmaString')
-syntax cluster stilPragmaFields add=stilOptionRows
-unlet s:run s:optionRow
-syntax match stilPragmaOption contained display /\%(^\|\s\@<=\)-[A-Za-z_]\w*/
-execute 'syntax region stilPragmaString contained transparent start=' . s:quote
-      \ . s:quoteStart . ' end=' . s:quote . ' contains=NONE'
-unlet s:quoteStart s:quote
-syntax keyword stilPragma contained TESSENT_PRAGMA nextgroup=stilPragmaKind skipwhite skipnl skipempty
-syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_variable
-      \ pattern_set vector_set icl_checksum boundary_scan boundary_scan_bit
-      \ ssn_mapping procedure simulation_only
 " A comment or annotation in column one can be the first visible part
 " of a second vector. Establish its parent before matching that text.
 if &l:synmaxcol
