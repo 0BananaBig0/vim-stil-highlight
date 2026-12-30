@@ -1341,6 +1341,72 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Split statement targets keep the reference role of extension names.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    let verbs = ['W', 'WaveformTable', 'ScanChain', 'Goto', 'Start', 'Stop', 'Call', 'Macro']
+    if g:stil_version == 2023
+      call extend(verbs, ['FreeRunningClockStart', 'FreeRunningClockStop'])
+    endif
+    for verb in verbs
+      for head in [gap . verb, verb . gap . 'lib.', 'tag: ' . gap . verb . ' // target',
+            \ 'tag /* label */ : /* next */ ' . gap . verb . ' "dom".',
+            \ 'Pattern p { Loop 1 { ' . gap . verb . ' lib.',
+            \ 'V { pin=LH; } ' . gap . verb . ' lib /* group */ .',
+            \ 'ANN {* TESSENT_PRAGMA procedure *} ' . gap . verb . ' /* ref']
+        let target = head =~# 'ref$' ? '*/ IddqTestPoint;' : 'IddqTestPoint;'
+        call extend(lines, [head, target, 'IddqTestPoint; V { pin=HL; }' . (head =~# '^Pattern' ? ' } }' : '')])
+        call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Name'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+      endfor
+    endfor
+    for verb in verbs
+      call extend(lines, [gap . verb . ' "domain"', '. /* next */ IddqTestPoint;', 'IddqTestPoint;'])
+      call extend(checks, [[len(lines)-1, '.', 'Delimiter'], [len(lines)-1, 'IddqTestPoint', 'Name'],
+            \ [len(lines), 'IddqTestPoint', 'Statement']])
+    endfor
+    for verb in ['Goto', 'ScanChain', 'Call', 'Macro']
+      for tail in [['end */', 'IddqTestPoint;'], ['note', 'end */ IddqTestPoint;'],
+            \ ['note', 'end */', 'IddqTestPoint;']]
+        call extend(lines, [gap . verb . ' lib. /* start'] + tail)
+        call add(checks, [len(lines), 'IddqTestPoint', 'Name'])
+      endfor
+    endfor
+    for verb in ['Call', 'Macro']
+      for [last, first] in [['lib.', 'Fixed'], ['lib /* note', '*/ . Fixed'],
+            \ ['lib.Fixed', '/* args */'], ['"lib".Fixed /* note', '*/']]
+        call extend(lines, [gap . verb . ' ' . last, first . ' { pin=LH; } IddqTestPoint;'])
+        if first =~# 'Fixed'
+          call add(checks, [len(lines), 'Fixed', 'Name'])
+        endif
+        call extend(checks, [[len(lines), 'LH', 'Data'], [len(lines), 'IddqTestPoint', 'Statement']])
+      endfor
+    endfor
+    for [start, finish] in [['ANN {*', 'TESSENT_PRAGMA procedure -x /foo *}'],
+          \ ['Ann {*', 'TESSENT_PRAGMA procedure -msg "hello" *}'], ['/*', 'end ; */']]
+      call extend(lines, [start, finish . gap . 'Goto lib.', 'IddqTestPoint;', 'IddqTestPoint;'])
+      call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Name'], [len(lines), 'IddqTestPoint', 'Statement']])
+    endfor
+    for text in ['// Goto', '// fake */ Goto', 'Header { Title "*/ Goto"; }', '/* ScanChain */', 'Ann {* W *}', 'ANN {* Macro lib. *}',
+          \ 'Header { Title "Call lib."; }', 'Stop;', 'W tbl; // Goto', 'V { pin=HL; }']
+      call extend(lines, [gap . text, 'IddqTestPoint;'])
+      call add(checks, [len(lines), 'IddqTestPoint', 'Statement'])
+    endfor
+    call setline(1, lines)
+    for check in checks
+      call call('s:Check', check)
+    endfor
+    let &l:synmaxcol = saved_limit
+  endfor
+endfor
+
 " Termination overrides take signal expressions at burst and pattern scope.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

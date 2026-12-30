@@ -1321,8 +1321,11 @@ if &l:synmaxcol
   " first character so the previous pair's terminator cannot fire twice.
   " Leave an immediate delimiter to nextgroup. Check the prefix first
   " to avoid searching ahead from every line in a run of empty lines.
-  function! s:Resume(prefix) abort
-    return ' start=~\%#=1^\%(' . a:prefix . '\)\@='
+  " Check the previous line break before scanning a possibly long prefix.
+  " Include may straddle the limit and a comment closer can be short.
+  let s:longRow = '\%(\%(' . s:hidden . '\n\)\@1<=\)\@='
+  function! s:Resume(prefix, guard = s:longRow) abort
+    return ' start=~\%#=1^' . a:guard . '\%(' . a:prefix . '\)\@='
           \ . '\%(\n\{1,1024}.\|[^={};]\)\=~rs=s'
   endfunction
   " The Include keyword can straddle the limit. Skip complete statements
@@ -1349,7 +1352,7 @@ if &l:synmaxcol
   let s:resumeComment = '\%(\s*\%([".;/]\|IfNeed\>\|' . s:includeTypes . '\|$\)\)\@='
         \ . s:firstClose . s:include . s:commentClose
   let s:pairEnd .= ' end=~\%#=1\*/\ze' . s:resumeComment
-  let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=')
+  let s:includeStart = s:Resume(s:include . '\%(\h\w*\s*\)\=\%(//.*\)\=\n\)\@<=', '')
         \ . ' start=~\%#=1\*/' . s:resumeComment
         \ . ' matchgroup=stilString start=~\%#=1^\%(' . s:include . s:quoteClose
   " Clauses 11 and 12. An IfNeed operand cannot start a declaration.
@@ -1411,12 +1414,31 @@ if &l:synmaxcol
     let s:afterComment = s:prefix . s:termRows . s:unfinished . '\n'
     let s:{s:scope} = s:Resume(s:prefix . s:termEndLine)
           \ . ' start=~\%#=1\*/' . s:firstClose . s:afterComment . '\%(.\{-}\*/\)\@>\)\@<=~lc=2'
-          \ . s:Resume('\%(^\%(.*\*/\s*$\)\@=' . s:afterComment . '\)\@<=\%(.\{-}\*/\)\@>\s*\n\)\@<=')
+          \ . s:Resume('\%(^\%(.*\*/\s*$\)\@=' . s:afterComment . '\)\@<=\%(.\{-}\*/\)\@>\s*\n\)\@<=', '')
   endfor
   unlet s:flat s:beforeTerm s:termList s:termEntry s:termHead s:termOpen s:termRows s:termEndLine s:scope
   unlet s:afterComment s:unfinished
   unlet s:beforeList s:burst s:blockHead s:blockOpen
-  unlet s:firstClose s:commentClose s:quoteClose s:beforeUser s:declaration
+  " Clauses 17 and 22. A statement or its last dot can be hidden.
+  " Reuse the pending group so a call still hands its arguments to V.
+  " After a complete hidden target only the argument block may remain.
+  syntax cluster stilCallTarget add=stilVector,stilFlatVector
+  let s:verbs = 'W\|WaveformTable\|ScanChain\|Goto\|Start\|Stop'
+  if get(g:, 'stil_version', 2023) !=# '1999'
+    let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
+  endif
+  let s:boundary = '\%(' . s:comment . '\|' . s:values . '\%([;}]\|' . s:inlineNote . '\|{\*\@!\)\s*\)\@>'
+  " A wrapped pragma or comment can end after a path, quoted option or
+  " semicolon. Skip paired quotes and stop before a fresh comment or Ann.
+  let s:chunk = '\%([^"{*/]*\)\@>'
+  let s:refEnd = '\%(\%(.*\*[}/]\)\@=' . s:chunk . s:RepeatBatches(s:token . s:chunk)
+        \ . '\*[}/]\|' . s:wrappedEnd . '\)\@>'
+  let s:refHead = s:refEnd . '\%(\s*\)\@>' . s:RepeatBatches(s:boundary)
+        \ . '\%(' . s:destination . ':' . s:padding . '\)\='
+  let s:refTail = '\>' . s:padding . '\%(' . s:destination . '\%(\.' . s:padding . '\)\=\)\='
+  let s:refComment = '\%(^\%(.*' . s:hidden . '\)\@='
+  unlet s:boundary s:chunk s:refEnd
+  unlet s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
   let s:assignmentStart = s:Resume(s:equal)
   " If a repeat, length or decimal expression wraps, the first token is
@@ -1854,6 +1876,25 @@ if &l:synmaxcol
         \ . ' matchgroup=stilDelimiter' . s:declarationsEnd
   execute 'syntax region stilGroupBody transparent' . s:groupBodyStart
         \ . ' matchgroup=stilDelimiter' . s:groupBodyEnd
+  " Restore pending names before a comment starting at column one.
+  for [s:verb, s:pending] in [[s:verbs, 'stilReference'], ['Call\|Macro', 'stilCallTarget']]
+    execute 'syntax match ' . s:pending . ' contained transparent /\./ contains=stilDelimiter'
+          \ . ' nextgroup=@' . s:pending . ' skipwhite skipnl skipempty'
+    let s:ref = s:refHead . '\%(' . s:verb . '\)' . s:refTail
+    let s:next = ' nextgroup=@' . s:pending . ' skipwhite skipnl skipempty'
+    let s:match = 'syntax match stilPending transparent ~\%#=1'
+    execute s:match . '^' . s:longRow . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
+    " A hidden comment may close beside the operand or end its own row.
+    let s:prior = s:refComment . s:ref . '/\*\%(.*\*/\)\@!.*\n\)\@<='
+    for s:depth in range(2)
+      let s:closed = '\%(^' . s:prior . '\%(.\{-}\*/\)\@>'
+      execute s:match . '\*/' . s:firstClose . s:closed . '\)\@<=~lc=2' . s:next
+      execute s:match . '^\%(\%(\*/\n\)\@3<=\)\@=' . s:closed . '\n\)\@<=~' . s:next
+      let s:prior = '\%(^\%(.*\*/\)\@!' . s:prior . '.*\n\)\@<='
+    endfor
+  endfor
+  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending
+  unlet s:next s:match s:prior s:closed s:depth
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
   execute 'syntax region stilAttributes contained transparent' . s:lostEntry . s:attributeEnd
@@ -1946,7 +1987,7 @@ syntax keyword stilPragmaKind contained annotation bit_annotation variable bit_v
 if &l:synmaxcol
   execute 'syntax region stilVector transparent' . s:Resume(s:nextVector)
         \ . ' matchgroup=stilDelimiter end=/}/' . s:vectorEnd . ' contains=@stilVectorTokens'
-  unlet s:nextVector
+  unlet s:nextVector s:longRow
 endif
 " A cell at column one can look like IddqTestPoint or ScanEnable.
 " Give the previous line's scan keyword priority over those extensions.

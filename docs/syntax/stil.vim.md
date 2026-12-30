@@ -117,6 +117,27 @@ dotted suffix for readbacks and references. A single repeated group
 can exhaust Vim’s regex budget on a long path. A fresh statement can
 open a quoted name just after another wrapped reference closes.
 
+When Vim skips the keyword or a qualifier, `stilPending` restores the
+expected reference or call target. Check the previous line only when
+its end reaches the column limit. Consume complete statements, comments
+and annotation text in batches, then an optional label, the keyword
+and any name prefix. A comment or annotation from the preceding row
+can end after a path, semicolon or quoted text. Check for its closer
+outside paired quotes before skipping that prefix.
+
+A dot on the visible line keeps the same expected group. A brace after
+a complete hidden call name uses the vector rules.
+
+Define the pending matches after comments so an initial comment can
+continue a target. For a block comment opened out of view, check the
+first closer on the next row or one row later. A closer at end of line
+needs a separate check at the beginning of the operand line.
+
+`s:Resume` uses the same one-byte lookbehind at the previous line break
+to skip expensive recovery on short rows. Two callers pass an empty
+guard. Include can cross the limit within the keyword, and a short
+comment closer can follow a hidden Termination opener.
+
 When a second vector starts past the column limit, `s:nextVector` checks
 the preceding line for an unfinished header after complete statements.
 Define that start after comments and annotations so they can occupy
