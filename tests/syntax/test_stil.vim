@@ -1341,6 +1341,89 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Hidden cell type definitions retain pin names and release later statements.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let rows = []
+    let gap = repeat(' ', limit + 8)
+    for prefix in [gap, repeat('/*x*/', limit / 5 + 3), 'ScanStructures s { ' . gap,
+          \ 'ScanCellType prev { CellIn X; CellOut Y; } ' . gap]
+      for [head, rest] in [[' ff {', ''], [' ff { CellIn SI;', ''], [' ff { Ann {* sample *}', ''],
+            \ [' ff { /* pins', '*/ '], [' ff { ANN {* TESSENT_PRAGMA variable', '*} '],
+            \ [' ff', '{ '], ['', 'ff { '], [' ff { Include "ports";', ''], [' ff { /* CellIn */', ''],
+            \ [' ff { CellOut "first /*', 'last"; '], [' "first', 'last" { '], [' ff { CellIn "SI', '}t"; ']]
+        call extend(rows, [prefix . 'ScanCellType' . head, rest . 'CellIn "MASTER" : IddqTestPoint;',
+              \ 'CellOut ! IddqTestPoint;', '} IddqTestPoint; V { pin=LH; }'])
+      endfor
+    endfor
+    call setline(1, rows)
+    for n in range(1, len(rows), 4)
+      call s:Check(n+1, 'CellIn', 'Property')
+      call s:Check(n+1, 'MASTER', 'String')
+      call s:Check(n+1, 'IddqTestPoint', 'Name')
+      call s:Check(n+2, 'CellOut', 'Property')
+      call s:Check(n+2, '!', 'Operator')
+      call s:Check(n+2, 'IddqTestPoint', 'Name')
+      call s:Check(n+3, 'IddqTestPoint', 'Statement')
+      call s:Check(n+3, 'LH', 'Data')
+    endfor
+    for [field, rest] in [['CellIn', ''], ['CellOut !', ''], ['CellIn /* pin', '*/ ']]
+      let n = line('$') + 1
+      call append('$', [gap . 'ScanCellType ff { ' . field, rest . 'CellOut X; CellOut Q;', '} IddqTestPoint;'])
+      call s:Check(n+1, 'CellOut X', 'Name')
+      call s:Check(n+1, 'CellOut Q', 'Property')
+      call s:Check(n+2, 'IddqTestPoint', 'Statement')
+    endfor
+    for [first, last, role] in [['/* start', '*/', 'BlockComment'], ['Ann {* start', '*}', 'Annotation'],
+          \ ['Header { Title "start', '"; }', 'String']]
+      let n = line('$') + 1
+      call append('$', [first, gap . 'ScanCellType ff {', 'CellOut Q;', last . ' IddqTestPoint; V { x=LH; }'])
+      " Visit the column limit as Vim does when displaying the line.
+      for col in range(1, strlen(getline(n+1)))
+        call synID(n+1, col, 1)
+      endfor
+      call s:Check(n+2, 'CellOut', role)
+      call s:Check(n+3, 'IddqTestPoint', 'Statement')
+      call s:Check(n+3, 'LH', 'Data')
+    endfor
+    for text in ['// ScanCellType ff {', 'Pattern ScanCellType {', 'xScanCellType ff {',
+          \ 'ScanCellType ff { CellIn: V { x=L; }', 'ScanCellType ff { }']
+      let n = line('$') + 1
+      call append('$', [gap . text, 'CellOut: V { pin=LH; }', 'IddqTestPoint;'])
+      call s:Check(n+1, 'CellOut', 'Label')
+      call s:Check(n+1, 'LH', 'Data')
+      call s:Check(n+2, 'IddqTestPoint', 'Statement')
+    endfor
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let rows = repeat(['V { pin=LH; }', 'C { bus=', '111; }'], 33)
+    call setline(1, rows + ['IddqTestPoint;'])
+    for n in [1, 16, 17, 32, 33]
+      call s:Check(3*n-2, 'LH', 'Data')
+      call s:Check(3*n, '111', 'Data')
+    endfor
+    call s:Check(len(rows)+1, 'IddqTestPoint', 'Statement')
+    " Replay full batches of wrapped rows within a small regex budget.
+    let saved_budget = &maxmempattern
+    set maxmempattern=256
+    try
+      let lines = ['V {'] + repeat([' "abc"=0; // pins'], 15) + [' bus=LH; }']
+      call setline(1, repeat(lines, 64) + ['IddqTestPoint;'])
+      call s:Check(line('$'), 'IddqTestPoint', 'Statement')
+      call s:Check(32*len(lines), 'LH', 'Data')
+    finally
+      let &maxmempattern = saved_budget
+    endtry
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Scan annotations past the column limit keep the braced cell list active.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

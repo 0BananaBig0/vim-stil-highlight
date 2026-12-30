@@ -583,13 +583,13 @@ if &l:synmaxcol
   let s:commentLine = '\%(.*\*/\)\@!'
   " Remember whether an annotation interrupted a list or a braced
   " record. ScanIn and ScanOut take a single pin, not a list.
-  let s:hasNote = s:longRow . '\%(\%({\*.*\n\)\@<=\)\@=' . s:scanPrefix
+  let s:hasNote = s:longRow . '\%(\%({\*.*\n\)\@<=\)\@='
   let s:openNote = '{\*\%(.*\*}\)\@!.*\n\)\@<='
   " A complete annotation may precede the split one on the same row.
   let s:lists .= '\>' . s:RepeatBatches(s:recordItem)
-  let s:noteTargets = [[s:hasNote . s:lists . s:openNote, 'stilScanResume,stilScanBrace'],
-        \ [s:hasNote . s:braced . s:openNote, 'stilRecordResume']]
-  unlet s:hasNote s:openNote s:scanPrefix s:lists s:recordItem
+  let s:noteTargets = [[s:hasNote . s:scanPrefix . s:lists . s:openNote, 'stilScanResume,stilScanBrace'],
+        \ [s:hasNote . s:scanPrefix . s:braced . s:openNote, 'stilRecordResume']]
+  unlet s:scanPrefix s:lists s:recordItem
   " A wrapped comment can outlive the preceding-line check. Start
   " in the visible gap and let the comment region span the rest.
   let s:userGap = ' start=~\%#=1\%' . &l:synmaxcol . 'c\s\+' . s:user
@@ -900,12 +900,13 @@ syntax region stilRelationList contained transparent start=/["A-Za-z_]/ end=/;/ 
 let s:cellInclude = 'Include\>' . s:gap . '"\_[^"]*"' . s:gap
       \ . '\%(\.' . s:gap . '"\_[^"]*"' . s:gap . '\)*'
       \ . '\%(IfNeed\>' . s:gap . '\h\w*' . s:gap . '\)\=;'
+let s:cellEnd = ' end=#}#' . s:braceEnd
+      \ . ' contains=stilName,stilNumber,stilString,stilOperator,stilCellPins,@stilTrivia'
 execute 'syntax region stilCell transparent matchgroup=stilBlock start=#\<ScanCellType\>\ze'
       \ . s:gap . '\%(' . s:name . s:gap . '\)\={' . s:gap . s:notes
       \ . '\%(' . s:cellInclude . s:gap . s:notes . '\)*'
       \ . '\%(\%(CellIn\|CellOut\)\>\%(' . s:gap . '[.:]\)\@!\|[Ii]f\>' . s:gap . '(\)'
-      \ . '# matchgroup=NONE end=#}#' . s:braceEnd
-      \ . ' contains=stilName,stilNumber,stilString,stilOperator,stilCellPins,@stilTrivia'
+      \ . '# matchgroup=NONE' . s:cellEnd
 unlet s:cellInclude
 execute 'syntax match stilStatement contained containedin=stilCell #\<[Ii]f\>\ze' . s:gap . '(#'
       \ . ' nextgroup=@stilFormula skipwhite skipnl skipempty'
@@ -922,7 +923,7 @@ execute 'syntax region stilCellPins contained transparent matchgroup=stilPropert
       \ . ' start=#\<Cell\%(In\|Out\)\>\ze' . s:gap . '[!"A-Za-z_]#'
       \ . ' matchgroup=NONE end=/;/ end=/\ze}/' . s:pinEnd
       \ . ' contains=@stilNames,stilOperator'
-unlet s:pinEnd s:listEnd
+unlet s:listEnd
 execute 'syntax region stilEquivalent transparent matchgroup=stilStatement start=#\<E\%(quivalent\)\?\>\ze'
       \ . s:gap . '\%([A-Za-z_"'']\|\\m\)# matchgroup=NONE end=#;# end=#\ze}#'
       \ . ' contains=@stilNames,stilExpression,stilFlag,stilOperator'
@@ -1468,6 +1469,40 @@ if &l:synmaxcol
   let s:hasComment = s:longRow . '\%(\%(/\*.*\n\)\@<=\)\@='
   let s:hasQuote = s:longRow . '\%(\%("[^"]*\n\)\@<=\)\@='
   let s:refComment = '\%>' . &l:synmaxcol . 'c/\*\%(.*\*/\)\@!.*\n\)\@<='
+  " A hidden ScanCellType needs evidence of a pin field or condition.
+  " Batch comments with name and Include tokens to stay within Vim's
+  " limit on counted groups. A dotted name or label is not a pin field.
+  let s:cellName = s:RepeatBatches('\%(' . s:gapToken . '\|' . s:segment . '\_s*\|\.\_s*\)')
+  let s:file = 'Include\>\_s*' . s:RepeatBatches('\%(' . s:gapToken . '\|"\_[^"]*"\_s*\|[.A-Za-z0-9_]\+\_s*\)') . ';'
+  let s:cellNote = 'A\%(nn\|NN\)\>' . s:boundedGap . '\%({\*\_.\{-}\*}\)\@>'
+  let s:cellOpen = '\_s*' . s:cellName . '{\_s*'
+  let s:cellHead = s:cellOpen
+        \ . s:RepeatBatches('\%(' . s:gapToken . '\|' . s:cellNote . '\|' . s:file . '\)\_s*')
+        \ . '\%(\%(CellIn\|CellOut\)\>\%(' . s:boundedGap . '[.:]\)\@!\|[Ii]f\>' . s:boundedGap . '(\)'
+  " Skip complete definitions before the unfinished one. Only an
+  " unquoted closing brace outside comments and annotations ends it.
+  let s:cellPlain = '\%([^}"/{]*\)\@>'
+  let s:cellBody = s:cellPlain . s:RepeatBatches('\%(' . s:protected . '\|/[*/]\@!\)' . s:cellPlain)
+  let s:cellType = 'ScanCellType\>'
+  let s:cellPrior = s:RepeatBatches('\%(' . s:cellType . s:cellBody . '}\s*'
+        \ . '\|\%(' . s:cellType . '\)\@!' . s:boundary . '\)')
+  let s:cellPrefix = '\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@=\%(^' . s:wrappedEnd . '\s*' . s:cellPrior
+        \ . '\%>' . &l:synmaxcol . 'c' . s:cellType
+  " A field still needs its pin if no unquoted semicolon followed it.
+  " Leave an immediate } to the outer block unless it is in a string.
+  let s:pinPrefix = '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@=' . s:cellPrefix
+        \ . '\%(' . s:cellOpen . '\)\@=' . s:cellBody
+        \ . '\%(\<Cell\%(In\|Out\)\>\%(' . s:boundedGap . '[.:]\)\@!' . s:values . '\)\@<='
+  let s:cellPrefix .= '\%(' . s:cellHead . '\)\@=' . s:cellBody
+  let s:cellTail = '\%(\%(//.*\)\=\n}\@!\|"[^"]*\n\)\)\@<=\_.~rs=s'
+  let s:cellStart = ' start=~\%#=1^' . s:longRow . s:cellPrefix . s:cellTail
+  let s:pinStart = ' start=~\%#=1^' . s:longRow . s:pinPrefix . s:cellTail
+  call add(s:commentTargets, [s:cellPrefix, 'stilCell'])
+  call add(s:commentTargets, [s:pinPrefix, 'stilPinResume'])
+  unlet s:pinPrefix s:cellTail s:cellOpen
+  call add(s:noteTargets, [s:hasNote . s:cellPrefix . s:openNote, 'stilCell'])
+  unlet s:hasNote s:openNote
+  unlet s:cellType s:cellPrior s:cellBody s:cellPlain s:cellName s:cellNote s:cellHead s:file
   unlet s:boundary s:chunk s:refEnd
   unlet s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
@@ -1629,7 +1664,7 @@ unlet s:note s:break s:wrap s:scanSpan s:item
 " Try ordinary vectors first. Integer operations and raw events are
 " also safe when the entire unquoted vector fits on one line.
 let s:inline = '\%([][A-Za-z0-9_=; \t.\\#%():+*?&|^<>~-]*\)\@>'
-" Batch up to 16 vectors on replay. A hidden brace must end the batch
+" Batch up to 32 vectors on replay. A hidden brace must end the batch
 " so keepend resets the visible assignment before the next statement.
 let s:visible = &l:synmaxcol ? '\%<' . &l:synmaxcol . 'c' : ''
 " Keep /* inside a trailing line comment inert even beyond synmaxcol.
@@ -1645,9 +1680,11 @@ let s:wrapLimit = &l:synmaxcol
 let s:pair = '\h\w*\s*=[A-Za-z? \t]\+;\s*'
 let s:offset = '@\s*\d\+\s*\%(' . s:pair . '\|{\s*\%(' . s:pair . '\)\{1,32}}\s*\)'
 let s:rows = s:Wrapped(s:row, s:wrapLimit . '\%(\s*;\)\@!')
-let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{' . s:rows
+" Commit each wrapped vector so earlier rows do not stay on the
+" regex stack while matching the rest of a full batch.
+let s:next = s:visible . s:rowEnd . '\n\s*\%([VC]\|Vector\|Condition\)\s*{\%(' . s:rows . '\)\@>'
 execute 'syntax match stilFlatVector contained transparent keepend `\%#=1{\%('
-      \ . s:rows . '\%(' . s:offset . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,15}' . s:rowEnd . '`'
+      \ . s:rows . '\%(' . s:offset . '\)\=\|' . s:inline . '\)\%(' . s:next . '\)\{0,31}' . s:rowEnd . '`'
       \ . ' contains=stilFlatContents,stilFlatHead,stilVectorStart,stilFlatComment'
 unlet s:rows s:wrapLimit
 " Keep DAC captures separate so ordinary vectors do not search for Cap.
@@ -1777,12 +1814,12 @@ if &l:synmaxcol
   for s:prefix in [s:refStart] + map(copy(s:commentTargets), 'v:val[0]')
     let s:ends .= ' end=~\%#=1^' . s:hasComment . s:prefix . s:refComment . '~'
   endfor
-  for s:prefix in [s:refStart, s:scanQuote]
+  for s:prefix in [s:refStart, s:scanQuote, s:cellPrefix]
     let s:ends .= ' end=~\%#=1^' . s:hasQuote . s:prefix . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=~'
   endfor
   execute 'syntax region stilBlockComment matchgroup=stilBlockComment start=+/\*+ end=+\*/+'
         \ . s:ends . ' contains=stilTodo,@Spell,stilCommentTail'
-  unlet s:refStart s:prefix s:ends s:scanQuote
+  unlet s:refStart s:prefix s:ends s:scanQuote s:cellPrefix
 else
   syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 endif
@@ -2096,8 +2133,27 @@ unlet s:wrapped s:nextNote
 if &l:synmaxcol
   execute 'syntax region stilVector transparent' . s:Resume(s:nextVector)
         \ . ' matchgroup=stilDelimiter end=/}/' . s:vectorEnd . ' contains=@stilVectorTokens'
-  unlet s:nextVector s:longRow
+  unlet s:nextVector
+  " Restore directly after a hidden header or via nextgroup after a
+  " multiline comment or annotation. Both use the normal pin rules.
+  execute 'syntax region stilCell transparent' . s:cellStart . s:cellEnd . ',stilInheritQuote'
+  execute 'syntax region stilCell contained transparent start=/[^}]/rs=s' . s:cellEnd
+  let s:pinEnd = ' end=/;/ end=/\ze}/' . s:pinEnd
+        \ . ' contains=@stilNames,stilOperator,stilInheritQuote nextgroup=stilCell skipwhite skipnl skipempty'
+  execute 'syntax region stilPinResume transparent' . s:pinStart . s:pinEnd
+  execute 'syntax region stilPinResume contained transparent start=/[^}]/rs=s' . s:pinEnd
+  " Displaying a line up to synmaxcol can discard an outer comment,
+  " annotation or quote. A bare closer after sample pin rows identifies it.
+  let s:part = '\%([^*"{}/;]*\)\@>'
+  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*Cell[IO]\)\@=\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@='
+        \ . '\%(\%(\s*Cell\%(In\|Out\)\>' . s:part . s:RepeatBatches('"[^"]*"' . s:part)
+        \ . ';\s*\n\)\@>\)\{1,1024}\s*'
+  execute 'syntax match stilBlockComment ' . s:sample . '\*/~ contains=stilTodo,@Spell'
+  execute 'syntax match stilAnnotation ' . s:sample . '\*}~ contains=stilTodo,@Spell'
+  execute 'syntax match stilString ' . s:sample . '"\ze\s*;~'
+  unlet s:part s:sample s:longRow s:cellStart s:pinStart
 endif
+unlet s:cellEnd s:pinEnd
 " A cell at column one can look like IddqTestPoint or ScanEnable.
 " Give the previous line's scan keyword priority over those extensions.
 execute 'syntax region stilCells transparent' . s:scanStart . ' matchgroup=stilProperty start=/\<ScanCells\>/'

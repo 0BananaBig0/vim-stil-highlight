@@ -7,6 +7,98 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Scan cell definitions against e40d941
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Pin fields and inversion | [Tessent scan fixtures](#tool-forms) and STARC SSTAG 6.20 PDF p. 143 | Restore CellIn and CellOut after a hidden ScanCellType header. Keep the quoted master pin, colon, inversion and pin name in the definition. Release the next measurement and vector. |
+| Comments and names | IEEE 1450-1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Distinguish a real comment from `/*` in a wrapped name. Leave cell-like labels and examples inside protected text alone. |
+| Include and Ann | 1999 §§10, 13 pp. 71–72, 74 and 2023 pp. 78–79, 81 | Keep a leading Include, annotation or Tessent pragma in the definition, even if the first pin appears after a multiline comment. |
+| Vector and Condition | 1999 §§21–22.3 pp. 100–104 and 2023 pp. 108–112 | Keep the assignment data in consecutive V and C statements across batch boundaries. Check the following standalone IddqTestPoint. |
+
+ScanCellType is an extension. The combination of vendor and STARC
+examples tests compatibility in Vim. The IEEE clauses establish the
+surrounding lexical conventions. See the [clause matrix](#ieee-1450)
+and the [tool examples](#tool-forms) for the separate sources.
+
+The new tests exposed 1,332 failed assertions per editor on e40d941.
+A single open comment or string can account for many later failures.
+Both editors passed in both modes at column limits 0, 48 and 3,000.
+Additional checks compared long prefixes with unlimited replay,
+including wrapped names and prior definitions. Stress tests used
+a 256 KiB regex budget, 50,000 spaces, 10,000 comments or name
+segments and 4,000 leading annotations, Includes or fields. Direct
+jumps over comments and annotations up to 800 lines also passed.
+
+Review of 0000b31 exposed three cases. A leading `}` inside a
+wrapped pin stays quoted. A pending pin field can use CellOut as a
+name until the semicolon. After Vim visits every column of a long
+line, a bare closing marker following simple pin rows can identify
+a pasted example inside a comment, annotation or string.
+
+A stress test on 64 vectors with 15 commented assignment rows per
+vector exposed Vim error E363 at 256 KiB. Matching each additional
+vector body atomically keeps earlier rows off the regex stack. This
+test now passes along with the cell cases in both editors.
+
+I compared greedy batches of 16 and 32 simple vectors with the
+atomic match in seven alternating pairs. Median time for 20,000
+vectors fell from 169.85 to 147.54 ms. For 20,000 wrapped vectors
+it fell from 295.64 to 255.14 ms. The separate Cap and call limits
+are unchanged. The larger batch adds no file access.
+
+The full comparison used nine alternating pairs on CPU 4 in Vim 9.2
+with the suites idle. The table gives median replay times in ms.
+Each cell definition ends with CellIn and an inverted CellOut.
+Hidden headers follow 56 spaces at a 48-column limit or 3,010 spaces
+at a 3,000-column limit. The comment and pragma rows place two extra
+lines before the pins. I checked the property, pin name and data in
+the following vector. The remaining inputs repeat the [previous
+comparison](#scan-annotations-against-336710e).
+
+| Workload | e40d941 | Updated |
+|---|---:|---:|
+| 1,000 visible cell definitions | 141.34 | 159.62 |
+| 400 hidden cell definitions | 92.67 | 136.47 |
+| 400 definitions with a comment | 73.16 | 216.83 |
+| 400 definitions with a pragma | 87.33 | 251.79 |
+| 40 hidden definitions at limit 3,000 | 203.48 | 262.06 |
+| 400 annotations before the brace | 149.26 | 175.46 |
+| 400 annotations inside the brace | 186.53 | 201.67 |
+| 1,000 ordinary annotations | 48.10 | 49.15 |
+| 400 inherited tables | 109.60 | 118.47 |
+| 400 master clock lists | 193.23 | 220.72 |
+| 400 braced cell lists | 171.36 | 178.29 |
+| 1,000 ordinary scan chains | 190.19 | 193.60 |
+| 400 comments after a qualifier | 112.16 | 112.21 |
+| 400 wrapped quoted names | 84.87 | 96.31 |
+| 400 split Selector references | 85.85 | 87.55 |
+| 400 split Category references | 80.39 | 90.58 |
+| 400 split Procedures references | 88.70 | 99.25 |
+| 400 split SignalGroups references | 86.06 | 100.47 |
+| 400 split MacroDefs references in entries | 139.79 | 147.76 |
+| 40 long Selector references | 176.26 | 213.81 |
+| 20 dense reference lines | 84.21 | 100.21 |
+| 1,500 short PatternExec blocks | 145.65 | 140.19 |
+| 1,500 Procedures blocks | 137.98 | 162.52 |
+| 40 scan calls | 31.92 | 37.82 |
+| 20,000 vectors | 134.35 | 126.15 |
+| 20,000 wrapped vectors | 206.38 | 210.94 |
+| 3,000 waveform rows | 24.87 | 24.28 |
+| 100 vector jumps | 21.16 | 26.75 |
+| 100 typed cell jumps | 32.16 | 31.67 |
+| 100 quoted pin jumps | 41.86 | 41.86 |
+| 100 indexed cell jumps | 58.88 | 52.74 |
+
+Against e40d941, plain vectors took about 6% less time and wrapped
+vectors took about 2% more. Recovering cell definitions with comments
+and pragmas added about 0.36 and 0.41 ms per definition. A hidden
+header after 3,010 spaces added about 1.46 ms. Median process time
+rose from 3.74 to 4.52 s and median peak RSS from 17,176 to 17,396 KiB.
+These results favor the larger batch on simple vectors. They also
+show an overall cost for the added recovery checks. Revisit prefix
+scanning if long hidden headers are common in production.
+
 ## Scan annotations against 336710e
 
 | Rule | Evidence | Highlighting result |
@@ -3105,7 +3197,7 @@ was unavailable.
   [gonsp STIL.g](https://github.com/gonsp/STIL_Interpreter/blob/master/grammar/STIL.g)
   provides a second example for mapping and joining.
 
-When replaying syntax off screen, Vim groups up to 16 complete simple
+When replaying syntax off screen, Vim groups up to 32 complete simple
 vectors and skips individual assignments. A hidden closing brace ends
 the batch. Complete waveform mappings, character blocks and event lines
 also defer token searches until display. The flat vector check accepts quoted and indexed pins,
