@@ -7,6 +7,79 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Header detection against 59917bc
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Case and whitespace | IEEE 1450-1999 §§6.1–6.2 p. 55 and 2023 §§6.2–6.3 p. 62 | Accept spaces, tabs and newlines between tokens. Keep the keyword case-sensitive even with a mixed-case filename. |
+| Comment boundaries | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | A line comment stops at the first newline. A block comment stops at the first closing marker. Ignore apparent declarations inside comments. |
+| Leading statement | 1999 §8 p. 70 and 2023 §§8.1–8.3 pp. 76–77 | Recognize 1.0 and 2.0 at the start of an SPF file after whitespace and comments. Keep a later STIL statement from selecting the filetype. |
+| Extension opener | [Tool forms](#tool-forms) | Accept a brace after the version, including a header with Design 2005. Extension compatibility is separate from the base declaration grammar. |
+| Filetype choice | [Plugin requirements](requirements.md) | Retain an existing filetype on read or creation for all three suffixes. Only sniff the shared SPF suffix on read. |
+
+With `regexpengine=1`, the old detector could consume intervening
+text between two line comments and accept a later declaration.
+With `maxmempattern=256` it also raised E363 on legal headers
+with 8,183 spaces, an 8,170-character comment or 2,045 adjacent
+comments. Each case now passes under all three engine settings.
+The tests check the last permitted byte and line and the first
+excluded byte and line.
+
+Review of eda0166 found another source of false line breaks.
+Vim represents embedded NUL bytes as newlines inside a line of text.
+The detector now keeps those bytes distinct from actual line breaks.
+They cannot end a line comment, hide a declaration on the following
+line or separate STIL from its version. This is a detection safeguard
+for the shared suffix. IEEE 1450-1999 §7.3 p. 70 and 2023 §7.3 p. 76
+describe ASCII source files.
+
+In Vim and gVim 9.2 the extra checks covered 330 header layouts
+per engine and 1,152 suffix and filetype combinations per editor,
+including repeated registration. The full plugin tests check both
+language modes. File detection does not select the edition.
+
+I measured nine alternating trials of the old detector, the same
+header pattern forced to Vim's NFA engine, and the new detector.
+The new pattern greedily consumes whitespace, commits at the first
+comment terminator and batches up to 128 comments. A complete first
+line returns immediately. The byte and line limits are unchanged.
+
+Median times in ms use Vim 9.2 on CPU 4. Each trial ran
+`taskset -c 4 vim -Nu NONE -i NONE -n -es -S /dev/stdin` with only
+the detector sourced. After filling the buffer, the timed loop
+cleared the local filetype and ran
+`doautocmd <nomodeline> vim_stil_highlight BufRead test.spf`.
+Each row used 150 detections, or 60 for the 1 MiB cases. Checks
+verified the final filetype. Modelines and syntax loading were
+excluded from these timings.
+
+| Input | 59917bc | Forced NFA | Updated |
+|---|---:|---:|---:|
+| STIL 1.0 on one line | 2.49 | 3.36 | 3.10 |
+| Line comment then a commented header | 3.74 | 4.05 | 6.45 |
+| First-line declaration followed by 64 vectors | 45.53 | 37.91 | 4.77 |
+| First-line declaration then a 1 MiB vector | 4.20 | 4.17 | 1.70 |
+| Declaration and 1 MiB on the same line | 4.62 | 3.73 | 3.85 |
+| 8,183 spaces before STIL | 82.76 | 80.60 | 8.91 |
+| 2,045 adjacent comments | 60.81 | 65.77 | 55.07 |
+| Block comment with 8,170 letters | 67.92 | 64.00 | 11.61 |
+| Unclosed block with 8,100 stars | 66.02 | 73.87 | 33.99 |
+| Unrelated text across 64 lines | 40.62 | 39.41 | 86.27 |
+| Declaration on line 64 | 43.02 | 40.50 | 83.61 |
+
+Median process time fell from 0.43 to 0.31 s. Median peak RSS
+fell from 14,304 to 13,224 KiB. These inputs favor first-line
+declarations and long comments. Checking 64 short lines cost about
+0.27 to 0.30 ms more per file. If late headers dominate a workload,
+revisit the prefix loop. Vim still copies an individual long line
+before truncating it for the match.
+
+The syntax file is unchanged. In a separate nine-pair check,
+20,000 vectors took 127.09 and 136.92 ms, 20,000 wrapped vectors
+217.43 and 217.61 ms, 3,000 waveform rows 25.65 and 29.28 ms and
+100 jumps 28.80 and 25.31 ms. The detector does not run during
+these syntax lookups. No editing speedup is claimed.
+
 ## Wrapped cell pins against a25efb0
 
 | Rule | Evidence | Result |
