@@ -379,6 +379,16 @@ A closing apostrophe at column one uses `s:exprClose` so the start match cannot
 consume the end. Keep `stilWaveTime` separate so its parent can choose
 a character list or waveform event.
 
+A visible closing apostrophe from an earlier row can precede an
+assignment or a semicolon. In that case `s:past` can cross the
+boundary before looking for another opener. After a hidden delimiter,
+`s:stop` skips intervening whitespace and comments and checks up to
+two more plain lines for evidence such as a stray `*/`. This keeps
+a contraction in a comment from opening an expression. When Vim has
+lost the enclosing block, `stilExprTail` can still select a following
+event or assignment. A continued expression takes priority so a
+division inside it keeps its operator color.
+
 In timing definitions, `s:eventStart` can open the event list at the
 waveform characters when the opening brace lies past the column limit.
 Skip complete blocks on that line first. If the whole list is hidden,

@@ -1050,7 +1050,11 @@ if &l:synmaxcol
   let s:operator = '/[*/]\@!\|\*/\@!\|==\|[!<>]\@1<=='
   let s:openTerms = s:piece . s:RepeatBatches('\%("[^"]*"\|' . s:comment . '\|' . s:operator . '\)' . s:piece)
   let s:plain = '\%([^''"/{]*\)\@>'
-  let s:past = '\%(' . s:protected . '\|/[*/]\@!\|''' . s:timeTerms . '''\)'
+  let s:boundary = '\%([;{}]\|\*/\|[!<>=]\@1<!=\%([=]\)\@!\)'
+  " A visible closing apostrophe can belong to an earlier row.
+  " A terminator or assignment separates it from a new hidden opener.
+  let s:past = '\%(' . s:protected . '\|/[*/]\@!\|''' . s:openTerms . ''''
+        \ . '\|\%<' . (&l:synmaxcol + 1) . 'c''' . s:openTerms . '[;=]\)'
   let s:exprPrefix = s:longRow . '\%(\%(''.*\n\)\@<=\)\@='
         \ . '\%(^' . s:plain . s:RepeatBatches(s:past . s:plain)
         \ . '\%>' . &l:synmaxcol . 'c''' . s:openTerms
@@ -1066,10 +1070,13 @@ if &l:synmaxcol
         \ . '\%(/\*\%(.*\*/\)\@!.*\|"[^"]*\)\ze\n\%([;}]\|\h\w*;\)~ms=s,lc=1,rs=s'
   " A hidden closer can precede a wrapped terminator or waveform event.
   " Only test for those outside a continued name or block comment.
-  let s:exprResume = s:gapStart . ' start=~\%#=1^' . s:exprPrefix . '\%(\%(//.*\)\=\%(\n' . s:openTerms . '[;{}]\)\@!'
+  " Skip intervening comments once. Check up to two plain rows
+  " for a stray comment closer before treating prose as an operand.
+  let s:stop = '\%(' . s:boundedGap . '\)\@>\%(' . s:piece . '\n\)\{0,2}' . s:openTerms . s:boundary
+  let s:exprResume = s:gapStart . ' start=~\%#=1^' . s:exprPrefix . '\%(\%(//.*\)\=\%(\n' . s:stop . '\)\@!'
         \ . '\|/\*\%(.*\*/\)\@!.*\|"[^"]*\)\n\)\@<=\n*\_.~rs=e-1 matchgroup=stilDelimiter end=/''/' . s:timeEnd
   let s:exprClose = ' matchgroup=stilDelimiter start=~\%#=1^\%(''\)\@=' . s:exprStart . '''~ end=/\ze.\|$/'
-  unlet s:gapStart s:operator s:piece s:openTerms s:plain s:past s:exprPrefix
+  unlet s:boundary s:stop s:gapStart s:operator s:piece s:openTerms s:plain s:past s:exprPrefix
   unlet s:quoted
   " Keep a complete expression local even when attributes continue below.
   " Defer the individual pin lookups until Vim displays the expression.
@@ -2229,6 +2236,12 @@ if &l:synmaxcol
   execute 'syntax region stilBlockComment contained start=~\%#=1^' . s:exprComment
         \ . '\%(\*/\)\@!\_.~ end=+\*/+ contains=stilTodo,@Spell'
   execute 'syntax match stilBlockComment contained ~\%#=1^\%(\*/\)\@=' . s:exprComment . '\*/~'
+  " After Vim discards the parent at the column limit, a hidden
+  " closer can still select an event or the next assignment.
+  execute 'syntax match stilExprTail transparent ~\%#=1^\%(' . s:exprStart . '\)\@=\ze'
+        \ . s:boundedGap . '\%([A-Za-z?][A-Za-z? \t/]*;\|==\@!\)~ nextgroup=@stilEvent,stilAssignment skipwhite skipnl skipempty'
+  syntax match stilExprTail transparent /'\zs\ze==\@!/ms=s,lc=1 nextgroup=stilAssignment
+  execute 'syntax match stilBlockComment ~\%#=1^\%(\*/\)\@=' . s:exprStart . '\*/~'
   execute 'syntax region stilExpression' . s:exprResume . s:exprEnd
         \ . ' contains=@stilExprTokens,stilInheritQuote nextgroup=@stilEvent skipwhite skipnl skipempty'
   execute 'syntax region stilWaveTime contained' . s:exprResume . ' contains=@stilExprTokens,stilInheritQuote'

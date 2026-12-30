@@ -12,7 +12,7 @@ ATPG behavior.
 When an opening apostrophe fell beyond `synmaxcol`, Vim could interpret
 the closing apostrophe as a new opener. A later measurement, vector or
 waveform event then took the color of a name. The new tests produced
-186 failed assertions on the baseline. They check both editions at
+258 failed assertions on the baseline. They check both editions at
 column limits 48 and 3000 and with the limit disabled.
 
 | Rule | Evidence (printed pages) | Result |
@@ -32,6 +32,14 @@ comments pushed the opener beyond column 48. With `maxmempattern=256`,
 stress checks included 50,000 spaces, 10,000 comments, 10,000 names and
 4,000 completed expressions before the opener.
 
+Independent review of 187457e found that a lookup past the column
+limit could discard the enclosing syntax. A delayed semicolon or a
+contraction inside a block comment could then hide the next statement.
+An earlier expression could also close on the same row as a new
+opener. The tests now cover each case on a direct jump and after
+visiting the long line. They check the local role and the following
+Tessent measurement and vector.
+
 The [recovery rules](syntax/stil.vim.md) inspect the preceding row.
 Several unfinished constructs beyond the limit can still be ambiguous.
 Highlighting cannot establish whether names resolve, expressions
@@ -49,23 +57,23 @@ miscolor that vector, so those times include incorrect work.
 
 | Input | 4968184 | Updated |
 |---|---:|---:|
-| 20,000 vectors | 112.13 | 112.49 |
-| 20,000 wrapped vectors | 185.96 | 182.39 |
-| 3,000 waveform rows | 20.04 | 20.27 |
-| 100 jumps into 20,000 vectors | 21.75 | 22.17 |
-| 40 scan calls with 96 data rows each | 29.05 | 30.43 |
-| 20 indented ScanCellType blocks | 128.44 | 139.81 |
-| 1,000 complete Spec blocks | 278.26 | 293.14 |
-| 1,000 wrapped Period expressions with visible openers | 118.94 | 127.88 |
-| 400 complete Period expressions past column 48 | 63.10 | 69.65 |
-| 400 wrapped Period expressions past column 48 | 82.61 | 93.43 |
-| 400 wrapped Period expressions with a split comment | 74.64 | 154.36 |
-| 40 wrapped Period expressions past column 3000 | 692.55 | 160.72 |
-| 1,000 adjacent comments before one opener | 19.05 | 21.69 |
-| 10,000 adjacent comments before one opener | 131.52 | 148.27 |
+| 20,000 vectors | 210.34 | 220.63 |
+| 20,000 wrapped vectors | 346.49 | 363.54 |
+| 3,000 waveform rows | 42.68 | 42.42 |
+| 100 jumps into 20,000 vectors | 40.60 | 40.50 |
+| 40 scan calls with 96 data rows each | 55.25 | 57.47 |
+| 20 indented ScanCellType blocks | 235.65 | 257.74 |
+| 1,000 complete Spec blocks | 524.20 | 541.17 |
+| 1,000 wrapped Period expressions with visible openers | 224.03 | 243.93 |
+| 400 complete Period expressions past column 48 | 117.21 | 134.78 |
+| 400 wrapped Period expressions past column 48 | 162.85 | 173.04 |
+| 400 wrapped Period expressions with a split comment | 137.98 | 284.41 |
+| 40 wrapped Period expressions past column 3000 | 1307.71 | 314.09 |
+| 1,000 adjacent comments before one opener | 36.19 | 40.96 |
+| 10,000 adjacent comments before one opener | 258.10 | 286.25 |
 
-The complete workload took 2.65 s before and 2.27 s after.
-Median peak memory was 17180 and 17392 KiB respectively.
+The complete workload took 4.96 s before and 4.28 s after.
+Median peak memory was 17116 and 17432 KiB respectively.
 Other tests ran concurrently on the same host. Small differences
 can reflect scheduling noise. No file reads or external processes
 were added to syntax recovery.
@@ -74,7 +82,7 @@ A trial that checked behind every space took 8.94 s on the 40 wide
 expressions. The retained matcher checks the column limit or the
 beginning of a comment run. The main remaining cost is restoring
 expressions containing split comments. Replaying 400 of those took
-about 80 ms longer. The existing column and synchronization limits
+about 146 ms longer. The existing column and synchronization limits
 are unchanged.
 
 ## Header detection against 59917bc

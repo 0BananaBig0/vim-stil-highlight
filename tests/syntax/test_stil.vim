@@ -3889,6 +3889,31 @@ for g:stil_version in [1999, 2023]
       call s:Example(["Period 'a+", 'b' . gap . tail, tail ==# "';" ? '' : ';', 'Stop;'],
             \ [[3, 'Stop', 'Statement']])
     endfor
+    " Visiting the hidden column can discard the enclosing syntax region.
+    " Compare a direct jump with replay after displaying that column.
+    for [head, middle, rest, token, role] in [
+          \ ["Period ", gap . "'t+", ["D/U';"], 'D/U', 'Name'],
+          \ ["Period 'a+", 'b' . gap . "'", ['// delay', ';'], '//', 'LineComment'],
+          \ ["Waveforms { pin { 01 { 'a+", 'b' . gap . "'", ['', '/* delay */', 'D/U; } } }'], 'D/U', 'Event'],
+          \ ["V { 'a+", 'b' . gap . "'", ['=HL; }'], 'HL', 'Data'],
+          \ ['/* test', 'foo ' . gap . "don't", ['*/'], '*/', 'BlockComment'],
+          \ ['Waveforms { pin { 01 { /* test', 'foo ' . gap . "'a+", ["*/ '2ns' D/U; } } }"], 'D/U', 'Event'],
+          \ ["Spec { Category x { a = 'b+", "c'; d = " . gap . "'t+", ["2ns'; } }"], '2ns', 'Unit'],
+          \ ["V { 'a+", "b'=AB; " . gap . "'c+", ["d'=CD; }"], 'CD', 'Data']]
+      for visit in [0, 1]
+        enew!
+        let &l:synmaxcol = limit
+        setlocal syntax=stil
+        syntax sync fromstart
+        call setline(1, [head, middle] + rest + ['IddqTestPoint; V { pin=LH; }'])
+        if visit
+          call synID(2, limit + 1, 1)
+        endif
+        call s:Check(3 + len(rest), 'IddqTestPoint', 'Statement')
+        call s:Check(3 + len(rest), 'LH', 'Data')
+        call s:Check(token ==# '//' ? 3 : 2 + len(rest), token, role)
+      endfor
+    endfor
     for text in ["// 'a+", "/* 'a+ */", "Ann {* 'a+ *}", "Period 'a+1ns';", "Header { Title \"a'b\"; }"]
       call s:Example([gap . text, 'IddqTestPoint;'], [[1, 'IddqTestPoint', 'Statement']])
     endfor
