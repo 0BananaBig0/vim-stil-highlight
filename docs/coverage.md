@@ -7,6 +7,83 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Scan annotations against 336710e
+
+| Rule | Evidence | Highlighting result |
+|---|---|---|
+| Ann text | 1999 §13 p. 74 and 2023 §13 p. 81 | Stop at the first `*}`. Ignore a pasted scan example in ordinary annotation text. |
+| Scan references | 1999 §20.1 pp. 98–99 and 2023 §20.2 pp. 106–107 | Distinguish lists from single ScanIn and ScanOut operands. Release a completed list before the next property, measurement or vector. |
+| Braced ScanCells and ANN | [Tool examples](#tool-forms), STARC SSTAG 6.20 PDF pp. 141–146 and [Tessent pragmas](#split-tessent-pragmas-against-966ba93) | Preserve the pragma option and both cell types after a hidden scan header, including when earlier fields or comments fill the visible line. |
+
+IEEE §13 allows Ann where a statement may appear. An annotation
+between a keyword and its brace is an extra compatibility test.
+The combined examples do not establish Siemens parser acceptance.
+
+The focused tests exposed 136 incorrect cell types per editor on
+336710e. Both editions passed at column limits 0, 48 and 3,000
+after the fix. Independent review found that a complete inline Ann
+before a multiline ANN could make both cell types look like statements.
+The expanded tests caught 48 incorrect roles per editor on fa42e68.
+Both orders now share the matcher for complete inline annotations.
+
+Separate probes with a 256 KiB regex budget included
+800-line annotations, 50,000 spaces, 10,000 adjacent comments and
+4,000 preceding fields. The [clause checks](#ieee-1450) still cover
+115 vocabulary entries in 1999 and 125 in 2023. I also rechecked all
+12 documented pragma kinds in both modes.
+
+A keyword check now skips unrelated reference rules before Vim
+replays a long statement prefix. During development, three
+alternating pairs of the reference, scan and annotation workloads
+took a median 3.01 seconds with the check and 3.35 seconds without it.
+The check only rejects candidates. A match still needs the complete
+prefix, including quoted text and comments.
+
+I ran nine alternating pairs in Vim 9.2 on CPU 4 with the test
+suites idle. Times are medians in milliseconds. Each new scan case
+starts after six ScanLength fields at a 48-column limit. The first
+places Ann before the brace and the second places a Tessent variable
+pragma inside the list. Both check the cell type and a following
+vector. The ordinary annotations span three lines. Other workloads
+repeat the [previous comparison](#inheritance-and-scan-references-against-9e2aba6).
+
+| Workload | 336710e | Updated |
+|---|---:|---:|
+| 400 annotations before the brace | 59.50 | 160.13 |
+| 400 annotations inside the brace | 79.97 | 183.93 |
+| 1,000 ordinary annotations | 29.02 | 43.95 |
+| 400 inherited tables | 125.79 | 112.52 |
+| 400 master clock lists | 232.69 | 191.20 |
+| 400 braced cell lists | 194.78 | 172.57 |
+| 1,000 ordinary scan chains | 191.27 | 192.18 |
+| 400 comments after a qualifier | 116.09 | 107.65 |
+| 400 wrapped quoted names | 106.08 | 81.28 |
+| 400 split Selector references | 80.94 | 80.42 |
+| 400 split Category references | 84.99 | 79.84 |
+| 400 split Procedures references | 93.94 | 83.77 |
+| 400 split SignalGroups references | 97.04 | 83.48 |
+| 400 split MacroDefs references in entries | 145.15 | 133.73 |
+| 40 long Selector references | 192.61 | 185.44 |
+| 20 dense reference lines | 80.33 | 82.47 |
+| 1,500 short PatternExec blocks | 123.37 | 132.02 |
+| 1,500 Procedures blocks | 135.48 | 142.00 |
+| 40 scan calls | 29.93 | 32.80 |
+| 20,000 vectors | 117.82 | 138.70 |
+| 20,000 wrapped vectors | 203.06 | 209.25 |
+| 3,000 waveform rows | 20.84 | 21.94 |
+| 100 vector jumps | 21.72 | 21.80 |
+| 100 typed cell jumps | 30.53 | 30.21 |
+| 100 quoted pin jumps | 38.69 | 40.94 |
+| 100 indexed cell jumps | 54.29 | 56.09 |
+
+Recovering the previously missed annotations added about 0.25 ms
+per list before the brace and 0.26 ms inside it. The clock lists
+and braced lists with comments took about 18% and 11% less time.
+Ordinary annotations and simple vectors took longer. Median time for
+the full comparison went from 3.17 to 3.13 s and median peak RSS
+from 17,044 to 17,680 KiB. The small overall difference is within
+run-to-run variation.
+
 ## Inheritance and scan references against 9e2aba6
 
 | Rule | Evidence | Result |
