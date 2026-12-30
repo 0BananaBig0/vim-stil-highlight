@@ -564,13 +564,19 @@ comment continues past the first newline, `stilCommentTail` keeps
 pasted examples inside it.
 
 If visiting the column limit dropped the cell itself, check the
-entire preceding header even when its first word was visible.
+preceding field row for a header, even if the header was visible.
+For a split declaration also check the row immediately above the
+field for a standalone ScanCellType header and opening brace.
 Consume indentation atomically so a failed comment check cannot
 retry every shorter prefix.
 
 Visiting every column of a long line can discard an enclosing comment,
 annotation or string. Check for a bare closer after up to 1,024 simple
-pin rows before treating them as a new definition. Exercise both direct
+pin rows before treating them as a new definition. A comment or
+annotation closer immediately after a long sample header also takes
+priority if a new block opens on that row before a quote or closing
+brace. This is a local heuristic. Without the following block, a
+sample can look like an unfinished field. Exercise both direct
 jumps and sequential `synID()` calls when changing these rules.
 
 If a scan name or comment spans lines, the line containing a hidden

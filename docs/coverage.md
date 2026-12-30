@@ -19,7 +19,7 @@ The cell syntax comes from extension examples. The IEEE references
 cover the surrounding language. The [clause matrix](#ieee-1450)
 records the checks and limits for both editions.
 
-On a25efb0 the new tests produced 436 failed assertions per editor.
+On a25efb0 the new tests produced 488 failed assertions per editor.
 A single runaway comment can affect many later assertions. Vim and
 gVim now pass with both editions at column limits 0, 48 and 3,000.
 The tests cover direct jumps and visiting each column of a long
@@ -29,10 +29,18 @@ the [keyword checks](#ieee-1450) and the 12 documented Tessent
 pragma kinds with both Ann and ANN. With a 256 KiB regex budget,
 the probes included 50,000 spaces, 10,000 comments and 4,000 fields.
 
+The review cases failed 104 assertions per editor on 0f80630.
+A field can follow a standalone header on the row above. A pasted
+example can also end with an unfinished field just before a comment
+or annotation closer. The new checks preserve the following vector
+in both cases. For a pasted example, this depends on seeing the new
+block on the same row as the closer. If that evidence and the
+surrounding syntax state are both missing, the pin role is ambiguous.
+
 The old prefix check could retry the same indentation one space at
 a time when a comment rule failed. A greedy atomic match consumes
-that run once. Recovery uses the existing previous-line checks and
-adds no file access.
+that run once. Recovery uses the preceding field row and, for a split
+header, the row just above it. It adds no file access.
 
 The comparison used nine alternating pairs on CPU 4 in Vim 9.2.
 The table gives median replay times in ms. In the first two workloads,
@@ -45,49 +53,49 @@ repeat the [previous comparison](#scan-cell-definitions-against-e40d941).
 
 | Workload | a25efb0 | Updated |
 |---|---:|---:|
-| 400 wrapped pins | 119.00 | 162.63 |
-| 400 wrapped pins after comments | 132.15 | 281.97 |
-| 20 indented headers with comments | 1137.63 | 184.68 |
-| 1,000 visible cell definitions | 207.65 | 221.02 |
-| 400 hidden cell definitions | 166.95 | 182.87 |
-| 400 definitions with a comment | 292.26 | 218.16 |
-| 400 definitions with a pragma | 336.42 | 276.90 |
-| 40 hidden definitions at limit 3,000 | 328.86 | 343.07 |
-| 400 annotations before the brace | 228.18 | 233.37 |
-| 400 annotations inside the brace | 280.64 | 278.88 |
-| 1,000 ordinary annotations | 67.01 | 63.75 |
-| 400 inherited tables | 171.00 | 178.27 |
-| 400 master clock lists | 293.90 | 291.45 |
-| 400 braced cell lists | 255.97 | 270.46 |
-| 1,000 ordinary scan chains | 282.60 | 298.85 |
-| 400 comments after a qualifier | 168.00 | 166.60 |
-| 400 wrapped quoted names | 129.09 | 128.42 |
-| 400 split Selector references | 126.48 | 123.70 |
-| 400 split Category references | 128.30 | 138.13 |
-| 400 split Procedures references | 133.21 | 142.03 |
-| 400 split SignalGroups references | 130.70 | 136.55 |
-| 400 split MacroDefs references in entries | 197.53 | 217.29 |
-| 40 long Selector references | 256.61 | 263.44 |
-| 20 dense reference lines | 126.57 | 124.49 |
-| 1,500 short PatternExec blocks | 190.63 | 200.58 |
-| 1,500 Procedures blocks | 231.59 | 214.44 |
-| 40 scan calls | 46.57 | 44.58 |
-| 20,000 vectors | 169.00 | 172.68 |
-| 20,000 wrapped vectors | 282.77 | 279.02 |
-| 3,000 waveform rows | 32.77 | 36.36 |
-| 100 vector jumps | 35.16 | 32.28 |
-| 100 typed cell jumps | 44.34 | 47.35 |
-| 100 quoted pin jumps | 56.44 | 59.38 |
-| 100 indexed cell jumps | 81.28 | 76.43 |
+| 400 wrapped pins | 77.79 | 102.42 |
+| 400 wrapped pins after comments | 89.80 | 192.67 |
+| 20 indented headers with comments | 833.44 | 131.90 |
+| 1,000 visible cell definitions | 134.04 | 147.11 |
+| 400 hidden cell definitions | 116.89 | 120.14 |
+| 400 definitions with a comment | 206.41 | 153.80 |
+| 400 definitions with a pragma | 237.63 | 194.11 |
+| 40 hidden definitions at limit 3,000 | 243.07 | 252.28 |
+| 400 annotations before the brace | 166.24 | 166.19 |
+| 400 annotations inside the brace | 198.73 | 208.46 |
+| 1,000 ordinary annotations | 41.36 | 44.93 |
+| 400 inherited tables | 117.26 | 113.78 |
+| 400 master clock lists | 202.54 | 202.24 |
+| 400 braced cell lists | 174.33 | 176.30 |
+| 1,000 ordinary scan chains | 192.93 | 189.01 |
+| 400 comments after a qualifier | 113.71 | 112.90 |
+| 400 wrapped quoted names | 90.36 | 84.79 |
+| 400 split Selector references | 82.74 | 81.75 |
+| 400 split Category references | 84.35 | 87.61 |
+| 400 split Procedures references | 101.65 | 89.95 |
+| 400 split SignalGroups references | 91.14 | 97.07 |
+| 400 split MacroDefs references in entries | 140.37 | 137.32 |
+| 40 long Selector references | 184.42 | 189.54 |
+| 20 dense reference lines | 90.44 | 92.38 |
+| 1,500 short PatternExec blocks | 123.73 | 124.45 |
+| 1,500 Procedures blocks | 137.30 | 136.74 |
+| 40 scan calls | 31.71 | 29.94 |
+| 20,000 vectors | 111.36 | 112.40 |
+| 20,000 wrapped vectors | 196.61 | 186.13 |
+| 3,000 waveform rows | 21.18 | 22.68 |
+| 100 vector jumps | 23.77 | 21.29 |
+| 100 typed cell jumps | 31.18 | 29.55 |
+| 100 quoted pin jumps | 39.79 | 37.44 |
+| 100 indexed cell jumps | 51.13 | 50.10 |
 
 
 For 20 deeply indented headers with comments, median replay time
 fell by about 84%. The hidden-header comment and pragma cases also
-improved. Recovering a wrapped pin added about 0.11 ms per field
-and about 0.37 ms with an intervening comment. The baseline missed
-the pin role in both cases. Simple vectors took about 2% longer and
-wrapped vectors about 1% less time. Median process time fell from
-7.66 to 6.91 s and median peak RSS rose from 17,876 to 18,168 KiB.
+improved. Recovering a wrapped pin added about 0.06 ms per field
+and about 0.26 ms with an intervening comment. The baseline missed
+the pin role in both cases. Simple vectors took about 1% longer and
+wrapped vectors about 5% less time. Median process time fell from
+5.36 to 4.61 s and median peak RSS fell from 17,936 to 17,640 KiB.
 These workloads deliberately include long indentation. Their combined
 time depends on the mix of inputs.
 

@@ -1485,14 +1485,20 @@ if &l:synmaxcol
         \ . '\|\%(' . s:cellType . '\)\@!' . s:boundary . '\)')
   " Visiting synmaxcol can discard even a visible header. On long
   " rows, check both forms and commit the indentation only once.
-  let s:cellPrefix = '\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@=\%(^' . s:wrappedEnd
+  let s:hasCell = '\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@='
+  let s:cellPrefix = '\%(^' . s:wrappedEnd
         \ . '\%(\s*\)\@>' . s:cellPrior
   " A field still needs its pin if no unquoted semicolon followed it.
   " Leave an immediate } to the outer block unless it is in a string.
-  let s:pinPrefix = '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@=' . s:cellPrefix . s:cellType
-        \ . '\%(' . s:cellOpen . '\)\@=' . s:cellBody
+  " If Vim discarded the cell while drawing the long field, also
+  " accept a header immediately above it. Keep this check local so
+  " ordinary identifiers named CellIn do not activate a cell.
+  let s:pinPrefix = '\%(\%(\<Cell\%(In\|Out\)\>.*\n\)\@<=\)\@=\%('
+        \ . s:cellPrefix . s:cellType . '\%(' . s:cellOpen . '\)\@='
+        \ . '\|^\%(^\%(\s*\)\@>' . s:cellType . s:cellOpen . '\n\)\@<=\)' . s:cellBody
         \ . '\%(\<Cell\%(In\|Out\)\>\%(' . s:boundedGap . '[.:]\)\@!' . s:values . '\)\@<='
-  let s:cellPrefix .= '\%>' . &l:synmaxcol . 'c' . s:cellType . '\%(' . s:cellHead . '\)\@=' . s:cellBody
+  let s:cellPrefix = s:hasCell . s:cellPrefix . '\%>' . &l:synmaxcol . 'c' . s:cellType
+        \ . '\%(' . s:cellHead . '\)\@=' . s:cellBody
   let s:cellTail = '\%(\%(//.*\)\=\n}\@!\|"[^"]*\n\)\)\@<=\_.~rs=s'
   let s:cellStart = ' start=~\%#=1^' . s:longRow . s:cellPrefix . s:cellTail
   let s:pinStart = ' start=~\%#=1^' . s:longRow . s:pinPrefix . s:cellTail
@@ -2175,13 +2181,18 @@ if &l:synmaxcol
   " Displaying a line up to synmaxcol can discard an outer comment,
   " annotation or quote. A bare closer after sample pin rows identifies it.
   let s:part = '\%([^*"{}/;]*\)\@>'
-  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*Cell[IO]\)\@=\%(\%(\<ScanCellType\>.*\n\)\@<=\)\@='
+  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*Cell[IO]\)\@=' . s:hasCell
         \ . '\%(\%(\s*Cell\%(In\|Out\)\>' . s:part . s:RepeatBatches('"[^"]*"' . s:part)
         \ . ';\s*\n\)\@>\)\{1,1024}\s*'
   execute 'syntax match stilBlockComment ' . s:sample . '\*/~ contains=stilTodo,@Spell'
   execute 'syntax match stilAnnotation ' . s:sample . '\*}~ contains=stilTodo,@Spell'
   execute 'syntax match stilString ' . s:sample . '"\ze\s*;~'
-  unlet s:part s:sample s:longRow s:cellStart s:pinStart
+  " A standalone block after the closer cannot belong to a pin
+  " definition. Prefer the end of a pasted example to a pending pin.
+  let s:sample = '~\%#=1^' . s:longRow . '\%(\s*\*\)\@=' . s:hasCell . '\s*\zs'
+  execute 'syntax match stilBlockComment ' . s:sample . '\*/\ze[^{}"]*{\*\@!~'
+  execute 'syntax match stilAnnotation ' . s:sample . '\*}\ze[^{}"]*{\*\@!~'
+  unlet s:hasCell s:part s:sample s:longRow s:cellStart s:pinStart
 endif
 unlet s:cellEnd s:pinEnd
 " A cell at column one can look like IddqTestPoint or ScanEnable.

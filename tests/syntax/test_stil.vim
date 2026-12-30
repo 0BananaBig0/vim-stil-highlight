@@ -1410,6 +1410,45 @@ for g:stil_version in [1999, 2023]
           \ '/* kind */ Spec;', 'CellIn SI; CellOut Q; }'])
     call s:Check(5, 'Spec', 'Block')
     call s:Check(6, 'CellOut Q', 'Property')
+
+    " Drawing the field can discard the cell header on the line above.
+    for [field, rest] in [['CellIn', ''], ['CellOut "SI /*', '}n" : ']]
+      enew!
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      syntax sync fromstart
+      call setline(1, ['ScanCellType ff {', gap . field, rest . 'CellOut X; CellOut Q;',
+            \ '} IddqTestPoint; V { pin=LH; }'])
+      for column in range(1, strlen(getline(2)))
+        call synID(2, column, 1)
+      endfor
+      call s:Check(3, 'CellOut X', 'Name')
+      call s:Check(3, 'CellOut Q', 'Property')
+      call s:Check(4, 'IddqTestPoint', 'Statement')
+      call s:Check(4, 'LH', 'Data')
+    endfor
+
+    " A vector after the closer belongs outside the pasted example.
+    for [head, close, role] in [['/* sample', '*/', 'BlockComment'], ['Ann {* sample', '*}', 'Annotation']]
+      for field in ['CellIn "Q', 'CellIn "Q /*', 'CellIn /* test']
+        for visit in [0, 1]
+          enew!
+          let &l:synmaxcol = limit
+          setlocal syntax=stil
+          syntax sync fromstart
+          call setline(1, [head, 'ScanCellType ff { ' . gap . field,
+                \ close . ' IddqTestPoint; V { pin=LH; }'])
+          if visit
+            for column in range(1, strlen(getline(2)))
+              call synID(2, column, 1)
+            endfor
+          endif
+          call s:Check(3, close, role)
+          call s:Check(3, 'IddqTestPoint', 'Statement')
+          call s:Check(3, 'LH', 'Data')
+        endfor
+      endfor
+    endfor
   endfor
 endfor
 let &l:synmaxcol = saved_limit
