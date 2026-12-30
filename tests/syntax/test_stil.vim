@@ -1341,6 +1341,79 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Hidden cell pin fields still take a name when the type header is visible.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let rows = []
+    for pad in [repeat(' ', limit+8), repeat('/*a*/', limit/5+3), repeat('CellIn X; ', limit/10+2)]
+      for head in [['ScanCellType ff { ' . pad], ['ScanCellType ff {', pad]]
+        for [field, rest] in [['CellIn', ''], ['CellOut !', ''], ['CellIn "MASTER" :', ''],
+              \ ['CellOut /* pin', '*/ '], ['CellIn "SI', '}t" : '], ['CellOut "SI /*', 'end" : ']]
+          let start = len(head) == 1 ? ['', head[0]] : copy(head)
+          let start[1] .= field
+          call extend(rows, start + [rest . 'CellOut X; CellOut Q;', '} IddqTestPoint; V { pin=LH; }'])
+        endfor
+      endfor
+    endfor
+    call setline(1, rows)
+    for n in range(1, len(rows), 4)
+      call s:Check(n+2, 'CellOut X', 'Name')
+      call s:Check(n+2, 'CellOut Q', 'Property')
+      call s:Check(n+3, 'IddqTestPoint', 'Statement')
+      call s:Check(n+3, 'LH', 'Data')
+    endfor
+
+    " Keep the pending field across a hidden semicolon and a blank row.
+    let gap = repeat(' ', limit+8)
+    call append('$', [
+          \ 'ScanCellType prev { CellIn SI; } ScanCellType ff {',
+          \ 'CellOut Q' . gap . '; CellIn /* pin', '; } TODO', '', '*/ CellOut X; CellOut Q;',
+          \ '/* pasted example', gap . 'CellIn "SI /*', 'CellOut X; */ CellIn A;',
+          \ gap . '// CellIn', 'CellOut B;', gap . 'Ann {* CellOut *}', 'CellIn C;',
+          \ '} IddqTestPoint; V { pin=LH; }',
+          \ 'ScanIn ' . gap . 'CellIn /* sample', 'CellOut X; */ ;'])
+    let n = len(rows)
+    call s:Check(n+3, 'TODO', 'Todo')
+    call s:Check(n+5, '*/', 'BlockComment')
+    call s:Check(n+5, 'CellOut X', 'Name')
+    call s:Check(n+5, 'CellOut Q', 'Property')
+    call s:Check(n+8, 'CellOut X', 'BlockComment')
+    call s:Check(n+8, 'CellIn A', 'Property')
+    call s:Check(n+10, 'CellOut B', 'Property')
+    call s:Check(n+12, 'CellIn C', 'Property')
+    call s:Check(n+13, 'IddqTestPoint', 'Statement')
+    call s:Check(n+13, 'LH', 'Data')
+    call s:Check(n+15, 'CellOut X', 'BlockComment')
+
+    " Visiting the column limit can discard even a visible header.
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    call setline(1, ['ScanCellType ff { ' . gap . 'CellIn "SI /*',
+          \ '}n" : CellOut X; CellOut Q;', '} IddqTestPoint; V { pin=LH; }'])
+    for column in range(1, strlen(getline(1)))
+      call synID(1, column, 1)
+    endfor
+    call s:Check(2, '}n', 'String')
+    call s:Check(2, 'CellOut X', 'Name')
+    call s:Check(2, 'CellOut Q', 'Property')
+    call s:Check(3, 'IddqTestPoint', 'Statement')
+    call s:Check(3, 'LH', 'Data')
+
+    " A comment after IfNeed belongs to the nested Include.
+    call append('$', ['ScanCellType ff { ' . gap . 'Include "file" IfNeed',
+          \ '/* kind */ Spec;', 'CellIn SI; CellOut Q; }'])
+    call s:Check(5, 'Spec', 'Block')
+    call s:Check(6, 'CellOut Q', 'Property')
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Hidden cell type definitions retain pin names and release later statements.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
