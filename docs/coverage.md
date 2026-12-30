@@ -21,7 +21,7 @@ examples tests compatibility in Vim. The IEEE clauses establish the
 surrounding lexical conventions. See the [clause matrix](#ieee-1450)
 and the [tool examples](#tool-forms) for the separate sources.
 
-The new tests exposed 1,076 failed assertions per editor on e40d941.
+The new tests exposed 1,332 failed assertions per editor on e40d941.
 A single open comment or string can account for many later failures.
 Both editors passed in both modes at column limits 0, 48 and 3,000.
 Additional checks compared long prefixes with unlimited replay,
@@ -30,10 +30,21 @@ a 256 KiB regex budget, 50,000 spaces, 10,000 comments or name
 segments and 4,000 leading annotations, Includes or fields. Direct
 jumps over comments and annotations up to 800 lines also passed.
 
-I compared greedy batches of 16 and 32 simple vectors in seven
-alternating pairs on the development version. Median time for 20,000
-vectors fell from 108.11 to 100.75 ms. For 20,000 wrapped vectors
-it fell from 181.38 to 167.78 ms. The separate Cap and call limits
+Review of 0000b31 exposed three cases. A leading `}` inside a
+wrapped pin stays quoted. A pending pin field can use CellOut as a
+name until the semicolon. After Vim visits every column of a long
+line, a bare closing marker following simple pin rows can identify
+a pasted example inside a comment, annotation or string.
+
+A stress test on 64 vectors with 15 commented assignment rows per
+vector exposed Vim error E363 at 256 KiB. Matching each additional
+vector body atomically keeps earlier rows off the regex stack. This
+test now passes along with the cell cases in both editors.
+
+I compared greedy batches of 16 and 32 simple vectors with the
+atomic match in seven alternating pairs. Median time for 20,000
+vectors fell from 169.85 to 147.54 ms. For 20,000 wrapped vectors
+it fell from 295.64 to 255.14 ms. The separate Cap and call limits
 are unchanged. The larger batch adds no file access.
 
 The full comparison used nine alternating pairs on CPU 4 in Vim 9.2
@@ -47,46 +58,46 @@ comparison](#scan-annotations-against-336710e).
 
 | Workload | e40d941 | Updated |
 |---|---:|---:|
-| 1,000 visible cell definitions | 152.35 | 142.62 |
-| 400 hidden cell definitions | 97.85 | 118.98 |
-| 400 definitions with a comment | 71.82 | 201.28 |
-| 400 definitions with a pragma | 92.30 | 239.60 |
-| 40 hidden definitions at limit 3,000 | 196.39 | 243.46 |
-| 400 annotations before the brace | 149.44 | 162.36 |
-| 400 annotations inside the brace | 190.87 | 195.55 |
-| 1,000 ordinary annotations | 43.43 | 44.80 |
-| 400 inherited tables | 116.91 | 120.63 |
-| 400 master clock lists | 187.84 | 197.12 |
-| 400 braced cell lists | 167.95 | 173.68 |
-| 1,000 ordinary scan chains | 195.59 | 194.42 |
-| 400 comments after a qualifier | 108.14 | 112.84 |
-| 400 wrapped quoted names | 81.35 | 89.98 |
-| 400 split Selector references | 83.35 | 87.72 |
-| 400 split Category references | 82.30 | 89.78 |
-| 400 split Procedures references | 83.85 | 93.46 |
-| 400 split SignalGroups references | 87.71 | 87.97 |
-| 400 split MacroDefs references in entries | 133.31 | 138.46 |
-| 40 long Selector references | 181.17 | 193.49 |
-| 20 dense reference lines | 83.81 | 91.18 |
-| 1,500 short PatternExec blocks | 127.46 | 131.43 |
-| 1,500 Procedures blocks | 133.40 | 139.03 |
-| 40 scan calls | 31.29 | 30.99 |
-| 20,000 vectors | 127.02 | 112.91 |
-| 20,000 wrapped vectors | 204.21 | 204.22 |
-| 3,000 waveform rows | 21.15 | 22.32 |
-| 100 vector jumps | 21.44 | 25.38 |
-| 100 typed cell jumps | 31.63 | 32.52 |
-| 100 quoted pin jumps | 41.04 | 41.58 |
-| 100 indexed cell jumps | 55.98 | 54.25 |
+| 1,000 visible cell definitions | 141.34 | 159.62 |
+| 400 hidden cell definitions | 92.67 | 136.47 |
+| 400 definitions with a comment | 73.16 | 216.83 |
+| 400 definitions with a pragma | 87.33 | 251.79 |
+| 40 hidden definitions at limit 3,000 | 203.48 | 262.06 |
+| 400 annotations before the brace | 149.26 | 175.46 |
+| 400 annotations inside the brace | 186.53 | 201.67 |
+| 1,000 ordinary annotations | 48.10 | 49.15 |
+| 400 inherited tables | 109.60 | 118.47 |
+| 400 master clock lists | 193.23 | 220.72 |
+| 400 braced cell lists | 171.36 | 178.29 |
+| 1,000 ordinary scan chains | 190.19 | 193.60 |
+| 400 comments after a qualifier | 112.16 | 112.21 |
+| 400 wrapped quoted names | 84.87 | 96.31 |
+| 400 split Selector references | 85.85 | 87.55 |
+| 400 split Category references | 80.39 | 90.58 |
+| 400 split Procedures references | 88.70 | 99.25 |
+| 400 split SignalGroups references | 86.06 | 100.47 |
+| 400 split MacroDefs references in entries | 139.79 | 147.76 |
+| 40 long Selector references | 176.26 | 213.81 |
+| 20 dense reference lines | 84.21 | 100.21 |
+| 1,500 short PatternExec blocks | 145.65 | 140.19 |
+| 1,500 Procedures blocks | 137.98 | 162.52 |
+| 40 scan calls | 31.92 | 37.82 |
+| 20,000 vectors | 134.35 | 126.15 |
+| 20,000 wrapped vectors | 206.38 | 210.94 |
+| 3,000 waveform rows | 24.87 | 24.28 |
+| 100 vector jumps | 21.16 | 26.75 |
+| 100 typed cell jumps | 32.16 | 31.67 |
+| 100 quoted pin jumps | 41.86 | 41.86 |
+| 100 indexed cell jumps | 58.88 | 52.74 |
 
-In the full comparison, plain vectors took about 11% less time
-and wrapped vectors were nearly unchanged. Recovering cell definitions
-with comments and pragmas added about 0.32 and 0.37 ms per definition.
-A hidden header after 3,010 spaces added about 1.18 ms. Median process
-time rose from 3.78 to 4.25 s and median peak RSS from 17,236 to
-17,444 KiB. These measurements favor the larger batch on simple
-vectors. They show an overall cost for the added recovery checks.
-Revisit prefix scanning if long hidden headers are common in production.
+Against e40d941, plain vectors took about 6% less time and wrapped
+vectors took about 2% more. Recovering cell definitions with comments
+and pragmas added about 0.36 and 0.41 ms per definition. A hidden
+header after 3,010 spaces added about 1.46 ms. Median process time
+rose from 3.74 to 4.52 s and median peak RSS from 17,176 to 17,396 KiB.
+These results favor the larger batch on simple vectors. They also
+show an overall cost for the added recovery checks. Revisit prefix
+scanning if long hidden headers are common in production.
 
 ## Scan annotations against 336710e
 

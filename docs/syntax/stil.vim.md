@@ -92,6 +92,8 @@ it a default link and describe it in the [Vim reference](../vim-stil-highlight.t
 Vim can skip individual assignments while replaying up to 32 complete
 flat vectors off screen. Keep the separate Cap limit of 16. Check data
 before and after each batch boundary, including rows split after `=`.
+Match each additional vector body atomically so Vim can release the
+regex stack for its wrapped rows before examining the next vector.
 `stilFlatContents` handles visible tokens. End this region
 before a closing brace on its own line. At column one `stilRoutineBrace`
 colors the brace. If a line runs past the column limit, `s:wrapLimit`
@@ -545,11 +547,17 @@ pin rules. The recovery check groups tokens in runs of up to 128.
 It tolerates incomplete punctuation in the type and filename. The
 visible header check uses the stricter name and filename patterns.
 
-For a wrapped quote reuse `stilInheritQuote`. A literal `/*` inside
-the name must leave control with the quoted text. After a real
-comment or annotation, resume `stilCell` at the next token, unless
-the definition has already closed. All three paths share the same
-pin syntax and closing brace rules.
+For a wrapped quote reuse `stilInheritQuote`. A literal `/*` or a
+leading `}` inside the name must leave control with the quoted text.
+If a pin field still needs an operand, `stilPinResume` treats even
+CellOut as a pin name until the first unquoted semicolon. Pass control
+back to `stilCell` after that. A multiline comment can interrupt either
+state.
+
+Visiting every column of a long line can discard an enclosing comment,
+annotation or string. Check for a bare closer after up to 1,024 simple
+pin rows before treating them as a new definition. Exercise both direct
+jumps and sequential `synID()` calls when changing these rules.
 
 If a scan name or comment spans lines, the line containing a hidden
 terminator can lack an opening quote or comment marker. At nonzero
