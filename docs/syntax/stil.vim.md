@@ -565,14 +565,22 @@ while losing the outer list, so that group must also admit
 `stilTermList`. A visible pending keyword can reuse the split list
 anchors at column one and after a wrapped comment.
 
-A cold jump near the end of a long list uses `s:termRow` again. Check
+A comment can start beside the hidden opener. Resume after its first
+closer or on the next line when the closer ends the row. Share
+`s:attributeEnd` with visible entries so a second, hidden closing brace
+returns to the enclosing list.
+
+A cold jump near the end of a long list uses `s:termRow` again. Within
+the first 1,024 lines, let Vim find earlier context. Beyond that, check
 for a termination value and a nearby closing brace before trying the
-full row match. Require PatList after a burst override, or an entry
-close followed by a final named pattern and the list close. Matching
-two braces alone would also accept multi-bit vector data. For an entry,
-`stilPatResume` restores the list and its two contained regions consume
-the override and entry braces separately. Keep the embedded text check
-shared with pin declarations.
+full row match. Require PatList and a possible name after a burst
+override. For a nested override, require an entry close, a final
+pattern, both enclosing braces and a following top-level keyword or
+annotation. This avoids treating the end of a procedure at EOF as a
+burst. A procedure with an identical continuation can still match.
+For an entry, `stilPatResume` restores the list. Its two contained
+regions consume the override and entry braces separately. Keep the
+embedded text check shared with pin declarations.
 
 For split domain references, `s:execEnd` and `s:burstEnd` recognize
 the next statement even after a comment. Keep the lists separate.

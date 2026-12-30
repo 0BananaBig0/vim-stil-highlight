@@ -26,11 +26,17 @@ matched replay for ten layouts with inline exits and ten with split
 exits. Stress checks used a 256 KiB regex budget with 50,000 spaces,
 10,000 comments, a 60,000-space comment or 10,000 hidden entries.
 
-The jump heuristic requires two to eight consecutive rows followed by
-a recognizable exit. Mid-list jumps beyond the 1,024-line window and
-ambiguous closing braces can still lose context. Hidden headers use
-a flat statement scan with one optional domain on the pattern entry.
-The highlighter cannot validate name resolution or termination legality.
+Review checks also covered earlier entries, comments before a brace
+or just after it, and a hidden second closing brace. Vector controls
+at file offsets 0 and 1,200 check a procedure ending in IddqTestPoint
+and a field named PatList followed by numeric data.
+
+The jump heuristic needs two to eight complete rows and a recognizable
+exit beyond line 1,024. Mid-list jumps and entries at EOF can still lose
+context. A procedure or vector with the same tokens and following block
+as a burst can remain ambiguous. Hidden headers use a flat statement scan
+with one optional domain on the pattern entry. The highlighter cannot
+validate name resolution or termination legality.
 
 Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4
 using `vim -Nu NONE -i NONE -n -es -S /dev/stdin` and in-memory buffers.
@@ -40,28 +46,29 @@ the affected override roles.
 
 | Workload | 1d9b3b4 | Updated |
 |---|---:|---:|
-| 500 burst overrides with a hidden brace | 99.65 | 71.82 |
-| 500 entry overrides with a hidden brace | 131.98 | 84.97 |
-| 500 fully hidden nested headers | 108.72 | 174.41 |
-| 500 nested headers with the brace on the next line | 128.54 | 125.15 |
-| 40 nested headers with 3,010 spaces | 150.05 | 110.04 |
-| 10,000 ordinary override rows | 88.08 | 94.28 |
-| 10,000 quoted target rows | 122.98 | 128.72 |
-| 10 jumps to the last of 1,200 rows per burst | 581.16 | 4.48 |
-| 10 jumps to the last of 1,200 rows per entry | 584.86 | 4.35 |
-| 20,000 vectors | 98.51 | 96.60 |
-| 20,000 wrapped vectors | 155.33 | 164.56 |
-| 3,000 waveform rows | 17.12 | 18.86 |
-| 100 jumps in 20,000 vectors | 16.53 | 16.69 |
+| 500 burst overrides with a hidden brace | 105.31 | 76.62 |
+| 500 entry overrides with a hidden brace | 138.00 | 90.02 |
+| 500 fully hidden nested headers | 117.43 | 198.28 |
+| 500 nested headers with the brace on the next line | 135.97 | 142.22 |
+| 40 nested headers with 3,010 spaces | 154.95 | 116.90 |
+| 10,000 ordinary override rows | 98.24 | 103.12 |
+| 10,000 quoted target rows | 126.32 | 130.65 |
+| 10 jumps to the last of 1,200 rows per burst | 637.15 | 5.51 |
+| 10 jumps to the last of 1,200 rows per entry | 631.18 | 4.94 |
+| 20,000 vectors | 102.56 | 107.41 |
+| 20,000 wrapped vectors | 161.07 | 170.25 |
+| 3,000 waveform rows | 18.15 | 17.74 |
+| 100 jumps in 20,000 vectors | 16.57 | 18.37 |
 
 The combined run, including 40 scans and jumps in pin and cell lists,
-took 2.58 and 1.42 seconds with median peak memory of 17,972 and
-17,100 KiB. The main saving came from finding a nearby restart on
+took 2.80 and 1.56 seconds with median peak memory of 17,964 and
+17,668 KiB. The main saving came from finding a nearby restart on
 jumps. Fully hidden nested headers cost more because Vim restores
-three contexts. In nine separate pairs, rejecting rows without the
-keyword or nearby exit before the detailed scan reduced the combined
-median from 1.50 to 1.44 seconds and the fully hidden header workload
-from 192.07 to 170.61 ms. Some workloads varied in both directions.
+three contexts. In nine separate pairs, checking for the keyword
+or nearby exit before the detailed scan reduced the fully hidden
+header workload from 236.11 to 221.44 ms. The combined median changed
+from 1.69 to 1.71 seconds, so those early checks alone showed no
+overall speedup.
 
 ## Split list headers against 0d586ad
 

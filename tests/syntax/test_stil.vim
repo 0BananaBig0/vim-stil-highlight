@@ -1422,6 +1422,50 @@ for g:stil_version in [1999, 2023]
   let &l:synmaxcol = saved_limit
 endfor
 
+" Earlier patterns, comments and hidden closing braces can share the header.
+for g:stil_version in [1999, 2023]
+  let gap = repeat(' ', 58)
+  for head in ['PatList /*a*/ { run { ', 'PatList { /*b*/ run { ', 'PatList { run /*c*/ { ',
+        \ 'PatList { first; run { ', 'PatList { ANN {* note *} run { ', 'PatList { run' . gap . '{ ']
+    for close in ['} }', gap . '} }', '}' . gap . '}']
+      enew!
+      call setline(1, ['PatternBurst pb { ' . head . gap . 'Termination {',
+            \ 'ScanEnable TerminateHigh;', close, 'IddqTestPoint; } }', 'V { pin=HL; }'])
+      setlocal synmaxcol=48 syntax=stil
+      syntax sync fromstart
+      call s:Check(2, 'ScanEnable', 'Name')
+      call s:Check(4, 'IddqTestPoint', 'Name')
+      call s:Check(5, 'HL', 'Data')
+    endfor
+  endfor
+  for opener in ['PatternBurst pb { Termination' . gap, gap . 'PatternBurst pb { PatList { run { Termination']
+    for comment in ['comment */', 'comment */ pin TerminateOff;']
+      enew!
+      let tail = opener =~# 'PatList' ? '} } IddqTestPoint; } }' : '} PatList { IddqTestPoint; } }'
+      call setline(1, [opener . ' { /* hi', comment, 'ScanEnable TerminateLow;', tail])
+      setlocal synmaxcol=48 syntax=stil
+      syntax sync fromstart
+      call s:Check(2, 'comment', 'BlockComment')
+      call s:Check(3, 'ScanEnable', 'Name')
+      call s:Check(4, 'IddqTestPoint', 'Name')
+    endfor
+  endfor
+  for [head, tail] in [['Pattern p {', '} } IddqTestPoint; }'],
+        \ ['Procedures { proc {', '} } IddqTestPoint; } }'],
+        \ ['Pattern p {', '} PatList { 01; } } }']]
+    for offset in [0, 1200]
+      enew!
+      call setline(1, repeat(['//'], offset) + [head . ' V { bus {'] + repeat(['pin TerminateOff;'], 40) + [tail])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(offset+41, 'TerminateOff', 'Data')
+      if tail =~# 'Iddq'
+        call s:Check(offset+42, 'IddqTestPoint', 'Statement')
+      endif
+    endfor
+  endfor
+  let &l:synmaxcol = saved_limit
+endfor
+
 " Split declaration headers retain a brace past the column limit.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]
