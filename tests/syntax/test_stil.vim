@@ -38,11 +38,57 @@ for [suffix, lines, expected] in [
   call assert_equal(expected, &l:filetype, lines[0])
   call assert_equal(expected, &l:syntax, lines[0])
 endfor
-enew!
-setlocal filetype=text
-call setline(1, 'STIL 1.0;')
-doautocmd BufRead example.spf
-call assert_equal('text', &l:filetype)
+
+" Reloading file detection must work even with line continuation disabled.
+let saved_cpo = &cpoptions
+set cpoptions+=C
+source ftdetect/stil.vim
+call assert_true(&cpoptions =~# 'C')
+let &cpoptions = saved_cpo
+
+" Replaying detection must preserve a filetype chosen in an earlier event.
+for event in ['BufRead', 'BufNewFile']
+  for suffix in ['StIl', 'StIl.PaT', 'SpF']
+    enew!
+    setlocal filetype=text
+    call setline(1, 'STIL 1.0;')
+    execute 'doautocmd ' . event . ' example.' . suffix
+    call assert_equal('text', &l:filetype, event . ' ' . suffix)
+  endfor
+endfor
+
+" Clause 6 comments can occupy any gap in a clause 8 declaration.
+" A backtracking engine must not need one stack frame per byte.
+let saved_engine = &regexpengine
+let saved_memory = &maxmempattern
+set maxmempattern=256
+for engine in [0, 1, 2]
+  let &regexpengine = engine
+  for [lines, expected] in [
+        \ [[repeat(' ', 8183) . 'STIL 1.0;'], 'stil'],
+        \ [[repeat(' ', 8184) . 'STIL 1.0;'], ''],
+        \ [repeat(['// header'], 63) + ['STIL 2.0;'], 'stil'],
+        \ [repeat(['// header'], 64) + ['STIL 2.0;'], ''],
+        \ [['/*' . repeat('x', 8170) . '*/STIL 1.0;'], 'stil'],
+        \ [['STIL' . repeat('/**/', 2045) . '2.0;'], 'stil'],
+        \ [['STIL 1.0/*' . repeat('a*', 4075) . '/{ Design 2005; }'], 'stil'],
+        \ [['/* first', '// still a comment', '*/STIL// version', '2.0/* end */;'], 'stil'],
+        \ [['/* STIL 1.0; */ other /**/ STIL 2.0;'], ''],
+        \ [['/* open' . repeat('*', 8170) . ' STIL 1.0;'], ''],
+        \ [['STIL 1.0/* ; */'], ''],
+        \ [['// comment', 'other', '// continuation', 'STIL 1.0;'], ''],
+        \ [['STIL 2.0;'] + repeat(['V { pin=LH; }'], 64), 'stil']]
+    enew!
+    call setline(1, lines)
+    doautocmd vim_stil_highlight BufRead example.sPf
+    let context = string([engine, len(lines), lines[0][:20]])
+    call assert_equal(expected, &l:filetype, context)
+    call assert_equal(expected, &l:syntax, context)
+  endfor
+endfor
+let &regexpengine = saved_engine
+let &maxmempattern = saved_memory
+
 edit! example.stil
 call assert_equal('stil', &filetype)
 call assert_equal('stil', get(b:, 'current_syntax', ''))
