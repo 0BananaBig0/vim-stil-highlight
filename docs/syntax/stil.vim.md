@@ -89,8 +89,10 @@ it a default link and describe it in the [Vim reference](../vim-stil-highlight.t
 
 ## Check long patterns
 
-Vim can skip individual assignments while replaying complete flat rows
-off screen. `stilFlatContents` handles visible tokens. End this region
+Vim can skip individual assignments while replaying up to 32 complete
+flat vectors off screen. Keep the separate Cap limit of 16. Check data
+before and after each batch boundary, including rows split after `=`.
+`stilFlatContents` handles visible tokens. End this region
 before a closing brace on its own line. At column one `stilRoutineBrace`
 colors the brace. If a line runs past the column limit, `s:wrapLimit`
 allows the batch to continue at a newline immediately after an equals
@@ -533,6 +535,21 @@ Termination, ScanCellType and braced ScanCells share
 the closing brace check. The braced list starts at the ScanCells keyword
 so a hidden opening brace cannot leave the list in IEEE mode. Check both
 the second record and the property after the list when changing this rule.
+
+When the entire ScanCellType keyword is past the column limit,
+`s:cellPrefix` checks the preceding row for an unfinished definition.
+Skip completed definitions and require a pin field or conditional
+after any leading comments, annotations and Include statements.
+This keeps labels such as `CellIn:` and `CellOut.part:` out of the
+pin rules. The recovery check groups tokens in runs of up to 128.
+It tolerates incomplete punctuation in the type and filename. The
+visible header check uses the stricter name and filename patterns.
+
+For a wrapped quote reuse `stilInheritQuote`. A literal `/*` inside
+the name must leave control with the quoted text. After a real
+comment or annotation, resume `stilCell` at the next token, unless
+the definition has already closed. All three paths share the same
+pin syntax and closing brace rules.
 
 If a scan name or comment spans lines, the line containing a hidden
 terminator can lack an opening quote or comment marker. At nonzero
