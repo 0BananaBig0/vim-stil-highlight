@@ -7,6 +7,65 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Split statement targets against 1d8a3e6
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments and name segments | 1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Keep the next segment in the name when the qualifier or its final dot falls beyond `synmaxcol`. Check a quoted segment and comments on either side of a dot. |
+| Start and Stop | 1999 §§17.1–17.2 pp. 82–83 and 2023 §§17.2–17.3 pp. 89–91 | Restore the pattern label reference. A complete Stop statement with a semicolon leaves the next statement alone. |
+| Labels, W, WaveformTable and Goto | 1999 §§22, 22.2, 22.8 pp. 103–104, 107 and 2023 pp. 111–112, 115 | Skip a preceding label and earlier complete statements. Preserve the target name across a line break. |
+| Call and Macro | 1999 §§22.4–22.5 p. 105 and 2023 p. 113 | Restore a named target or the argument block after a hidden name. Confirm vector data and the statement after the call. |
+| ScanChain | 1999 §22.12 p. 108 and 2023 p. 116 | Restore a wrapped chain name. Check both a semicolon reference and a braced definition. |
+| Clock start and stop | 2023 §§22.13–22.14 pp. 116–117 | Restore split clock references in 2023 mode only. |
+| Tessent | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Keep IddqTestPoint as a target name and highlight it as a standalone measurement statement. Check ANN and TESSENT_PRAGMA alongside references. |
+
+The syntax tests cover limits of 0, 48 and 3,000. Additional checks
+compared sampled token starts in the two lines after a header with
+unlimited replay. They covered 2,082 layouts in 1999 mode and 2,339
+in 2023 mode, including isolated fragments and repeated controls.
+Another 35 cases per edition varied intervening comments and blank
+lines. Stress checks with `maxmempattern=256` used 50,000 spaces, a
+60,000-space comment, 10,000 dotted segments, 10,000 statements or
+10,000 comments.
+
+Recovery checks the previous line. A block comment that begins beyond
+the limit can close on either of the next two lines. Longer hidden
+comments or a name split across several invisible lines can still lose
+the target context. Names and labels are highlighted without resolving
+their definitions.
+
+In each editor the new assertions found 244 name and 16 argument
+color errors on the baseline. The revised rules passed these checks.
+The table gives Vim 9.2 medians in milliseconds from nine alternating
+pairs on CPU 4 using `vim -Nu NONE -i NONE -n -es -S /dev/stdin`
+with in-memory buffers. Other checks ran concurrently on separate
+cores. Each hidden reference used 56 spaces at a 48-column limit
+except for the 3,000-column test with 3,010 spaces.
+
+| Workload | 1d8a3e6 | Updated |
+|---|---:|---:|
+| 500 hidden ScanChain statements | 98.40 | 134.88 |
+| 500 hidden Goto statements with a qualifier | 107.36 | 144.27 |
+| 500 hidden Macro statements with arguments | 126.08 | 191.62 |
+| 500 calls with a hidden target before the argument block | 97.10 | 182.78 |
+| 40 hidden WaveformTable statements at 3,000 columns | 245.08 | 289.02 |
+| 3,000 ordinary W references | 103.32 | 109.07 |
+| 3,000 labeled Goto statements | 264.41 | 245.19 |
+| 3,000 standalone IddqTestPoint statements | 174.05 | 153.41 |
+| 20,000 vectors | 211.05 | 213.63 |
+| 20,000 wrapped vectors | 329.25 | 338.52 |
+| 3,000 waveform rows | 35.45 | 36.63 |
+| 100 jumps in 20,000 vectors | 34.53 | 34.21 |
+
+The combined run, including 40 scans and jumps in scan and pin lists,
+took 2.48 and 2.68 seconds with median peak memory of 17,364 and
+16,612 KiB. Recovering hidden names and arguments costs extra work.
+In a separate nine-pair comparison with the corrected matcher, checking
+the previous line break before scanning the header reduced the median
+for standalone IddqTestPoint from 230.45 to 172.11 ms and for labeled
+Goto from 335.50 to 304.24 ms. The combined median changed from 3.39
+to 3.37 seconds. The measurements show no clear overall speedup.
+
 ## Termination overrides against 1d9b3b4
 
 | Rule | Evidence (printed pages) | Result |
