@@ -7,6 +7,75 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Inheritance and scan references against 9e2aba6
+
+| Rule | Evidence | Result |
+|---|---|---|
+| Timing table inheritance | 1999 §18.1 pp. 84–85 and 2023 §18.2 pp. 92–93 | Preserve the table name after an optional timing domain, dot or comment. Recover a wrapped quoted name and stop at its closing quote. |
+| Scan endpoints | 1999 §20.1 pp. 98–99 and 2023 §20.2 pp. 106–107 | Keep `ScanIn` and `ScanOut` operands as names after a long prefix. Keep a following measurement separate. |
+| Scan clock and cell lists | Same scan clauses | Restore the unfinished list after a multiline comment even when earlier statements or comments cross the column limit. Stop at the semicolon. |
+| Comment markers in names | 1999 §§6.5–6.8 pp. 58–59 and 2023 §§6.6–6.9 pp. 65–66 | Treat `/*` within a quoted operand as text. Preserve a subsequent statement and vector. |
+| Scan inheritance | Existing [Design 2005 fixture](#design-2005-extensions) for §14.1 | Apply the same name handling to `InheritScanStructures` in both modes. |
+| Braced ScanCells | [Tessent compatibility fixtures](#tool-forms) and STARC SSTAG 6.20 PDF pp. 141–146 | Allow a comment before the opening brace or between records. Keep the second record in the list, including after `ANN`. These combinations exercise highlighting. Vendor acceptance remains unverified. |
+
+The focused test produced 432 failed assertions per editor on the
+baseline. Both editions passed after the fix at limits 0, 48 and
+3,000. A missed closing quote can cause several failures. Separate
+comparisons of 336 timing and scan layouts per edition and editor
+matched unlimited highlighting at the sampled positions with a
+48-column limit. A 256 KiB regex budget covered 50,000 spaces,
+10,000 adjacent comments, 10,000 names or 4,000 typed cell records.
+
+I ran nine alternating pairs in Vim 9.2 on CPU 4 with the editor
+suites idle. The table gives median replay times in milliseconds.
+The inheritance rows placed 56 spaces before `InheritWaveformTable lib.`
+at a 48-column limit. The clock cases followed 15 adjacent comments.
+The braced cell cases followed six scan fields. Both lists contained
+a wrapped comment. The ordinary chains used three lines with a length,
+input, output and master clock. I checked the target role on each
+revision and the data in a following vector. The remaining workloads
+reuse the [multiline reference comparison](#multiline-references-against-76848de).
+
+| Workload | 9e2aba6 | Updated |
+|---|---:|---:|
+| 400 inherited tables | 109.71 | 110.15 |
+| 400 master clock lists | 115.25 | 218.96 |
+| 400 braced cell lists | 60.28 | 191.21 |
+| 1,000 ordinary scan chains | 190.38 | 200.12 |
+| 400 comments after a qualifier | 119.06 | 119.27 |
+| 400 wrapped quoted names | 91.23 | 96.04 |
+| 400 split Selector references | 87.07 | 86.40 |
+| 400 split Category references | 92.04 | 86.72 |
+| 400 split Procedures references | 90.72 | 91.15 |
+| 400 split SignalGroups references | 106.13 | 94.95 |
+| 400 split MacroDefs references in entries | 144.51 | 151.65 |
+| 40 long Selector references | 195.88 | 198.20 |
+| 20 dense reference lines | 79.68 | 84.80 |
+| 1,500 short PatternExec blocks | 124.01 | 133.13 |
+| 1,500 Procedures blocks | 135.98 | 130.57 |
+| 40 scan calls | 32.54 | 30.78 |
+| 20,000 vectors | 131.97 | 134.76 |
+| 20,000 wrapped vectors | 209.94 | 209.90 |
+| 3,000 waveform rows | 22.58 | 22.97 |
+| 100 vector jumps | 20.94 | 23.47 |
+| 100 typed cell jumps | 33.44 | 30.73 |
+| 100 quoted pin jumps | 39.97 | 41.72 |
+| 100 indexed cell jumps | 54.17 | 55.44 |
+
+The 23 workloads took a median of 2.65 seconds on the baseline
+and 2.93 seconds after the fix, including editor startup (10.6%
+longer). Peak RSS medians were 17,240 and 17,028 KiB. The largest
+cost came from restoring lists that the baseline stopped tracking.
+For example, 400 braced lists took 191 ms versus 60 ms. Revisit
+the repeated comment checks if these layouts dominate real files.
+
+The matcher checks the previous newline and looks for `Scan`
+before parsing a long prefix. A separate five-pair trial on the same
+workloads compared the fix with and without this literal check.
+The respective median wall times were 2.73 and 3.42 seconds. This
+heuristic only skips impossible candidates. It adds no file access
+and leaves the 1,024-line synchronization window unchanged.
+
 ## Multiline references against 76848de
 
 | Rule | Evidence (printed pages) | Result |

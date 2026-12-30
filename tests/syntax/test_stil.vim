@@ -1341,6 +1341,66 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Clause 18 table inheritance, Design 2005 scan inheritance and clause 20 lists.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    let gap = repeat(' ', limit + 8)
+    for word in ['InheritWaveformTable', 'InheritScanStructures', 'ScanIn', 'ScanOut',
+          \ 'ScanMasterClock', 'ScanSlaveClock', 'ScanCells']
+      enew!
+      let &l:synmaxcol = limit
+      setlocal syntax=stil
+      syntax sync fromstart
+      let lines = []
+      let checks = []
+      for prefix in [gap, 'ANN {* TESSENT_PRAGMA procedure *} ' . gap,
+            \ repeat('/*a*/', limit / 5 + 3)]
+        let head = prefix . word . ' lib.'
+        call extend(lines, [head, 'IddqTestPoint;', 'IddqTestPoint; V { x=LH; }'])
+        call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Name'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+        call extend(lines, [head . ' /* open', 'IddqTestPoint;', '', 'end */ IddqTestPoint;',
+              \ 'IddqTestPoint; V { x=LH; }'])
+        call extend(checks, [[len(lines)-3, 'IddqTestPoint', 'BlockComment'],
+              \ [len(lines)-1, 'IddqTestPoint', 'Name'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+        if word =~# 'Clock$\|Cells$'
+          call extend(lines, [prefix . word . ' clock_a clock_b /* list', 'TODO', '*/',
+                \ 'clock_c IddqTestPoint;', 'IddqTestPoint; V { x=LH; }'])
+          call extend(checks, [[len(lines)-3, 'TODO', 'Todo'],
+                \ [len(lines)-1, 'IddqTestPoint', 'Name'],
+                \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+        endif
+      endfor
+      if word ==# 'ScanCells'
+        let prefix = repeat('ScanLength 1; ', limit / 14 + 2)
+        for tail in [' /* open', ' /* annotated', ' { /* open', ' { "one" CT1; /* open']
+          let brace = tail =~# '{' ? '' : tail =~# 'annotated' ? 'ANN {* note *} {' : '{'
+          call extend(lines, [prefix . word . tail, 'TODO', '', 'end */ ' . brace,
+                \ '"two" IddqTestPoint;', '"three" IddqTestPoint;', '} ScanOut IddqTestPoint;',
+                \ 'IddqTestPoint; V { x=LH; }'])
+          call extend(checks, [[len(lines)-6, 'TODO', 'Todo'],
+                \ [len(lines)-3, 'IddqTestPoint', 'Name'], [len(lines)-2, 'IddqTestPoint', 'Name'],
+                \ [len(lines)-1, 'ScanOut', 'Property'], [len(lines)-1, 'IddqTestPoint', 'Name'],
+                \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+        endfor
+      endif
+      for opening in [gap . word . ' "first', gap . word . ' "first /*', word . gap . '"first /*']
+        call extend(lines, [opening, 'IddqTestPoint;', '',
+              \ 'last".Fixed;', 'IddqTestPoint; V { x=LH; }'])
+        call extend(checks, [[len(lines)-3, 'IddqTestPoint', 'String'],
+              \ [len(lines)-1, 'last', 'String'], [len(lines)-1, 'Fixed', 'Name'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
+      endfor
+      call setline(1, lines)
+      for check in checks
+        call call(function('s:Check'), check)
+      endfor
+    endfor
+  endfor
+endfor
+let &l:synmaxcol = saved_limit
+
 " Multiline reference gaps must preserve both quoted text and the next name.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

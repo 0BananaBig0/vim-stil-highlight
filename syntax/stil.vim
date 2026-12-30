@@ -547,7 +547,7 @@ if &l:synmaxcol
   " A long statement can hide the next scan keyword and its first
   " operands. Skip complete names, annotations and comments on that line.
   let s:chunk = '\%([^"{/S]*\)\@>'
-  let s:fieldStart = '\%(\%>' . &l:synmaxcol . 'c\<Scan\%(Cells\|MasterClock\|SlaveClock\)\>'
+  let s:fieldStart = '\%(\<Scan\%(Cells\|MasterClock\|SlaveClock\)\>'
         \ . '\|\<Scan\%(In\|Out\)\>' . s:padding . '\%>' . &l:synmaxcol . 'c\)'
   let s:operands = '\%(In\|Out\|Cells\|MasterClock\|SlaveClock\)\>' . s:RepeatBatches(s:items)
   let s:records = s:RepeatBatches('\%(' . s:items . '\|' . s:inlineNote . '\);\=')
@@ -555,28 +555,39 @@ if &l:synmaxcol
   let s:part = '\%(' . s:protected . '\|/[*/]\@!\|' . s:fieldStart . '\@!S'
         \ . '\|ScanCells\>' . s:between . '{\*\@!' . s:records . '}'
         \ . '\|Scan' . s:operands . ';\)'
-  let s:lead = ' start=~\%#=1^\%(^\%(\%(.*\)\@>\%>' . &l:synmaxcol . 'c\)\@=' . s:chunk
-        \ . s:RepeatBatches(s:part . s:chunk) . '\<Scan'
+  " Check just the previous newline before reading the statement prefix.
+  let s:longRow = '\%(\%(\%>' . &l:synmaxcol . 'c\n\)\@1<=\)\@='
+  let s:prefix = '\%(^' . s:chunk . s:RepeatBatches(s:part . s:chunk)
+  " Avoid parsing the prefix of unrelated long lines. Scan must appear
+  " on the preceding line before any of these lists can resume.
+  let s:prefix = '\%(\%(Scan.*\n\)\@<=\)\@=' . s:prefix
+  let s:lead = ' start=~\%#=1^' . s:longRow . s:prefix . '\<Scan'
+  let s:scanPrefix = s:prefix . '\%>' . &l:synmaxcol . 'c\<Scan'
+  let s:scanQuote = s:prefix . '\<Scan'
+  unlet s:prefix
   " Consume one character so a hidden semicolon from the preceding
   " statement cannot also end this region at column one.
   let s:tail = '\%(//.*\|"[^"]*\)\=\n\)\@<=\_[^;}]~'
   let s:scanStart = s:lead . s:operands . s:tail
   let s:cells = 'Cells\>' . s:between
   let s:braced = s:cells . '{\*\@!' . s:records
+  " A hidden comment can separate ordinary names, precede a braced
+  " Tessent list, or begin inside one. Remember which terminator to use.
+  let s:scanQuote .= '\%(' . s:braced . '\|' . s:operands . '\)'
+  let s:commentTargets = [[s:scanPrefix . s:operands, 'stilScanResume,stilScanBrace'],
+        \ [s:scanPrefix . s:braced, 'stilRecordResume']]
+  unlet s:scanPrefix
   let s:recordStart = s:lead . '\%(' . s:braced . '\|' . s:cells
         \ . '\%(\%(\%(//.*\)\=\n' . s:between . '\)\{1,16}{\*\@!\)\@=\)' . s:tail
-  " Start in whitespace at the column limit when Vim can still see a
-  " literal comment or annotation opener but skips the scan keyword.
+  " A split annotation can still start in the visible gap before Scan.
+  " Limit the search for the opening brace after it to 16 lines.
   let s:hidden = ' start=~\%#=1\s\%' . (&l:synmaxcol + 1) . 'c\s*Scan'
   let s:commentLine = '\%(.*\*/\)\@!'
   let s:noteLine = '\%(.*\*}\)\@!'
-  let s:openNote = '\%(/\*' . s:commentLine . '\|{\*' . s:noteLine . '\)'
+  let s:openNote = '{\*' . s:noteLine
   let s:scanStart .= s:hidden . s:operands . '\ze' . s:openNote . '~'
-  " Only look ahead when a split note precedes the possible opening brace.
-  " Stop at its first terminator or after 16 lines.
   let s:recordStart .= s:hidden . '\%(' . s:braced . '\ze' . s:openNote . '\|' . s:cells
-        \ . '\ze\%(/\*\%(' . s:commentLine . '.*\n\)\{1,16}.\{-}\*/'
-        \ . '\|A\%(nn\|NN\)\s*{\*\%(' . s:noteLine . '.*\n\)\{1,16}.\{-}\*}\)\@>'
+        \ . '\ze\%(A\%(nn\|NN\)\s*{\*\%(' . s:noteLine . '.*\n\)\{1,16}.\{-}\*}\)\@>'
         \ . s:between . '\%(\%(//.*\)\=\n' . s:between . '\)\{0,16}{\*\@!\)~'
   " A wrapped comment can outlive the preceding-line check. Start
   " in the visible gap and let the comment region span the rest.
@@ -1338,7 +1349,6 @@ if &l:synmaxcol
   " to avoid searching ahead from every line in a run of empty lines.
   " Check the previous line break before scanning a possibly long prefix.
   " Include may straddle the limit and a comment closer can be short.
-  let s:longRow = '\%(\%(' . s:hidden . '\n\)\@1<=\)\@='
   function! s:Resume(prefix, guard = s:longRow) abort
     return ' start=~\%#=1^' . a:guard . '\%(' . a:prefix . '\)\@='
           \ . '\%(\n\{1,1024}.\|[^={};]\)\=~rs=s'
@@ -1440,6 +1450,7 @@ if &l:synmaxcol
   syntax cluster stilCallTarget add=stilVector,stilFlatVector
   let s:verbs = 'W\|WaveformTable\|ScanChain\|Goto\|Start\|Stop'
         \ . '\|Category\|Selector\|Spec\|Timing\|Pattern\%(Exec\|Burst\)\=\|ScanStructures\|SignalGroups\|Procedures\|MacroDefs'
+        \ . '\|Inherit\%(WaveformTable\|ScanStructures\)\|Scan\%(In\|Out\)'
   if get(g:, 'stil_version', 2023) !=# '1999'
     let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
   endif
@@ -1760,12 +1771,17 @@ if &l:synmaxcol
   " After that first line, protect pasted examples until the real closer.
   syntax region stilCommentTail contained transparent start=+^\%(\*/\)\@!\_.+ end=+\*/+me=s-1 contains=stilTodo,@Spell
   let s:refStart = '\%(^' . s:refHead . '\%(' . s:verbs . '\|Call\|Macro\)' . s:refTail
-  " The opener can itself be text in a quoted name missed by Vim.
+  " A hidden quote can also turn a literal comment marker into name text.
+  let s:ends = ''
+  for s:prefix in [s:refStart] + map(copy(s:commentTargets), 'v:val[0]')
+    let s:ends .= ' end=~\%#=1^' . s:hasComment . s:prefix . s:refComment . '~'
+  endfor
+  for s:prefix in [s:refStart, s:scanQuote]
+    let s:ends .= ' end=~\%#=1^' . s:hasQuote . s:prefix . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=~'
+  endfor
   execute 'syntax region stilBlockComment matchgroup=stilBlockComment start=+/\*+ end=+\*/+'
-        \ . ' end=~\%#=1^' . s:hasComment . s:refStart . s:refComment . '~'
-        \ . ' end=~\%#=1^' . s:hasQuote . s:refStart . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=~'
-        \ . ' contains=stilTodo,@Spell,stilCommentTail'
-  unlet s:refStart
+        \ . s:ends . ' contains=stilTodo,@Spell,stilCommentTail'
+  unlet s:refStart s:prefix s:ends s:scanQuote
 else
   syntax region stilBlockComment start=+/\*+ end=+\*/+ contains=stilTodo,@Spell
 endif
@@ -1939,6 +1955,10 @@ if &l:synmaxcol
     execute 'syntax match stilString ~\%#=1^' . s:hasQuote . '\%(' . s:prefix
           \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=\)\@=\_[^"]\{0,1023}'
           \ . '\%(\%>' . &l:synmaxcol . 'c"\s*\.\s*\n\|"\)~' . s:next
+    call add(s:commentTargets, [s:prefix, s:pending])
+  endfor
+  for [s:prefix, s:pending] in s:commentTargets
+    let s:next = ' nextgroup=' . s:pending . ' skipwhite skipnl skipempty'
     " Carry the pending group to the first closer, however many rows away.
     " A closer in column one overlaps the region start and needs a match.
     let s:open = s:hasComment . s:prefix . s:refComment
@@ -1946,7 +1966,7 @@ if &l:synmaxcol
           \ . '\%(\*/\)\@!\_.~ end=+\*/+ contains=stilTodo,@Spell' . s:next
     execute 'syntax match stilBlockComment ~\%#=1^\%(\*/\)\@=' . s:open . '\*/~' . s:next
   endfor
-  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
+  unlet s:commentTargets s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
   unlet s:next s:match s:prefix s:open s:hasComment s:hasQuote
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
@@ -2067,6 +2087,18 @@ execute 'syntax region stilCellList transparent' . s:recordStart . ' matchgroup=
       \ . s:gap . s:notes . '{\*\@!~ matchgroup=NONE end=/}/'
       \ . ' end=~^\ze\s*\%(\*/\|\h\w*\s*{\*\@!\)~'
       \ . s:recordEnd . ' contains=stilScanRecordRows,stilInheritQuote,@stilNames'
+if &l:synmaxcol
+  " After a hidden comment, let a brace (possibly after ANN) take
+  " priority over an ordinary list. A braced list ends only at }.
+  execute 'syntax region stilScanResume contained transparent start=/[^;{}[:space:]]/rs=s end=/[;}]/ end=/\ze\<Pseudo\>/'
+        \ . s:scanEnd . ' contains=stilScanNameRows,stilInheritQuote,stilOperator,@stilNames'
+  syntax cluster stilStatementBodies add=stilScanBrace,stilRecordResume
+  for [s:group, s:start] in [['stilScanBrace', s:notes . '{\*\@!'], ['stilRecordResume', '[^}]']]
+    execute 'syntax region ' . s:group . ' contained transparent start=~\%#=1' . s:start . '~rs=s end=/}/'
+          \ . s:recordEnd . ' contains=stilScanRecordRows,stilInheritQuote,stilOperator,@stilNames'
+  endfor
+  unlet s:group s:start
+endif
 unlet s:notes s:scanStart s:recordStart s:scanEnd s:recordEnd
 
 " Replay the whole opening line. Require an assignment or a nested block
