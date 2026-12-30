@@ -1863,19 +1863,29 @@ if &l:synmaxcol
   " Clause 6 includes both quotes in the 1024 character limit.
   let s:field = '\%(Title\|Source\)'
   let s:metaTail = '\_[^"]\{0,1022}"\%(' . s:boundedGap . '[.;]\)\@='
-  execute 'syntax match stilString ~\%#=1\%' . &l:synmaxcol . 'c\s\+\%(\%(Header\s*{\s*\)\='
-        \ . s:field . '\s*\)\=\zs"' . s:metaTail . '~'
+  " Require a pending field or dot. A hidden closing quote followed by
+  " Source "../tool" can otherwise look like a new segment ending in a dot.
+  let s:pending = '\%(\%(\<' . s:field . '\>\|\.\)\_s*\)\@<='
+  let s:byGap = '~\%#=1\%' . &l:synmaxcol . 'c\%(\s\+\)\@>\zs'
+        \ . '\%(\%(Header\s*{\s*\)\=' . s:field . '\>\|' . s:pending . '\|\%(\*/\s*\)\@<=\)'
+        \ . s:padding . '"' . s:metaTail . '~'
+  let s:leadComment = s:comment . s:padding . '\%(\.' . s:padding . '\)\=\%>' . &l:synmaxcol . 'c'
+  let s:byComment = '~\%#=1\%(/\*\)\@=\%(' . s:pending . '\|\%("\_s*\)\@<=\)\@='
+        \ . s:leadComment . '"' . s:metaTail . '~'
+  unlet s:pending
   " Otherwise check for the field before parsing earlier statements.
   " Date has no embedded newline in either edition.
+  let s:pieces = s:RepeatBatches('\%(' . s:comment . '\|"[^"]*"\s*\|\.\s*\)')
   let s:head = '\%(\%(\<' . s:field . '\>.*\n\)\@<=\)\@=\%(^' . s:refHead
-        \ . s:field . '\>' . s:padding . s:RepeatBatches('"[^"]*"\s*\.\s*')
+        \ . s:field . '\>\s*' . s:pieces
   let s:quote = '\%>' . &l:synmaxcol . 'c"[^"]*'
   " The field and hidden quote can share a row. On separate rows,
   " distinguish a pending segment from an already open string.
   let s:segments = [s:head . s:quote . '\n\)\@<=',
-        \ '\%(^' . s:head . '\%("[^"]*"\s*\)\=\n\)\@<=\s*\%(\.\s*\)\=' . s:quote . '\n\)\@<=',
-        \ '\%(^' . s:head . '"[^"]*\n\)\@<=[^"]*\%("\s*\.\s*' . s:quote . '\)\=\n\)\@<=']
-  unlet s:field s:head s:quote
+        \ '\%(^' . s:head . '\%(//.*\)\=\n\)\@<=\s*' . s:pieces . s:quote . '\n\)\@<=',
+        \ '\%(^' . s:head . '/\*\%(.*\*/\)\@!.*\n\)\@<=\%(.\{-}\*/\s*\)\@>' . s:pieces . s:quote . '\n\)\@<=',
+        \ '\%(^' . s:head . '"[^"]*\n\)\@<=[^"]*\%("\s*' . s:pieces . s:quote . '\)\=\n\)\@<=']
+  unlet s:field s:head s:quote s:pieces
   " A hidden quote can also turn a literal comment marker into name text.
   let s:metaEnds = ''
   let s:metadata = []
@@ -1909,6 +1919,17 @@ endif
 " Adjacent block comments create false // candidates at each boundary.
 " Commit the first terminator of each comment and cap the regex stack.
 syntax match stilBlockComment +\%#=1\%(\%(/\*.\{-}\*/\)\@>\)\{2,128}+ contains=stilTodo,@Spell
+
+if &l:synmaxcol
+  " Win ties with standalone comments. Only the leading gap can contain
+  " real comments. A literal /* on a continuation line is string text.
+  execute 'syntax match stilString ' . s:byGap
+  unlet s:byGap
+  execute 'syntax match stilHeaderGap contained keepend ~\%#=1' . s:leadComment
+        \ . '\ze"~ contains=stilBlockComment,stilDelimiter'
+  execute 'syntax match stilString keepend ' . s:byComment . ' contains=stilHeaderGap'
+  unlet s:byComment s:leadComment
+endif
 
 " A comment in column one can be the first token after a raw-event flag.
 if &l:synmaxcol

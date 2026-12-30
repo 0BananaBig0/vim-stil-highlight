@@ -3847,6 +3847,10 @@ for g:stil_version in [1999, 2023]
           \ ['Header { Title /*' . gap . '*/ "a', 'last";'],
           \ ['Header { Source ' . gap . '"sample', 'V { pin=LH; } last";'],
           \ ['Header { Title ' . gap . '"first', 'Title last" /* note */ ;'],
+          \ ['Header { Title "first" . ' . gap . '/* c */ "hi', 'last";'],
+          \ ['Header { Source "first" /*' . gap . '*/ . "hi', 'V { pin=LH; } last";'],
+          \ ['Header { Title "first" . /*' . gap . '*/ "hi', '/* last";'],
+          \ ['Header { Source ' . gap . '/* c */ "hi', 'Title last";'],
           \ ['Header { Title "short"; Source ' . gap . '"ANN {* text *}', 'last";']]
       for visit in [0, 1]
         enew!
@@ -3871,6 +3875,15 @@ for g:stil_version in [1999, 2023]
     call s:Example(['Header { Title "first" .', gap . '"next', 'last";',
           \ 'Source "start', 'end" . ' . gap . '"next', 'last"; }', 'Stop;'],
           \ [[2, 'last', 'String'], [3, 'Source', 'Property'], [5, 'last', 'String'], [6, 'Stop', 'Statement']])
+    call s:Example(['Header { Title "first" . /* gap', gap . '*/ "hi', 'last"; }', 'Stop;'],
+          \ [[0, 'gap', 'BlockComment'], [2, 'last', 'String'], [3, 'Stop', 'Statement']])
+    call s:Example(['Header { Title "a" /* before */ . /*' . gap . '*/ "hi', 'last"; }', 'Stop;'],
+          \ [[0, 'before', 'BlockComment'], [0, '.', 'Delimiter'], [1, 'last', 'String'], [2, 'Stop', 'Statement']])
+    for comment in [gap . '/* c */ ', '/*' . gap . '*/ ']
+      call s:Example(['Header { Title ' . comment . '"/* hi";',
+            \ 'Source "generated"; History { Ann {* rev *} } }', 'Stop;'],
+            \ [[1, 'Source', 'Property'], [1, 'History', 'Block'], [2, 'Stop', 'Statement']])
+    endfor
     for literal in ['/* text', 'ANN {* text']
       call s:Example(['Header { Title ' . gap . '"' . literal . '";',
             \ 'History { Ann {* rev *} } }', 'Stop;'],
@@ -3881,6 +3894,18 @@ for g:stil_version in [1999, 2023]
             \ [[2, 'Header', 'Block'], [2, 'real', 'String'], [3, 'Stop', 'Statement']])
     endfor
     if limit == 48
+      for path in ['../tool', ';tool']
+        enew!
+        setlocal synmaxcol=48 syntax=stil
+        syntax sync fromstart
+        call setline(1, ['Header { Title "first', gap . '";',
+              \ 'Source "' . path . '"; History { Ann {* rev *} } }', 'Stop;'])
+        call synID(2, 49, 1)
+        call s:Check(3, 'Source', 'Property')
+        call s:Check(3, 'History', 'Block')
+        call s:Check(3, 'rev', 'Annotation')
+        call s:Check(4, 'Stop', 'Statement')
+      endfor
       for literal in ["don't", '/* literal', 'ANN {* TESSENT_PRAGMA variable']
         enew!
         setlocal synmaxcol=48 syntax=stil

@@ -13,15 +13,21 @@ At a nonzero column limit Vim can skip the opening double quote
 of a Header value. The next quote can then hide later fields, History
 annotations and pattern data. A literal comment opener in a string
 can also start a real comment. The [regression cases](../tests/syntax/test_stil.vim)
-produced 504 failed assertions in each editor on 3fe4d80.
+produced 812 failed assertions in each editor on 3fe4d80.
 
 | Rule | Evidence (printed pages) | Check |
 |---|---|---|
 | Character strings | IEEE 1450-1999 §6.7 p. 58 and 2023 §6.8 p. 65 | Treat a quoted segment as a unit. Allow up to 1,024 characters including both quotes. Keep the separating dot outside the string. |
 | Header fields | 1999 §§9.1–9.2 p. 71 and 2023 §§9.2–9.3 pp. 77–78 | Resume Title and Source across a line break. Preserve a single quoted Date and the next field. Neither edition permits an embedded newline or NUL in Date. |
-| Literal punctuation | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Protect comment and annotation markers in the value. Leave an example in a real block comment inside the comment. |
+| Literal punctuation | 1999 §6.5 p. 58 and 2023 §6.6 p. 65 | Treat comments between segments as whitespace. Keep comment and annotation markers inside a quoted value literal. |
 | History | 1999 §§9, 13 pp. 71, 74 and 2023 §§9, 13 pp. 77–78, 81 | Restore the block and the annotation text after the closing quote. |
 | Tessent compatibility | [Tool examples](#tool-forms) | Check the following uppercase ANN, pragma kind, IddqTestPoint and vector payload in both modes. |
+
+Independent review caught two cases in the first fix. Comments can
+appear on either side of a concatenation dot, even across a line break.
+A closing quote beyond the limit can also precede `Source "../tool"`.
+The next opening quote in this example belongs to Source. The expanded
+tests produced 344 failed assertions in Vim on d098ec5.
 
 The checks cover direct jumps and visiting the long line before reading
 the next token. Stress probes with `maxmempattern=256` included 50,000
@@ -43,29 +49,29 @@ Median milliseconds from nine alternating pairs using
 
 | Input | 3fe4d80 | Updated |
 |---|---:|---:|
-| 20,000 vectors | 230.38 | 230.86 |
-| 20,000 wrapped vectors | 384.98 | 407.19 |
-| 3,000 waveform rows | 43.40 | 46.86 |
-| 100 jumps into 20,000 vectors | 44.04 | 45.36 |
-| 40 scan calls with 96 data rows each | 62.42 | 63.79 |
-| 500 one-line headers | 129.36 | 136.75 |
-| 200 wrapped Title values | 55.15 | 54.69 |
-| 200 wrapped Source values with literal /* | 5.23 | 63.56 |
-| 40 Title values after 3,010 spaces | 276.77 | 201.86 |
-| 200 Title values split after a dot | 50.29 | 70.15 |
-| 200 Title examples in line comments | 58.06 | 61.24 |
+| 20,000 vectors | 227.97 | 228.56 |
+| 20,000 wrapped vectors | 391.43 | 371.43 |
+| 3,000 waveform rows | 43.94 | 42.67 |
+| 100 jumps into 20,000 vectors | 39.70 | 44.68 |
+| 40 scan calls with 96 data rows each | 58.85 | 61.02 |
+| 500 one-line headers | 124.90 | 129.58 |
+| 200 wrapped Title values | 51.86 | 59.81 |
+| 200 wrapped Source values with literal /* | 4.92 | 63.30 |
+| 40 Title values after 3,010 spaces | 264.90 | 236.41 |
+| 200 Title values split after a dot | 52.62 | 72.98 |
+| 200 Title examples in line comments | 57.88 | 58.19 |
 
-Median wall time across all workloads was 1.97 s before and 2.09 s
-after. Median peak memory was 17152 and 16884 KiB respectively.
+Median wall time across all workloads was 2 s before and 2.03 s
+after. Median peak memory was 17132 and 16808 KiB respectively.
 Other tests shared the host. Small differences can be scheduling noise.
 The matcher adds no file reads or subprocesses.
 
-The long-gap check starts at one column. A trial that retried
-the prefix at word boundaries added work to unrelated lines. The
-retained approach greedily consumes the gap and batches complete
-segments. The 40 wide Title cases took about 75 ms less. Correctly
-restoring 200 Source strings with literal comment openers cost about
-58 ms extra. Recheck these workloads before extending the lookback.
+Starting at one column avoids retrying the prefix at every word
+boundary. The matcher consumes whitespace greedily and commits
+complete tokens in batches. The 40 wide Title cases took about 28 ms
+less. Restoring 200 Source strings with literal comment openers cost
+about 58 ms extra and 200 split values took about 20 ms longer.
+The baseline skipped later statements in these cases.
 
 ## Wrapped expressions against 4968184
 
