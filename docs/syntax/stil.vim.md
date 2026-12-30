@@ -135,6 +135,8 @@ one outside the resumed header. An immediate Selector brace starts
 
 A hidden opening quote can leave a semicolon inside a name. Require
 a closing quote on the next line before recovering the string.
+If the keyword was also hidden, restore the appropriate header after
+the quote. A visible keyword already started that header.
 Use the existing string membership in each header. Adding a second
 `containedin` registration here also slows ordinary vector replay.
 

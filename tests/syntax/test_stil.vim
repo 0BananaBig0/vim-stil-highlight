@@ -1403,6 +1403,20 @@ for g:stil_version in [1999, 2023]
     call extend(lines, [gap . 'Selector mode', '{ ScanEnable Typ; } IddqTestPoint;'])
     call extend(checks, [[len(lines), 'ScanEnable', 'Name'], [len(lines), 'Typ', 'Property'],
           \ [len(lines), 'IddqTestPoint', 'Statement']])
+    for word in ['Selector', 'Spec', 'Procedures', 'MacroDefs', 'SignalGroups', 'PatternExec', 'Pattern']
+      for head in [gap . word . ' "first', word . gap . '"first']
+        let body = word ==# 'Selector' ? 'ScanEnable Typ;' : ''
+        call extend(lines, [head, 'last" {', body, '} IddqTestPoint; V { pin=HL; }'])
+        call extend(checks, [[len(lines)-2, 'last', 'String'],
+              \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+        if word ==# 'Selector'
+          call add(checks, [len(lines)-1, 'Typ', 'Property'])
+        endif
+        if word !~# '^Pattern'
+          call add(checks, [len(lines)-2, '{', 'Delimiter'])
+        endif
+      endfor
+    endfor
     call setline(1, lines)
     for check in checks
       call call(function('s:Check'), check)

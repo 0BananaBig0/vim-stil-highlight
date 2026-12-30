@@ -1435,7 +1435,7 @@ if &l:synmaxcol
   " After a complete hidden target only the argument block may remain.
   syntax cluster stilCallTarget add=stilVector,stilFlatVector
   let s:verbs = 'W\|WaveformTable\|ScanChain\|Goto\|Start\|Stop'
-        \ . '\|Category\|Selector\|Timing\|PatternBurst\|ScanStructures\|SignalGroups\|Procedures\|MacroDefs'
+        \ . '\|Category\|Selector\|Spec\|Timing\|Pattern\%(Exec\|Burst\)\=\|ScanStructures\|SignalGroups\|Procedures\|MacroDefs'
   if get(g:, 'stil_version', 2023) !=# '1999'
     let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
   endif
@@ -1909,11 +1909,12 @@ if &l:synmaxcol
     execute s:match . '^' . s:longRow . s:guard . '\%(^' . s:ref . '\%(//.*\)\=\n\)\@<=~' . s:next
     " A hidden opening quote can leave an apparent statement or a
     " semicolon on the next line. Resume after its closing quote.
-    if empty(s:guard)
-      execute 'syntax match stilString'
-            \ . ' ~\%#=1^' . s:longRow . '\%([^"]*"\)\@=\%(^' . s:ref
-            \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=[^"]*"~' . s:next
-    endif
+    " Only restore the enclosing domain if the keyword was hidden too.
+    " A visible header already owns the closing brace or semicolon.
+    let s:keyword = empty(s:guard) ? '' : '\%>' . &l:synmaxcol . 'c'
+    execute 'syntax match stilString ~\%#=1^' . s:longRow . '\%([^"]*"\)\@=\%(^'
+          \ . s:refHead . s:keyword . '\%(' . s:verb . '\)' . s:refTail
+          \ . '\%>' . &l:synmaxcol . 'c"[^"]*\n\)\@<=[^"]*"~' . s:next
     " A hidden comment may close beside the operand or end its own row.
     let s:prior = s:refComment . s:ref . '/\*\%(.*\*/\)\@!.*\n\)\@<='
     for s:depth in range(2)
@@ -1923,7 +1924,7 @@ if &l:synmaxcol
       let s:prior = '\%(^\%(.*\*/\)\@!' . s:prior . '.*\n\)\@<='
     endfor
   endfor
-  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard
+  unlet s:firstClose s:refComment s:ref s:refHead s:refTail s:verbs s:verb s:pending s:guard s:keyword
   unlet s:next s:match s:prior s:closed s:depth
   execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
   execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
