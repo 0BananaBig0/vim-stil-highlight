@@ -30,7 +30,7 @@ syntax keyword stilProperty DefaultState nextgroup=@stilEvent skipwhite skipnl s
 " instead supply a list of signal expressions and their overrides.
 syntax keyword stilProperty Termination nextgroup=@stilTermination skipwhite skipnl skipempty
 syntax keyword stilConstant TerminateHigh TerminateLow TerminateOff TerminateUnknown
-      \ containedin=stilTermination,stilTerminationFields
+      \ containedin=stilTermination,stilTermResume,stilTerminationFields
 syntax keyword stilConstant MSB LSB
 syntax keyword stilConstant Infinite containedin=stilReference
 syntax keyword stilStatement Shift BreakPoint IDDQTestPoint
@@ -40,7 +40,7 @@ syntax cluster stilStatementBodies contains=stilExtensions,@stilVectorBodies,sti
       \stilEvents,stilSubwaveEvents,stilSubwaves,stilCell,stilTimedBlock,stilTimedWrap,stilCellList,stilRoutineList,stilClockBody,
       \stilFreeRunning,stilClockProcedure,stilChainList,stilVariableList,stilIntegerFields,
       \stilSignalFields,@stilSpecContexts,stilClockList,stilClockFields,stilEnvironmentBody,stilNameMapBody,
-      \stilFileFields,stilReportBody,stilRecords,stilTermination
+      \stilFileFields,stilReportBody,stilRecords,stilTermination,stilTermResume,stilPatResume,stilTermList
 syntax cluster stilCharacterBodies contains=stilMultiData,stilMultiResume,stilMapping,stilMapTable,stilWaveInherit,stilCharInherit
 syntax keyword stilRepeat Loop MatchLoop nextgroup=@stilCount skipwhite skipnl skipempty
 
@@ -244,6 +244,8 @@ if &l:synmaxcol
         \ . s:patEntry . s:patBody . '}' . s:padding . s:patClose
   let s:entryEnd = s:prior . '\%(\%(' . s:patOpen . '\|\%(Ann\|ANN\)\>\)' . s:patEntry . '\|' . s:override
         \ . '\|Ann\>\|ANN\>\%(' . s:padding . '{\*\)\@=\)' . s:patBody . s:patClose
+  " A hidden second brace closes the entry after its Termination list.
+  let s:entryEnd .= s:prior . '}' . s:padding . s:patClose
   unlet s:prior s:patOpen s:patEntry s:patClose
 endif
 " Complete expressions can contain a comment on either side of division.
@@ -339,8 +341,9 @@ let s:line = '\%(' . s:rowName . '=\s*' . s:value . '\%(;\|' . s:attributes . '\
 call s:BatchRows('stilGroup', s:line, '@stilGroupTokens')
 unlet s:literal s:part s:terms s:value s:line s:clock s:attributes
 " FreeRunningClock can introduce another block inside signal attributes.
-execute 'syntax region stilAttributes contained transparent start=/{/' . s:attributeStart . ' end=/}/'
-      \ . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP containedin=stilAttributes'
+let s:attributeEnd = ' end=/}/' . s:declarationEnd . s:nextDeclaration . s:entryEnd . ' contains=TOP'
+execute 'syntax region stilAttributes contained transparent start=/{/' . s:attributeStart
+      \ . s:attributeEnd . ' containedin=stilAttributes'
 unlet s:attributeStart s:entryEnd
 " The backtracking engine also needs a bound for runs of adjacent comments.
 let s:gapToken = '\%(//.*\n\|/\*\_.\{-}\*/\)\_s*'
@@ -1031,16 +1034,18 @@ unlet s:signals s:timeEnd
 " Give complete clause 17 rows priority over an expression at column one.
 " If the row also closes the block, contain just the quoted expression.
 syntax cluster stilTerminationTokens contains=@stilNames,stilExpression,stilOperator
-execute 'syntax region stilTermination contained transparent matchgroup=stilDelimiter start=/{/ end=/}/'
-      \ . s:braceEnd . ' contains=@stilTerminationTokens,stilTerminationValue,stilTerminationRows'
+let s:termEnd = ' matchgroup=stilDelimiter end=/}/' . s:braceEnd
+      \ . ' contains=@stilTerminationTokens,stilTerminationValue,stilTerminationRows'
+execute 'syntax region stilTermination contained transparent matchgroup=stilDelimiter start=/{/' . s:termEnd
 if &l:synmaxcol
   execute 'syntax match stilTerminationValue contained transparent keepend'
         \ . ' ~\%#=1' . s:expression . '~ contains=stilExpression'
 endif
-let s:line = '\%(\%(' . s:entry . '\|' . s:expression . '\)' . s:comments
-      \ . '\<Terminate\%(High\|Low\|Off\|Unknown\)\s*;\s*\)\{1,32}'
-call s:BatchRows('stilTermination', s:line, '@stilTerminationTokens')
-unlet s:line s:braceEnd
+let s:termValue = '\<Terminate\%(High\|Low\|Off\|Unknown\)\>'
+let s:termRow = '\%(\%(' . s:entry . '\|' . s:expression . '\)' . s:comments
+      \ . s:termValue . '\s*;\s*\)\{1,32}'
+call s:BatchRows('stilTermination', s:termRow, '@stilTerminationTokens')
+unlet s:braceEnd
 
 " Waveforms nest signal, character and event levels. SubWaveforms omit one.
 syntax keyword stilBlock Waveforms nextgroup=@stilWaves skipwhite skipnl skipempty
@@ -1366,6 +1371,9 @@ if &l:synmaxcol
   " a complete gap once to avoid rescanning each suffix.
   let s:splitList = ''
   let s:splitGroup = ''
+  let s:unfinished = '/\*\%(.*\*/\)\@!.*'
+  let s:splitTerm = ' start=~\%#=1\%(\<Termination\>\)\@11<=\%(' . s:padding
+        \ . s:blockOpen . '\%(' . s:unfinished . '\)\=$\)\@=.~rs=s'
   for [s:anchor, s:offset] in [['^', ''], ['\*/' . s:firstClose, ',lc=2']]
     let s:splitHead = ' start=~\%#=1' . s:anchor . '\%(' . s:padding
     let s:splitEnd = s:blockOpen . '$\)\@=.~rs=s' . s:offset
@@ -1380,6 +1388,33 @@ if &l:synmaxcol
         \ . '\%(Signals\|PatList\)\>' . s:padding . s:blockOpen)
   let s:groupBodyStart = s:Resume(s:blockHead . s:RepeatBatches(s:beforeList)
         \ . 'SignalGroups\>' . s:padding . '\%(' . s:destination . '\)\=' . s:blockOpen)
+  " Clause 17. A hidden keyword can follow a burst or an entry header.
+  " Keep flat statements in a single batch so comments between names and
+  " braces fit under Vim's counted-group limit.
+  let s:flat = '\%(' . s:comment . '\|[^";{}*/]*\%("[^"]*"\s*;\|;\|' . s:inlineNote . '\)\s*\)\@>'
+  let s:beforeTerm = s:RepeatBatches('\%(' . s:burst . '\|' . s:flat . '\)')
+  let s:termList = 'PatList\>' . s:padding
+  let s:termEntry = s:RepeatBatches(s:flat) . '\%(Termination\>\)\@!' . s:rowSegment
+        \ . '\%(\s*\.\s*' . s:rowSegment . '\)\=' . s:padding
+  let s:termOpen = s:RepeatBatches(s:flat) . 'Termination\>' . s:padding . s:hidden
+  let s:termRows = '{\s*' . s:RepeatBatches(s:flat)
+  let s:termEndLine = '\%(' . s:termRows . '\|\%(\%(//.*\)\=\n' . s:boundedGap . s:hidden . '{\)\@=\)'
+        \ . '\%(//.*\)\=\n\)\@<='
+  let s:termHead = '\%(^\%(.*\<Termination\>\)\@=' . s:wrappedEnd . '\%(\s*\)\@>' . s:beforeTerm
+  let s:lostList = s:termHead . s:termList . s:hidden . '{\s*' . s:termEntry . '{\s*'
+  let s:termHead .= '\%(' . s:termList . '{\s*\)\='
+  let s:lostEntry = s:termHead . s:termEntry . s:hidden . '{\s*'
+  let s:termStart = s:termHead . '\%(' . s:termEntry . '{\s*\)\='
+  " Vim may have opened a trailing comment even if it missed the list.
+  for s:scope in ['lostList', 'lostEntry', 'termStart']
+    let s:prefix = s:{s:scope} . s:termOpen
+    let s:afterComment = s:prefix . s:termRows . s:unfinished . '\n'
+    let s:{s:scope} = s:Resume(s:prefix . s:termEndLine)
+          \ . ' start=~\%#=1\*/' . s:firstClose . s:afterComment . '\%(.\{-}\*/\)\@>\)\@<=~lc=2'
+          \ . s:Resume('\%(^\%(.*\*/\s*$\)\@=' . s:afterComment . '\)\@<=\%(.\{-}\*/\)\@>\s*\n\)\@<=')
+  endfor
+  unlet s:flat s:beforeTerm s:termList s:termEntry s:termHead s:termOpen s:termRows s:termEndLine s:scope
+  unlet s:afterComment s:unfinished
   unlet s:beforeList s:burst s:blockHead s:blockOpen
   unlet s:firstClose s:commentClose s:quoteClose s:beforeUser s:declaration
   unlet s:wrappedEnd s:prefix s:cut s:open s:part s:include s:resumeComment s:includeTypes
@@ -1815,15 +1850,21 @@ if &l:synmaxcol
         \ . ' matchgroup=stilDelimiter' . s:declarationsEnd
   execute 'syntax region stilGroupBody contained transparent' . s:splitGroup
         \ . ' matchgroup=stilDelimiter' . s:groupBodyEnd
-  unlet s:splitList s:splitGroup
   execute 'syntax region stilDeclarations transparent' . s:declarationsStart
         \ . ' matchgroup=stilDelimiter' . s:declarationsEnd
   execute 'syntax region stilGroupBody transparent' . s:groupBodyStart
         \ . ' matchgroup=stilDelimiter' . s:groupBodyEnd
+  execute 'syntax region stilTermination contained transparent' . s:splitList . s:splitTerm . s:termEnd
+  execute 'syntax region stilTermination transparent' . s:termStart . s:termEnd
+  execute 'syntax region stilAttributes contained transparent' . s:lostEntry . s:attributeEnd
+  " Vim can retain nextgroup even when it missed the surrounding PatList.
+  syntax cluster stilTermination add=stilTermList
+  execute 'syntax region stilTermList transparent' . s:lostList . ' matchgroup=stilDelimiter' . s:declarationsEnd
+  unlet s:splitList s:splitGroup s:splitTerm s:termStart s:lostEntry s:lostList
   unlet s:declarationsStart s:groupBodyStart
   unlet s:userStart s:userGap
 endif
-unlet s:listEnds s:declarationsEnd s:groupBodyEnd
+unlet s:listEnds s:groupBodyEnd s:attributeEnd
 " Multi-bit and timed continuations take priority over a single data row.
 if &l:synmaxcol
   execute 'syntax region stilMultiData contained transparent' . s:Resume(s:multi)
@@ -2049,6 +2090,31 @@ let s:after = '\s*}' . s:gapAfter . '\%(\%(A\%(nn\|NN\)\>\s*' . s:inlineNote
       \ . '\%(\%$\|\%(' . s:top . '\)\>\%(\s*=\)\@!\|\%(V\|Vector\)\s*{[^{};]*=\)'
 execute 'syntax sync match stilRestart grouphere stilDeclarations ~\%#=1^' . s:near
       \ . '\%(' . s:pair . '\%(' . s:after . '\)\@=' . s:pinEnd . '\)\@=.*$~'
+" Clause 17 rows can also be multi-bit data. Check for a nearby list exit
+" before matching signal expressions, then rule out embedded examples.
+let s:hasValue = '\%([^;]*' . s:termValue . '\)\@='
+" Prefer replay while the file start is reachable. Beyond that, a numeric
+" vector field after PatList or a single pattern close is insufficient.
+let s:near = '\%>1024l' . s:hasValue . '\%(\%(\%(.*\)\@>\n\)\{2,8}\s*}\)\@='
+let s:pair = '\%(\%(' . s:padding . '\%(A\%(nn\|NN\)\>\s*' . s:inlineNote . '\s*\)\='
+      \ . s:termRow . s:lineComment . '\n\)\@>\)\{2,8}'
+" Inside PatList, consume the entry close and resume the enclosing list.
+let s:resume = ' contained transparent start=~\%#=1^' . s:hasValue . '.~rs=s'
+execute 'syntax region stilTermResume' . s:resume . s:termEnd
+execute 'syntax region stilPatEntry' . s:resume . ' end=/}/ contains=stilTermResume'
+execute 'syntax region stilPatResume contained transparent start=/{/ matchgroup=stilDelimiter'
+      \ . s:declarationsEnd . ',stilPatEntry'
+unlet s:resume
+" A procedure ending in IddqTestPoint can have the same final braces.
+" Require a following block or annotation to corroborate the burst exit.
+let s:patExit = '}' . s:gapAfter . s:rowName . ';' . s:gapAfter . '}' . s:gapAfter . '}'
+      \ . s:gapAfter . '\%(' . s:top . '\|ANN\)\>'
+for [s:parent, s:after] in [['stilTermination', 'PatList\>\s*{' . s:gapAfter . '["A-Za-z_]'],
+      \ ['stilPatResume', s:patExit]]
+  execute 'syntax sync match stilRestart grouphere ' . s:parent . ' ~\%#=1^' . s:near
+        \ . '\%(' . s:pair . '\%(\s*}' . s:gapAfter . s:after . '\)\@=' . s:pinEnd . '\)\@=.*$~'
+endfor
+unlet s:patExit s:termValue s:hasValue s:termRow s:termEnd s:declarationsEnd
 unlet s:pinEnd s:after s:pinRow s:headers s:top s:gapAfter s:inlineNote
 unlet s:parent s:check s:timing s:timingEnd s:pair s:pin s:duration s:charTime s:repeatHead s:charHead
 unlet s:rowName s:times s:eventHead s:afterEvents s:next s:near

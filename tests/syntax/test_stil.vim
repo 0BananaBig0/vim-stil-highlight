@@ -1341,6 +1341,131 @@ for g:stil_version in [1999, 2023]
 endfor
 let &l:synmaxcol = saved_limit
 
+" Termination overrides take signal expressions at burst and pattern scope.
+for g:stil_version in [1999, 2023]
+  for limit in [0, 48, 3000]
+    enew!
+    let &l:synmaxcol = limit
+    setlocal syntax=stil
+    syntax sync fromstart
+    let gap = repeat(' ', limit + 8)
+    let lines = []
+    let checks = []
+    for prefix in ['PatternBurst pb { ', 'PatternBurst pb { PatList { run { ',
+          \ 'PatternBurst pb { PatList { lib.run { SignalGroups dom; ',
+          \ 'PatternBurst pb { PatList { run { /* a */ Ann {* preset *} ']
+      let tail = prefix =~# 'PatList' ? '} } IddqTestPoint; } }' : '} PatList { IddqTestPoint; } }'
+      for opening in [[prefix . 'Termination' . gap . '{'],
+            \ [prefix . 'Termination /*' . gap . '*/ {'],
+            \ [prefix . gap . 'Termination {'], [gap . prefix . 'Termination {'],
+            \ [prefix . 'Termination', gap . '{'], [gap . prefix . 'Termination', gap . '{'],
+            \ [prefix . 'Termination // pins', '/* note', '*/ ' . gap . '{'],
+            \ [prefix . 'Termination' . gap . '{ a TerminateOff;']]
+        call extend(lines, opening + ['ScanEnable TerminateHigh;', 'chip.Fixed TerminateLow;',
+              \ "  'pin[3..0] + bus' TerminateUnknown;", tail,
+              \ 'Pattern p { IddqTestPoint; V { a=HL; } }'])
+        let first = len(lines) - 4
+        call extend(checks, [[first, 'ScanEnable', 'Name'], [first, 'TerminateHigh', 'Constant'],
+              \ [first+1, 'Fixed', 'Name'], [first+1, 'TerminateLow', 'Constant'],
+              \ [first+2, '..', 'Operator'], [first+2, 'TerminateUnknown', 'Constant'],
+              \ [first+3, '}', 'Delimiter'], [first+3, 'IddqTestPoint', 'Name'],
+              \ [first+4, 'IddqTestPoint', 'Statement'], [first+4, 'HL', 'Data']])
+      endfor
+    endfor
+    for header in ['Signals { pin In { ', 'SignalGroups { grp = pin { ']
+      call extend(lines, [header . 'Termination' . gap, 'TerminateLow; DefaultState U; } }'])
+      call extend(checks, [[len(lines), 'TerminateLow', 'Constant'], [len(lines), 'DefaultState', 'Property']])
+    endfor
+    for [left, right] in [['// ', ''], ['/* ', ' */'], ['Ann {* ', ' *}'], ['ANN {* ', ' *}'],
+          \ ['Header { Title "', '"; }'], ['', ' pin TerminateHigh; }']]
+      call extend(lines, [left . gap . 'Termination {' . right, 'IddqTestPoint;', 'V { pin=HL; }'])
+      call extend(checks, [[len(lines)-1, 'IddqTestPoint', 'Statement'], [len(lines), 'HL', 'Data']])
+    endfor
+    call setline(1, lines)
+    for check in checks
+      call call('s:Check', check)
+    endfor
+    let &l:synmaxcol = saved_limit
+  endfor
+endfor
+
+" A jump beyond the sync window needs both the list and the entry exit.
+for g:stil_version in [1999, 2023]
+  for [prefix, tail] in [['', '} PatList { IddqTestPoint; } }'],
+        \ ['PatList { run { ', '} } IddqTestPoint; } }']]
+    for [row, token, group] in [['ScanEnable TerminateOff;', 'ScanEnable', 'Name'],
+          \ ['  ScanEnable /* pin */ TerminateOff; // mode', 'ScanEnable', 'Name'],
+          \ ['"chip".IO[2] TerminateUnknown;', 'TerminateUnknown', 'Constant'],
+          \ ["'pin[3..0] + bus' TerminateHigh;", '..', 'Operator'],
+          \ ['ANN {* TESSENT_PRAGMA procedure *} ScanEnable TerminateLow;', 'ScanEnable', 'Name']]
+      enew!
+      call setline(1, ['PatternBurst pb { ' . prefix . 'Termination {'] + repeat([row], 1200)
+            \ + [tail, 'Pattern p { IddqTestPoint; V { pin=HL; } }'])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(1201, token, group)
+      call s:Check(1202, '}', 'Delimiter')
+      call s:Check(1202, 'IddqTestPoint', 'Name')
+      call s:Check(1203, 'IddqTestPoint', 'Statement')
+      call s:Check(1203, 'HL', 'Data')
+    endfor
+  endfor
+  for [head, tail, group] in [['/*', '} PatList { run; } } */', 'BlockComment'],
+        \ ['ANN {*', '} } run; } *}', 'Annotation'],
+        \ ['Header { Title "', '} PatList { run; } }"; }', 'String'],
+        \ ['V { bus {', '} clk=P; }', 'Data']]
+    enew!
+    call setline(1, [head] + repeat(['pin TerminateOff;'], 40) + [tail, 'V { pin=HL; }'])
+    setlocal synmaxcol=48 syntax=stil
+    call s:Check(41, 'TerminateOff', group)
+    call s:Check(43, 'HL', 'Data')
+  endfor
+  let &l:synmaxcol = saved_limit
+endfor
+
+" Earlier patterns, comments and hidden closing braces can share the header.
+for g:stil_version in [1999, 2023]
+  let gap = repeat(' ', 58)
+  for head in ['PatList /*a*/ { run { ', 'PatList { /*b*/ run { ', 'PatList { run /*c*/ { ',
+        \ 'PatList { first; run { ', 'PatList { ANN {* note *} run { ', 'PatList { run' . gap . '{ ']
+    for close in ['} }', gap . '} }', '}' . gap . '}']
+      enew!
+      call setline(1, ['PatternBurst pb { ' . head . gap . 'Termination {',
+            \ 'ScanEnable TerminateHigh;', close, 'IddqTestPoint; } }', 'V { pin=HL; }'])
+      setlocal synmaxcol=48 syntax=stil
+      syntax sync fromstart
+      call s:Check(2, 'ScanEnable', 'Name')
+      call s:Check(4, 'IddqTestPoint', 'Name')
+      call s:Check(5, 'HL', 'Data')
+    endfor
+  endfor
+  for opener in ['PatternBurst pb { Termination' . gap, gap . 'PatternBurst pb { PatList { run { Termination']
+    for comment in ['comment */', 'comment */ pin TerminateOff;']
+      enew!
+      let tail = opener =~# 'PatList' ? '} } IddqTestPoint; } }' : '} PatList { IddqTestPoint; } }'
+      call setline(1, [opener . ' { /* hi', comment, 'ScanEnable TerminateLow;', tail])
+      setlocal synmaxcol=48 syntax=stil
+      syntax sync fromstart
+      call s:Check(2, 'comment', 'BlockComment')
+      call s:Check(3, 'ScanEnable', 'Name')
+      call s:Check(4, 'IddqTestPoint', 'Name')
+    endfor
+  endfor
+  for [head, tail] in [['Pattern p {', '} } IddqTestPoint; }'],
+        \ ['Procedures { proc {', '} } IddqTestPoint; } }'],
+        \ ['Pattern p {', '} PatList { 01; } } }']]
+    for offset in [0, 1200]
+      enew!
+      call setline(1, repeat(['//'], offset) + [head . ' V { bus {'] + repeat(['pin TerminateOff;'], 40) + [tail])
+      setlocal synmaxcol=48 syntax=stil
+      call s:Check(offset+41, 'TerminateOff', 'Data')
+      if tail =~# 'Iddq'
+        call s:Check(offset+42, 'IddqTestPoint', 'Statement')
+      endif
+    endfor
+  endfor
+  let &l:synmaxcol = saved_limit
+endfor
+
 " Split declaration headers retain a brace past the column limit.
 for g:stil_version in [1999, 2023]
   for limit in [0, 48, 3000]

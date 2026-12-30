@@ -7,6 +7,69 @@ The [Vim tests](../tests/syntax/test_stil.vim) exercise both settings of
 `g:stil_version`. An editor match cannot establish parser acceptance or
 ATPG behavior.
 
+## Termination overrides against 1d9b3b4
+
+| Rule | Evidence (printed pages) | Result |
+|---|---|---|
+| Comments, names and annotations | 1999 §§6.5–6.8, 13 pp. 58–59, 74 and 2023 §§6.6–6.9, 13 pp. 65–66, 81 | Keep lookalike headers in quoted titles, block and line comments, Ann and ANN. Accept annotations before an override. |
+| Signal targets | 1999 §6.14 p. 63 and 2023 §6.15 p. 70 | Preserve qualified names, indices and quoted signal expressions in the recovered list. |
+| Signal and group attributes | 1999 §§14.1, 15.1 pp. 75, 77–78 and 2023 §§14.2, 15.2 pp. 82, 85–86 | A single termination value without an opening brace leaves the next attribute in scope. |
+| PatternBurst | 1999 §17.1 p. 82 and 2023 §17.2 pp. 89–90 | Recover a hidden opening brace after Termination. A signal named ScanEnable no longer takes over the following value. Check all four termination constants. |
+| PatList | Same clauses | Restore each missing level separately. The first brace closes Termination, the second closes the entry and the next name belongs to PatList. |
+| Tessent | [Tool forms](#tool-forms) and Tessent Shell Reference Manual v2023.4, STIL_IDDQ_UPPERCASE and STIL_ANNOTATION_INTERVAL | Check ANN, TESSENT_PRAGMA and IddqTestPoint inside and after the lists. |
+
+In each edition, 90 basic layouts and 100 layouts with qualified entry
+names or earlier overrides, comments and annotations matched unlimited
+replay at the sampled token starts within 48 columns. These checks include
+isolated fragments. Direct jumps to the last of 1,200 override rows
+matched replay for ten layouts with inline exits and ten with split
+exits. Stress checks used a 256 KiB regex budget with 50,000 spaces,
+10,000 comments, a 60,000-space comment or 10,000 hidden entries.
+
+Review checks also covered earlier entries, comments before a brace
+or just after it, and a hidden second closing brace. Vector controls
+at file offsets 0 and 1,200 check a procedure ending in IddqTestPoint
+and a field named PatList followed by numeric data.
+
+The jump heuristic needs two to eight complete rows and a recognizable
+exit beyond line 1,024. Mid-list jumps and entries at EOF can still lose
+context. A procedure or vector with the same tokens and following block
+as a burst can remain ambiguous. Hidden headers use a flat statement scan
+with one optional domain on the pattern entry. The highlighter cannot
+validate name resolution or termination legality.
+
+Vim 9.2 medians in milliseconds over nine alternating pairs on CPU 4
+using `vim -Nu NONE -i NONE -n -es -S /dev/stdin` and in-memory buffers.
+Other checks ran on separate cores. Hidden openers used 56 spaces at
+a limit of 48, or 3,010 spaces at a limit of 3,000. The baseline missed
+the affected override roles.
+
+| Workload | 1d9b3b4 | Updated |
+|---|---:|---:|
+| 500 burst overrides with a hidden brace | 105.31 | 76.62 |
+| 500 entry overrides with a hidden brace | 138.00 | 90.02 |
+| 500 fully hidden nested headers | 117.43 | 198.28 |
+| 500 nested headers with the brace on the next line | 135.97 | 142.22 |
+| 40 nested headers with 3,010 spaces | 154.95 | 116.90 |
+| 10,000 ordinary override rows | 98.24 | 103.12 |
+| 10,000 quoted target rows | 126.32 | 130.65 |
+| 10 jumps to the last of 1,200 rows per burst | 637.15 | 5.51 |
+| 10 jumps to the last of 1,200 rows per entry | 631.18 | 4.94 |
+| 20,000 vectors | 102.56 | 107.41 |
+| 20,000 wrapped vectors | 161.07 | 170.25 |
+| 3,000 waveform rows | 18.15 | 17.74 |
+| 100 jumps in 20,000 vectors | 16.57 | 18.37 |
+
+The combined run, including 40 scans and jumps in pin and cell lists,
+took 2.80 and 1.56 seconds with median peak memory of 17,964 and
+17,668 KiB. The main saving came from finding a nearby restart on
+jumps. Fully hidden nested headers cost more because Vim restores
+three contexts. In nine separate pairs, checking for the keyword
+or nearby exit before the detailed scan reduced the fully hidden
+header workload from 236.11 to 221.44 ms. The combined median changed
+from 1.69 to 1.71 seconds, so those early checks alone showed no
+overall speedup.
+
 ## Split list headers against 0d586ad
 
 | Rule | Evidence (printed pages) | Result |

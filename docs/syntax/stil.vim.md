@@ -555,6 +555,33 @@ Keep `stilTerminationRows` after `stilExpression` so a signal expression
 in column one can use the complete row. A closing brace on the same
 line or extra entries can prevent batching. In that case
 `stilTerminationValue` confines a complete expression to its own span.
+
+For a missed Termination opener, first check for the literal keyword
+on the preceding line. Consume complete flat statements in batches,
+leaving the final open block for the ordinary termination rules.
+When PatList and its entry also start beyond the limit, restore their
+regions from the outside in. Vim can keep the Termination nextgroup
+while losing the outer list, so that group must also admit
+`stilTermList`. A visible pending keyword can reuse the split list
+anchors at column one and after a wrapped comment.
+
+A comment can start beside the hidden opener. Resume after its first
+closer or on the next line when the closer ends the row. Share
+`s:attributeEnd` with visible entries so a second, hidden closing brace
+returns to the enclosing list.
+
+A cold jump near the end of a long list uses `s:termRow` again. Within
+the first 1,024 lines, let Vim find earlier context. Beyond that, check
+for a termination value and a nearby closing brace before trying the
+full row match. Require PatList and a possible name after a burst
+override. For a nested override, require an entry close, a final
+pattern, both enclosing braces and a following top-level keyword or
+annotation. This avoids treating the end of a procedure at EOF as a
+burst. A procedure with an identical continuation can still match.
+For an entry, `stilPatResume` restores the list. Its two contained
+regions consume the override and entry braces separately. Keep the
+embedded text check shared with pin declarations.
+
 For split domain references, `s:execEnd` and `s:burstEnd` recognize
 the next statement even after a comment. Keep the lists separate.
 A Selector can precede Timing in PatternExec, while Procedures can
