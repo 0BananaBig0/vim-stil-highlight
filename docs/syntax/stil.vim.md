@@ -119,8 +119,8 @@ open a quoted name just after another wrapped reference closes.
 
 When Vim skips the keyword or a qualifier, `stilPending` restores the
 expected reference or call target. This includes the table or domain
-after `InheritWaveformTable` and `InheritScanStructures`, and the pin
-after `ScanIn` or `ScanOut`. Check the previous line only when
+after `InheritWaveformTable` and `InheritScanStructures`.
+Check the previous line only when
 its end reaches the column limit. Consume complete statements, comments
 and annotation text in batches, then an optional label, the keyword
 and any name prefix. A comment or annotation from the preceding row
@@ -564,8 +564,11 @@ A quoted scan name can contain a literal `/*`. Check whether the
 opening quote was hidden, even if the scan keyword was visible.
 For a real comment following a hidden keyword, `s:commentTargets`
 records which group continues after the first `*/`. A clock or cell
-list uses `stilScanResume`. A brace, optionally after an annotation,
-selects `stilScanBrace`. If the opening brace was already hidden,
+list uses `stilScanResume`. A brace, optionally after more comments and
+annotations, selects `stilScanBrace`. Match a complete annotation up
+to the first `*}` before looking for the brace. An immediate `Pseudo`
+belongs to the completed ScanOut field and cannot start a new list.
+If the opening brace was already hidden,
 `stilRecordResume` keeps the remaining records together. Each rule
 uses the corresponding scan field boundaries to release the list.
 

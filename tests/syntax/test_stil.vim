@@ -1374,12 +1374,16 @@ for g:stil_version in [1999, 2023]
       endfor
       if word ==# 'ScanCells'
         let prefix = repeat('ScanLength 1; ', limit / 14 + 2)
-        for tail in [' /* open', ' /* annotated', ' { /* open', ' { "one" CT1; /* open']
-          let brace = tail =~# '{' ? '' : tail =~# 'annotated' ? 'ANN {* note *} {' : '{'
-          call extend(lines, [prefix . word . tail, 'TODO', '', 'end */ ' . brace,
-                \ '"two" IddqTestPoint;', '"three" IddqTestPoint;', '} ScanOut IddqTestPoint;',
+        for [tail, opening] in [[' /* open', ['end */ {']],
+              \ [' /* open', ['end */ ANN {* note *} {']],
+              \ [' /* open', ['end */ /* extra */ {']],
+              \ [' /* open', ['end */ // extra', '{']],
+              \ [' { /* open', ['end */']], [' { "one" CT1; /* open', ['end */']]]
+          let todo = len(lines) + 2
+          call extend(lines, [prefix . word . tail, 'TODO', ''] + opening
+                \ + ['"two" IddqTestPoint;', '"three" IddqTestPoint;', '} ScanOut IddqTestPoint;',
                 \ 'IddqTestPoint; V { x=LH; }'])
-          call extend(checks, [[len(lines)-6, 'TODO', 'Todo'],
+          call extend(checks, [[todo, 'TODO', 'Todo'],
                 \ [len(lines)-3, 'IddqTestPoint', 'Name'], [len(lines)-2, 'IddqTestPoint', 'Name'],
                 \ [len(lines)-1, 'ScanOut', 'Property'], [len(lines)-1, 'IddqTestPoint', 'Name'],
                 \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
@@ -1392,6 +1396,29 @@ for g:stil_version in [1999, 2023]
               \ [len(lines)-1, 'last', 'String'], [len(lines)-1, 'Fixed', 'Name'],
               \ [len(lines), 'IddqTestPoint', 'Statement'], [len(lines), 'LH', 'Data']])
       endfor
+      if word ==# 'ScanCells' && limit == 48
+        let saved_budget = &maxmempattern
+        set maxmempattern=256
+        call setline(1, [gap . 'ScanCells /* open', 'end */ ANN {* ' . repeat('a', 10000) . ' *} {',
+              \ '"one" IddqTestPoint;', '"two" IddqTestPoint;', '} ScanOut IddqTestPoint;'])
+        call s:Check(2, 'ANN', 'Statement')
+        call s:Check(3, 'IddqTestPoint', 'Name')
+        call s:Check(4, 'IddqTestPoint', 'Name')
+        call s:Check(5, 'ScanOut', 'Property')
+        let &maxmempattern = saved_budget
+        enew!
+        let &l:synmaxcol = limit
+        setlocal syntax=stil
+        syntax sync fromstart
+      endif
+      if word ==# 'ScanOut'
+        for pin in ['xyz', '"pin"', 'chip.xyz']
+          call extend(lines, [gap . 'ScanOut ' . pin . ' /* open', '*/ Pseudo;',
+                \ gap . 'ScanOut ' . pin . ' /* open', '*/', 'Pseudo;', 'IddqTestPoint;'])
+          call extend(checks, [[len(lines)-4, 'Pseudo', 'Type'],
+                \ [len(lines)-1, 'Pseudo', 'Type'], [len(lines), 'IddqTestPoint', 'Statement']])
+        endfor
+      endif
       call setline(1, lines)
       for check in checks
         call call(function('s:Check'), check)

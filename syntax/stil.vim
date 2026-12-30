@@ -1450,7 +1450,7 @@ if &l:synmaxcol
   syntax cluster stilCallTarget add=stilVector,stilFlatVector
   let s:verbs = 'W\|WaveformTable\|ScanChain\|Goto\|Start\|Stop'
         \ . '\|Category\|Selector\|Spec\|Timing\|Pattern\%(Exec\|Burst\)\=\|ScanStructures\|SignalGroups\|Procedures\|MacroDefs'
-        \ . '\|Inherit\%(WaveformTable\|ScanStructures\)\|Scan\%(In\|Out\)'
+        \ . '\|Inherit\%(WaveformTable\|ScanStructures\)'
   if get(g:, 'stil_version', 2023) !=# '1999'
     let s:verbs .= '\|FreeRunningClock\%(Start\|Stop\)'
   endif
@@ -1868,7 +1868,7 @@ execute 'syntax match stilExtensions transparent ~\%#=1' . s:lead . s:version
 syntax keyword stilBlock contained containedin=stilExtensions STIL
 syntax keyword stilProperty contained containedin=stilExtensions Extension Design TRC DCLevels CTL CTLMode AMD
 syntax match stilRevision contained /\<P\%(7\|\d\{4}\%(\.\d\+\)\=\)\>/
-unlet s:lead s:version s:plain s:fields s:boundedGap s:gapToken
+unlet s:lead s:version s:plain s:fields s:gapToken
 
 " A complete subwaveform can also begin with a comment at column one.
 call s:BatchRows('stilSubwave', s:definition, '@stilSubwaveItems')
@@ -2090,16 +2090,18 @@ execute 'syntax region stilCellList transparent' . s:recordStart . ' matchgroup=
 if &l:synmaxcol
   " After a hidden comment, let a brace (possibly after ANN) take
   " priority over an ordinary list. A braced list ends only at }.
-  execute 'syntax region stilScanResume contained transparent start=/[^;{}[:space:]]/rs=s end=/[;}]/ end=/\ze\<Pseudo\>/'
+  execute 'syntax region stilScanResume contained transparent start=/\%(Pseudo\>\)\@![^;{}[:space:]]/rs=s end=/[;}]/ end=/\ze\<Pseudo\>/'
         \ . s:scanEnd . ' contains=stilScanNameRows,stilInheritQuote,stilOperator,@stilNames'
   syntax cluster stilStatementBodies add=stilScanBrace,stilRecordResume
-  for [s:group, s:start] in [['stilScanBrace', s:notes . '{\*\@!'], ['stilRecordResume', '[^}]']]
+  " Keep long annotation text off the regex stack and stop at the first *}.
+  let s:scanNotes = s:RepeatBatches('A\%(nn\|NN\)\>' . s:boundedGap . '\%({\*\_.\{-}\*}\)\@>' . s:boundedGap)
+  for [s:group, s:start] in [['stilScanBrace', s:boundedGap . s:scanNotes . '{\*\@!'], ['stilRecordResume', '[^}]']]
     execute 'syntax region ' . s:group . ' contained transparent start=~\%#=1' . s:start . '~rs=s end=/}/'
           \ . s:recordEnd . ' contains=stilScanRecordRows,stilInheritQuote,stilOperator,@stilNames'
   endfor
-  unlet s:group s:start
+  unlet s:group s:start s:scanNotes
 endif
-unlet s:notes s:scanStart s:recordStart s:scanEnd s:recordEnd
+unlet s:boundedGap s:notes s:scanStart s:recordStart s:scanEnd s:recordEnd
 
 " Replay the whole opening line. Require an assignment or a nested block
 " because a keyword alone can be data or the name of a waveform mapping.

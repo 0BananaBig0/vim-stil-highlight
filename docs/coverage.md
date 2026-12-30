@@ -18,13 +18,22 @@ ATPG behavior.
 | Scan inheritance | Existing [Design 2005 fixture](#design-2005-extensions) for §14.1 | Apply the same name handling to `InheritScanStructures` in both modes. |
 | Braced ScanCells | [Tessent compatibility fixtures](#tool-forms) and STARC SSTAG 6.20 PDF pp. 141–146 | Allow a comment before the opening brace or between records. Keep the second record in the list, including after `ANN`. These combinations exercise highlighting. Vendor acceptance remains unverified. |
 
-The focused test produced 432 failed assertions per editor on the
+The focused test produced 448 failed assertions per editor on the
 baseline. Both editions passed after the fix at limits 0, 48 and
 3,000. A missed closing quote can cause several failures. Separate
 comparisons of 336 timing and scan layouts per edition and editor
 matched unlimited highlighting at the sampled positions with a
 48-column limit. A 256 KiB regex budget covered 50,000 spaces,
 10,000 adjacent comments, 10,000 names or 4,000 typed cell records.
+
+Independent review found three more cases on `583c531`. After a
+hidden comment, accept additional block and line comments before a
+Tessent list brace. Keep the optional STARC `Pseudo` type after a
+completed ScanOut pin (SSTAG 6.20 PDF p. 146). Match through the
+first annotation closer without exhausting Vim’s regex memory.
+Tests cover a 10,000-character annotation and quoted, dotted and
+plain pin names. Direct jumps spanning 20, 160 and 800 lines also
+passed in both editions with limits 48 and 3,000.
 
 I ran nine alternating pairs in Vim 9.2 on CPU 4 with the editor
 suites idle. The table gives median replay times in milliseconds.
@@ -38,43 +47,46 @@ reuse the [multiline reference comparison](#multiline-references-against-76848de
 
 | Workload | 9e2aba6 | Updated |
 |---|---:|---:|
-| 400 inherited tables | 109.71 | 110.15 |
-| 400 master clock lists | 115.25 | 218.96 |
-| 400 braced cell lists | 60.28 | 191.21 |
-| 1,000 ordinary scan chains | 190.38 | 200.12 |
-| 400 comments after a qualifier | 119.06 | 119.27 |
-| 400 wrapped quoted names | 91.23 | 96.04 |
-| 400 split Selector references | 87.07 | 86.40 |
-| 400 split Category references | 92.04 | 86.72 |
-| 400 split Procedures references | 90.72 | 91.15 |
-| 400 split SignalGroups references | 106.13 | 94.95 |
-| 400 split MacroDefs references in entries | 144.51 | 151.65 |
-| 40 long Selector references | 195.88 | 198.20 |
-| 20 dense reference lines | 79.68 | 84.80 |
-| 1,500 short PatternExec blocks | 124.01 | 133.13 |
-| 1,500 Procedures blocks | 135.98 | 130.57 |
-| 40 scan calls | 32.54 | 30.78 |
-| 20,000 vectors | 131.97 | 134.76 |
-| 20,000 wrapped vectors | 209.94 | 209.90 |
-| 3,000 waveform rows | 22.58 | 22.97 |
-| 100 vector jumps | 20.94 | 23.47 |
-| 100 typed cell jumps | 33.44 | 30.73 |
-| 100 quoted pin jumps | 39.97 | 41.72 |
-| 100 indexed cell jumps | 54.17 | 55.44 |
+| 400 inherited tables | 104.15 | 106.66 |
+| 400 master clock lists | 105.81 | 217.18 |
+| 400 braced cell lists | 55.79 | 187.32 |
+| 1,000 ordinary scan chains | 172.72 | 180.16 |
+| 400 comments after a qualifier | 106.35 | 110.65 |
+| 400 wrapped quoted names | 87.89 | 85.83 |
+| 400 split Selector references | 75.27 | 76.50 |
+| 400 split Category references | 79.34 | 78.13 |
+| 400 split Procedures references | 87.81 | 87.75 |
+| 400 split SignalGroups references | 87.51 | 84.12 |
+| 400 split MacroDefs references in entries | 132.54 | 130.00 |
+| 40 long Selector references | 183.79 | 178.04 |
+| 20 dense reference lines | 73.58 | 75.45 |
+| 1,500 short PatternExec blocks | 119.14 | 125.76 |
+| 1,500 Procedures blocks | 117.91 | 130.53 |
+| 40 scan calls | 28.34 | 27.42 |
+| 20,000 vectors | 113.09 | 117.36 |
+| 20,000 wrapped vectors | 182.73 | 185.71 |
+| 3,000 waveform rows | 20.76 | 21.62 |
+| 100 vector jumps | 19.63 | 19.91 |
+| 100 typed cell jumps | 29.02 | 28.17 |
+| 100 quoted pin jumps | 37.63 | 35.98 |
+| 100 indexed cell jumps | 52.26 | 49.98 |
 
-The 23 workloads took a median of 2.65 seconds on the baseline
-and 2.93 seconds after the fix, including editor startup (10.6%
-longer). Peak RSS medians were 17,240 and 17,028 KiB. The largest
+The 23 workloads took a median of 2.36 seconds on the baseline
+and 2.66 seconds after the fix, including editor startup (12.7%
+longer). Peak RSS medians were 17,292 and 17,400 KiB. The largest
 cost came from restoring lists that the baseline stopped tracking.
-For example, 400 braced lists took 191 ms versus 60 ms. Revisit
+For example, 400 braced lists took 187 ms versus 56 ms. Revisit
 the repeated comment checks if these layouts dominate real files.
 
 The matcher checks the previous newline and looks for `Scan`
-before parsing a long prefix. A separate five-pair trial on the same
-workloads compared the fix with and without this literal check.
-The respective median wall times were 2.73 and 3.42 seconds. This
-heuristic only skips impossible candidates. It adds no file access
-and leaves the 1,024-line synchronization window unchanged.
+before parsing a long prefix. A five-pair trial of the fix took
+2.84 seconds with this check versus 2.77 without it. I kept the
+check for dense lines unrelated to scan operations. In a separate
+seven-pair trial, 12 split Selector references after 250 Selector
+statements each took 59.20 ms with the check versus 64.21 without.
+With 300 preceding comments each, the same comparison took 117.70
+versus 125.67 ms. These trials used a 48-column limit. The shortcut
+adds no file access and keeps the 1,024-line sync window unchanged.
 
 ## Multiline references against 76848de
 
