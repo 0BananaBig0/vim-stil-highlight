@@ -13,7 +13,10 @@ function! s:DetectSpf() abort
   let prefix = ''
   let last = min([64, line('$')])
   for n in range(1, last)
-    let prefix .= strpart(getline(n), 0, 8192 - strlen(prefix)) . "\n"
+    " getline() represents an embedded NUL as NL. Keep its byte width
+    " without letting it end a line comment or separate STIL tokens.
+    let part = strpart(getline(n), 0, 8192 - strlen(prefix))
+    let prefix .= (stridx(part, "\n") < 0 ? part : tr(part, "\n", "\x01")) . "\n"
     if (n == 1 || n == last || strlen(prefix) >= 8192) && prefix =~# s:header
       setfiletype stil
       return

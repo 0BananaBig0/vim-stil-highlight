@@ -77,6 +77,12 @@ for engine in [0, 1, 2]
         \ [['/* open' . repeat('*', 8170) . ' STIL 1.0;'], ''],
         \ [['STIL 1.0/* ; */'], ''],
         \ [['// comment', 'other', '// continuation', 'STIL 1.0;'], ''],
+        \ [["// ignored\nSTIL 1.0;"], ''],
+        \ [["// ignored\nother", 'STIL 2.0;'], 'stil'],
+        \ [["STIL\n1.0;"], ''],
+        \ [["STIL 2.0\n;"], ''],
+        \ [["/* note\ntext */STIL 2.0;"], 'stil'],
+        \ [["STIL 1.0;\n"], 'stil'],
         \ [['STIL 2.0;'] + repeat(['V { pin=LH; }'], 64), 'stil']]
     enew!
     call setline(1, lines)

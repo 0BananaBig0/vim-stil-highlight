@@ -28,6 +28,11 @@ prefix once at the line or byte limit or at the end of the file.
 Vim's `getline()` still returns a whole line before `strpart()`
 truncates it, so the byte limit bounds matching and retained text.
 
+An embedded NUL appears as a newline in the string returned by
+`getline()`. Replace it with a non-whitespace byte in the temporary
+prefix before adding the real line break. This preserves the size
+limit and prevents a false end to a line comment.
+
 The header pattern selects Vim's backtracking engine locally.
 Consume a whitespace run at a time and commit each comment at its
 first terminator. The match uses batches of up to 128 comments to

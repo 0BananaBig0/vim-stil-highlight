@@ -25,6 +25,14 @@ comments. Each case now passes under all three engine settings.
 The tests check the last permitted byte and line and the first
 excluded byte and line.
 
+Review of eda0166 found another source of false line breaks.
+Vim represents embedded NUL bytes as newlines inside a line of text.
+The detector now keeps those bytes distinct from actual line breaks.
+They cannot end a line comment, hide a declaration on the following
+line or separate STIL from its version. This is a detection safeguard
+for the shared suffix. IEEE 1450-1999 §7.3 p. 70 and 2023 §7.3 p. 76
+describe ASCII source files.
+
 In Vim and gVim 9.2 the extra checks covered 330 header layouts
 per engine and 1,152 suffix and filetype combinations per editor,
 including repeated registration. The full plugin tests check both
@@ -47,30 +55,30 @@ excluded from these timings.
 
 | Input | 59917bc | Forced NFA | Updated |
 |---|---:|---:|---:|
-| STIL 1.0 on one line | 2.55 | 2.88 | 2.76 |
-| Line comment then a commented header | 2.92 | 3.59 | 4.08 |
-| First-line declaration followed by 64 vectors | 33.39 | 35.33 | 2.59 |
-| First-line declaration then a 1 MiB vector | 3.46 | 4.43 | 1.01 |
-| Declaration and 1 MiB on the same line | 4.18 | 3.22 | 3.46 |
-| 8,183 spaces before STIL | 67.22 | 68.51 | 6.56 |
-| 2,045 adjacent comments | 51.30 | 51.89 | 46.35 |
-| Block comment with 8,170 letters | 50.80 | 51.13 | 9.21 |
-| Unclosed block with 8,100 stars | 52.99 | 56.68 | 27.67 |
-| Unrelated text across 64 lines | 33.67 | 35.02 | 53.68 |
-| Declaration on line 64 | 34.31 | 36.47 | 54.65 |
+| STIL 1.0 on one line | 2.49 | 3.36 | 3.10 |
+| Line comment then a commented header | 3.74 | 4.05 | 6.45 |
+| First-line declaration followed by 64 vectors | 45.53 | 37.91 | 4.77 |
+| First-line declaration then a 1 MiB vector | 4.20 | 4.17 | 1.70 |
+| Declaration and 1 MiB on the same line | 4.62 | 3.73 | 3.85 |
+| 8,183 spaces before STIL | 82.76 | 80.60 | 8.91 |
+| 2,045 adjacent comments | 60.81 | 65.77 | 55.07 |
+| Block comment with 8,170 letters | 67.92 | 64.00 | 11.61 |
+| Unclosed block with 8,100 stars | 66.02 | 73.87 | 33.99 |
+| Unrelated text across 64 lines | 40.62 | 39.41 | 86.27 |
+| Declaration on line 64 | 43.02 | 40.50 | 83.61 |
 
-Median process time fell from 0.35 to 0.22 s. Median peak RSS
-fell from 14,080 to 13,136 KiB. These inputs favor first-line
+Median process time fell from 0.43 to 0.31 s. Median peak RSS
+fell from 14,304 to 13,224 KiB. These inputs favor first-line
 declarations and long comments. Checking 64 short lines cost about
-0.14 ms more per file. If late headers dominate a workload,
+0.27 to 0.30 ms more per file. If late headers dominate a workload,
 revisit the prefix loop. Vim still copies an individual long line
 before truncating it for the match.
 
 The syntax file is unchanged. In a separate nine-pair check,
-20,000 vectors took 109.13 and 108.48 ms, 20,000 wrapped vectors
-187.92 and 186.99 ms, 3,000 waveform rows 20.93 and 20.97 ms and
-100 jumps 22.62 and 22.25 ms. These small variations do not
-establish a speedup during editing.
+20,000 vectors took 127.09 and 136.92 ms, 20,000 wrapped vectors
+217.43 and 217.61 ms, 3,000 waveform rows 25.65 and 29.28 ms and
+100 jumps 28.80 and 25.31 ms. The detector does not run during
+these syntax lookups. No editing speedup is claimed.
 
 ## Wrapped cell pins against a25efb0
 
