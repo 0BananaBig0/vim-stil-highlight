@@ -35,6 +35,12 @@ limit 48 disagrees with unlimited replay. Counts are per edition and editor.
 | Opener and quote positions on one line | 396 | 0 | 0 |
 
 Additional checks varied all 12 kinds in 432 layouts per edition.
+Independent review identified three collisions in the first revision.
+The final checks protect a multiline value before batching options,
+handle the last byte inside a UTF-8 character, and retain the color
+of an option at that byte even when the kind is absent. A further
+960 layouts per edition varied multibyte text, combining characters,
+repeated markers and omitted kinds. These are editor stress tests.
 With `maxmempattern=256` KiB, stress cases included 50,000 spaces,
 16,000 quote pairs and a sequence of 132 mixed records. The existing
 1,024-line synchronization limit still applies on a cold jump.
@@ -48,28 +54,29 @@ record and a following vector.
 
 | Workload | 966ba93 | Updated |
 |---|---:|---:|
-| 500 hidden markers after a blank line | 98.58 | 54.22 |
-| 500 hidden kinds on a separate line | 75.88 | 52.81 |
-| 500 kinds crossing the limit | 80.50 | 54.75 |
-| 500 option names crossing the limit | 122.19 | 69.33 |
-| 40 long hidden kinds | 26.54 | 25.79 |
-| 3,000 two-line pragmas | 315.61 | 338.83 |
-| 3,000 single-line pragmas | 34.84 | 35.28 |
-| 3,000 three-line pragmas | 621.52 | 330.93 |
-| 40 scan calls | 55.95 | 51.41 |
-| 20,000 vectors | 234.05 | 222.55 |
-| 20,000 wrapped vectors | 348.80 | 366.12 |
-| 3,000 waveform rows | 40.65 | 41.18 |
-| 100 vector jumps | 35.48 | 37.06 |
-| 100 typed cell jumps | 54.01 | 53.02 |
-| 100 quoted pin jumps | 65.61 | 67.26 |
-| 100 indexed cell jumps | 94.77 | 93.14 |
+| 500 hidden markers after a blank line | 143.95 | 78.53 |
+| 500 hidden kinds on a separate line | 117.48 | 86.71 |
+| 500 kinds crossing the limit | 115.52 | 92.12 |
+| 500 option names crossing the limit | 175.62 | 99.60 |
+| 40 long hidden kinds | 39.37 | 60.90 |
+| 3,000 two-line pragmas | 474.78 | 512.03 |
+| 3,000 single-line pragmas | 49.73 | 49.68 |
+| 3,000 three-line pragmas | 905.10 | 502.91 |
+| 40 scan calls | 75.34 | 77.96 |
+| 20,000 vectors | 325.68 | 323.20 |
+| 20,000 wrapped vectors | 526.18 | 523.73 |
+| 3,000 waveform rows | 60.87 | 57.16 |
+| 100 vector jumps | 54.14 | 50.46 |
+| 100 typed cell jumps | 76.24 | 74.72 |
+| 100 quoted pin jumps | 97.62 | 93.26 |
+| 100 indexed cell jumps | 138.37 | 132.12 |
 
-Median wall time across the combined workloads fell from 2.76 to
-2.28 seconds. Median peak RSS rose from 16,916 to 17,396 KiB.
-Batching helped repeated three-line records. Two-line pragmas and
-wrapped vectors took longer in this run. Small differences on
-unrelated workloads may reflect system load.
+Median wall time across the combined workloads fell from 3.89 to
+3.47 seconds. Median peak RSS rose from 16,864 to 17,072 KiB.
+Batching helped repeated three-line records. Two-line pragmas took
+longer. The UTF-8 boundary check adds work on long indented lines,
+particularly at a limit of 3,000. Small differences on unrelated
+workloads may reflect system load.
 
 ## Split statement targets against 1d8a3e6
 

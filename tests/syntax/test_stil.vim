@@ -1378,17 +1378,34 @@ for g:stil_version in [1999, 2023]
     call s:Check(29, 'procedure', 'PragmaKind')
     call s:Check(32, '-path', 'PragmaOption')
     call s:Check(35, 'procedure', 'PragmaKind')
+    call append(35, ['Ann' . gap . '{* TESSENT_PRAGMA variable -opt "foo',
+          \ ' -pin text', ' -other text" -type read *} Stop;'])
+    call s:Check(37, '-pin', 'Annotation')
+    call s:Check(38, '-other', 'Annotation')
+    call s:Check(38, '-type', 'PragmaOption')
+    call s:Check(38, 'Stop', 'Statement')
+    let prefix = 'Ann {* TESSENT_PRAGMA variable'
+    let before = repeat(' ', max([1, limit - strlen(prefix) - 2]))
+    let marker = 'Ann {* TESSENT_PRAGMA'
+    let padding = repeat(' ', max([1, limit - strlen(marker) - 1]))
+    call append(38, [prefix . before . '中 -pin "foo', ' -other text" -type read *} Stop;',
+          \ marker . padding . '-pin "foo', ' -other text" -type read *} Stop;'])
+    call s:Check(41, '-pin', 'PragmaOption')
+    for row in [40, 42]
+      call s:Check(row, '-other', 'Annotation')
+      call s:Check(row, '-type', 'PragmaOption')
+    endfor
     " Cross the 32-record batch boundary with alternating lengths.
     let rows = ['ANN {*', edge . 'TESSENT_PRAGMA variable "a', ' -pin text" -type read *}',
           \ 'Ann {*', ' TESSENT_PRAGMA', gap . 'variable "b', ' -pin text" -type read *}']
-    call append(35, repeat(rows, 17) + ['Ann {* plain *} V { x=HL; }'])
-    for row in [35 + 15 * 7, 35 + 16 * 7]
+    call append(42, repeat(rows, 17) + ['Ann {* plain *} V { x=HL; }'])
+    for row in [42 + 15 * 7, 42 + 16 * 7]
       call s:Check(row + 3, '-pin', 'Annotation')
       call s:Check(row + 3, '-type', 'PragmaOption')
       call s:Check(row + 7, '-pin', 'Annotation')
       call s:Check(row + 7, '-type', 'PragmaOption')
     endfor
-    call s:Check(35 + 17 * 7 + 1, 'HL', 'Data')
+    call s:Check(42 + 17 * 7 + 1, 'HL', 'Data')
   endfor
 endfor
 let &l:synmaxcol = saved_limit

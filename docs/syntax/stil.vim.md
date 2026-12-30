@@ -466,9 +466,9 @@ statement and pragma rules on display. The enclosing match stops at
 the last closing delimiter so a vector on the same line remains visible.
 An atomic match stops at the first `*}` in each record, including those
 with other asterisks. For up to 32 consecutive records of two to four
-lines without embedded asterisks, `stilWrappedRun` groups the headers and leaves each
-annotation region active. Avoid `keepend` on that outer match because
-it can keep a quoted value open through later records.
+lines without embedded asterisks, `stilWrappedRun` groups the headers
+and leaves each annotation region active. Avoid `keepend` on that outer
+match because it can keep a quoted value open through later records.
 
 If Vim sees a hidden `{*` without the marker that follows it,
 `stilPragmaTail` checks the preceding line for an unfinished opener.
@@ -477,10 +477,13 @@ end of a line. Visible and recovered markers both use
 `@stilAfterPragma` to find the kind across blank lines. Ordinary
 annotations retain their own TODO and spelling rules.
 
-`stilPragmaString` counts quotes from the last visible column. An even
+`stilPragmaString` counts quotes from the character containing the last
+visible byte. This also handles a cut inside a UTF-8 character. An even
 count leaves the state unchanged. An odd count starts or ends a value.
 When the opener itself is hidden, `stilPragmaHidden` counts from its
 marker on the preceding line. A second marker inside a value stays text.
+Define this recovery after `stilOptionRows` so an open value takes
+precedence over a group of lines that look like options.
 
 A marker, kind or option can span the column where Vim would normally
 check for hidden quotes. In that case `stilPragmaWrap` or
